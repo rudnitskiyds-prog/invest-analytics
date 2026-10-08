@@ -63,32 +63,39 @@ fig = go.Figure()
 rnd = fr.random
 fig.add_trace(go.Scattergl(   # тысячи точек: canvas вместо SVG
     x=rnd["vol"], y=rnd["ret"], mode="markers", name="Случайные портфели",
-    marker=dict(size=4, color=rnd["sharpe"], colorscale=[[i / 6, c] for i, c in enumerate(SEQ_BLUE)],
-                colorbar=dict(title="Шарп", thickness=10), opacity=0.7),
-    hovertemplate="σ %{x:.1%} · r %{y:.1%} · Шарп %{marker.color:.2f}<extra></extra>"))
+    marker=dict(size=4, color="#bdbdb8", opacity=0.6),   # Tufte: фон серый, цвет — только главному
+    customdata=rnd["sharpe"], hovertemplate="σ %{x:.1%} · r %{y:.1%} · Шарп %{customdata:.2f}<extra></extra>"))
 f = fr.frontier.sort_values("vol")
 fig.add_trace(go.Scatter(x=f["vol"], y=f["ret"], mode="lines", name="Эффективная граница",
-                         line=dict(width=3, color=PALETTE[1]),
+                         line=dict(width=2.5, color=PALETTE[0]),
                          hovertemplate="σ %{x:.1%} · r %{y:.1%}<extra>Граница</extra>"))
 mv, ms = fr.point(fr.min_var), fr.point(fr.max_sharpe)
 xmax = max(rnd["vol"].max(), fr.assets_points["vol"].max()) * 1.05
 fig.add_trace(go.Scatter(x=[0, xmax], y=[rf, rf + ms["sharpe"] * xmax], mode="lines", name="CML",
-                         line=dict(width=1.5, color="#52514e", dash="dash"), hoverinfo="skip"))
+                         line=dict(width=1, color="#8a8a86", dash="dash"), hoverinfo="skip"))
 fig.add_trace(go.Scatter(x=[mv["vol"]], y=[mv["ret"]], mode="markers+text", name="Мин. дисперсия",
                          text=["Мин. дисперсия"], textposition="middle left",
-                         marker=dict(size=14, color=PALETTE[2], symbol="diamond",
+                         marker=dict(size=12, color="#18181b", symbol="diamond",
                                      line=dict(width=2, color="white"))))
 fig.add_trace(go.Scatter(x=[ms["vol"]], y=[ms["ret"]], mode="markers+text", name="Макс. Шарп",
                          text=["Макс. Шарп"], textposition="top center",
-                         marker=dict(size=16, color=PALETTE[7], symbol="star", line=dict(width=2, color="white"))))
+                         marker=dict(size=16, color=PALETTE[1], symbol="star", line=dict(width=2, color="white"))))
 ap = fr.assets_points
 fig.add_trace(go.Scatter(x=ap["vol"], y=ap["ret"], mode="markers+text", name="Активы",
                          text=list(ap.index), textposition="bottom center",
                          textfont=dict(size=12, shadow="0 0 3px white"),
-                         marker=dict(size=10, color=PALETTE[6], line=dict(width=2, color="white")),
+                         marker=dict(size=8, color="#6b6b67", line=dict(width=1.5, color="white")),
                          hovertemplate="%{text}: σ %{x:.1%} · r %{y:.1%}<extra></extra>"))
 base_layout(fig, 560, "Ожидаемая доходность, год.", pct_y=True)
-fig.update_layout(hovermode="closest", separators=", ")   # запятая в дробях, пробел в тысячах
+fig.update_layout(hovermode="closest", showlegend=False)
+# подписи вместо легенды
+fig.add_annotation(x=f["vol"].iloc[-1], y=f["ret"].iloc[-1], text="Эффективная граница", showarrow=False,
+                   xanchor="right", yanchor="bottom", yshift=8, font=dict(color=PALETTE[0], size=12))
+fig.add_annotation(x=xmax, y=rf + ms["sharpe"] * xmax, text="CML", showarrow=False, xanchor="right",
+                   yanchor="bottom", font=dict(color="#8a8a86", size=12))
+fig.add_annotation(x=rnd["vol"].max(), y=rnd["ret"].min(), text=f"{len(rnd)} случайных портфелей",
+                   showarrow=False, xanchor="right", yanchor="top", font=dict(color="#8a8a86", size=11))
+st.subheader(f"Лучшее соотношение риска и доходности: {fmt_pct(ms['ret'])} в год при σ {fmt_pct(ms['vol'])}")
 fig.update_xaxes(title="Волатильность (σ), год.", tickformat=".0%", range=[0, xmax])
 st.plotly_chart(fig, width="stretch")
 

@@ -164,21 +164,30 @@ def base_layout(fig: go.Figure, height: int = 420, y_title: str = "", pct_y: boo
     return fig
 
 
-def direct_labels(fig: go.Figure, max_series: int = 6) -> go.Figure:
-    """Tufte: подпись у последней точки линии вместо легенды."""
+def direct_labels(fig: go.Figure, max_series: int = 8) -> go.Figure:
+    """Tufte: подпись у последней точки линии вместо легенды; близкие подписи разводятся по вертикали."""
     lines = [t for t in fig.data if (t.mode or "").startswith("lines") and t.y is not None and len(t.y)]
     if not 1 < len(lines) <= max_series:
         return fig
+    ends = []
     for t in lines:
         s = pd.Series(t.y, index=t.x).dropna()
-        if s.empty:
-            continue
-        fig.add_annotation(x=s.index[-1], y=s.iloc[-1], text=t.name, showarrow=False, xanchor="left",
-                           xshift=6, font=dict(size=12, color=t.line.color or INK))
-    # ponytail: подписи соседних линий могут наложиться; разводить по y, если начнёт мешать
+        if not s.empty:
+            ends.append([float(s.iloc[-1]), s.index[-1], t.name, t.line.color or INK])
+    log = fig.layout.yaxis.type == "log"
+    if not log:   # на лог-шкале разведение по линейному шагу неверно — оставляем как есть
+        ys = [v for t in lines for v in t.y if v is not None and v == v]
+        gap = (max(ys) - min(ys)) * 0.045
+        ends.sort(key=lambda e: e[0])
+        for prev, cur in zip(ends, ends[1:]):
+            cur[0] = max(cur[0], prev[0] + gap)
+    for y, x, name, color in ends:
+        fig.add_annotation(x=x, y=y, text=name, showarrow=False, xanchor="left", xshift=6,
+                           font=dict(size=12, color=color))
     xs = [x for t in lines for x in (t.x[0], t.x[-1])]
     fig.update_xaxes(range=[min(xs), max(xs)])   # range-frame: ось ровно по данным
-    fig.update_layout(showlegend=False, margin=dict(r=110))
+    longest = max(len(str(e[2])) for e in ends)
+    fig.update_layout(showlegend=False, margin=dict(r=min(40 + 7 * longest, 260)))
     return fig
 
 
