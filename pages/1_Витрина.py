@@ -6,7 +6,7 @@ from core.config import FUNDAMENTALS_CSV
 from core.data import iss
 from ui.common import page_setup, to_excel
 
-page_setup("Витрина данных по бумагам", "🗂")
+page_setup("Витрина данных по бумагам", ":material/table_view:")
 rf = st.session_state["rf"]
 
 PCT = ["1М", "3М", "YTD", "1Г", "Волатильность", "Макс. просадка 1Г", "Див. доходность", "ROE"]

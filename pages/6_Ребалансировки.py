@@ -8,7 +8,7 @@ from core.portfolio.ledger import Ledger, valuation
 from core.portfolio.rebalance import drift_report, rebalance_orders, schedule, to_ics
 from ui.common import PALETTE, base_layout, fmt_rub, page_setup
 
-page_setup("Календарь ребалансировок", "🗓")
+page_setup("Календарь ребалансировок", ":material/event_repeat:")
 L = Ledger()
 pfs = L.portfolios()
 if pfs.empty:

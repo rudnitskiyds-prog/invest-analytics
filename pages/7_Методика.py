@@ -4,7 +4,7 @@ from core.data.universe import describe_catalog
 from core.analytics.strategies import STRATEGIES
 from ui.common import page_setup
 
-page_setup("Методика расчёта", "📐")
+page_setup("Методика расчёта", ":material/functions:")
 
 st.markdown("""
 Показатели и допущения — по НИР «Сравнительный анализ пассивных стратегий управления

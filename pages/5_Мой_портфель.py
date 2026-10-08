@@ -10,7 +10,7 @@ from core.portfolio.ledger import TX_TYPES, Ledger, external_flows, value_histor
 from ui.common import (PALETTE, color_map, fmt_pct, fmt_rub, line_chart, load_prices, load_series,
                        page_setup, show_metrics_table, to_excel)
 
-page_setup("Мой портфель — учёт и эффективность", "💼")
+page_setup("Мой портфель — учёт и эффективность", ":material/account_balance_wallet:")
 rf, bench, freq = st.session_state["rf"], st.session_state["benchmark"], st.session_state["freq"]
 L = Ledger()
 

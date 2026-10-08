@@ -7,7 +7,7 @@ from core.analytics.frontier import efficient_frontier, estimate_inputs
 from ui.common import (PALETTE, SEQ_BLUE, asset_label, base_layout, catalog_options, fmt_pct,
                        load_prices, page_setup)
 
-page_setup("Граница эффективности Марковица", "🎯")
+page_setup("Граница эффективности Марковица", ":material/scatter_plot:")
 rf = st.session_state["rf"]
 
 with st.form("frontier"):

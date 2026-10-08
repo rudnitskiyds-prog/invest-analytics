@@ -13,7 +13,7 @@ try:
 except Exception:  # noqa: BLE001 — secrets.toml отсутствует
     pass
 
-st.set_page_config(page_title="ИнвестАналитика", page_icon="📈", layout="wide")
+st.set_page_config(page_title="ИнвестАналитика", page_icon=":material/insights:", layout="wide")
 
 pages = {
     "Рынок": [

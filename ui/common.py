@@ -8,6 +8,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+import plotly.io as pio
 import streamlit as st
 
 from core.analytics import metrics as m
@@ -15,10 +16,28 @@ from core.config import DEFAULT_BENCHMARK, DEFAULT_FREQ, DEFAULT_RF
 from core.data import iss, universe
 
 # Категориальная палитра (проверена на различимость при дальтонизме, порядок фиксирован)
-PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"]
-BENCH_COLOR = "#52514e"      # бенчмарк — нейтральный серый
-SEQ_BLUE = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"]
-DIVERGING = [[0, "#e34948"], [0.5, "#f0efec"], [1, "#2a78d6"]]
+# Акцент + приглушённые категориальные цвета (Tufte: цвет — для выделения, не для украшения)
+PALETTE = ["#1f5fbf", "#e07b39", "#3d9a6d", "#c2484d", "#6f8fa8", "#9a6fb0", "#8c7a5b", "#c9a227"]
+BENCH_COLOR = "#8a8a86"      # бенчмарк — нейтральный серый, пунктир
+INK, INK_2, RULE = "#18181b", "#6b6b67", "#d4d4d0"
+SEQ_BLUE = ["#dde7f5", "#b9cdeb", "#8eaedc", "#5f8bca", "#3a6db4", "#1f5fbf", "#163f80"]
+DIVERGING = [[0, "#c2484d"], [0.5, "#f3f3f1"], [1, "#1f5fbf"]]
+
+# Единый шаблон Plotly: без рамок и легенды-по-умолчанию, тонкие оси, запятая в дробях
+pio.templates["invest"] = go.layout.Template(layout=go.Layout(
+    font=dict(family="Geist, system-ui, sans-serif", size=13, color=INK),
+    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", separators=", ",
+    colorway=PALETTE,
+    xaxis=dict(showgrid=False, zeroline=False, showline=True, linewidth=1, linecolor=RULE,
+               ticks="outside", ticklen=4, tickcolor=RULE, tickfont=dict(size=11, color=INK_2),
+               showspikes=True, spikemode="across", spikethickness=1, spikecolor=RULE, spikedash="solid"),
+    yaxis=dict(showgrid=True, gridcolor="rgba(24,24,27,.06)", zeroline=False, showline=False,
+               tickfont=dict(size=11, color=INK_2), title=dict(font=dict(size=12, color=INK_2))),
+    hoverlabel=dict(bgcolor="rgba(252,252,251,.95)", bordercolor=RULE,
+                    font=dict(family="Geist, system-ui, sans-serif", size=12, color=INK)),
+    legend=dict(font=dict(size=12, color=INK_2), bgcolor="rgba(0,0,0,0)"),
+))
+pio.templates.default = "plotly_white+invest"
 
 FREQ_LABELS = {"D": "Дневные", "W": "Недельные", "M": "Месячные (как в НИР)"}
 
@@ -38,11 +57,18 @@ def color_map(names: list[str], benchmark: Optional[str] = None) -> dict[str, st
     return out
 
 
-def page_setup(title: str, icon: str = "📈"):
+def page_setup(title: str, icon: str = ":material/insights:"):
     st.set_page_config(page_title=f"{title} · ИнвестАналитика", page_icon=icon, layout="wide")
     st.markdown("""<style>
-      .block-container {padding-top: 1.6rem; max-width: 1400px}
-      div[data-testid="stMetricValue"] {font-size: 1.5rem}
+      .block-container {padding-top: 2rem; max-width: 1320px}
+      /* цифры одинаковой ширины — столбцы и метрики не «пляшут» */
+      [data-testid="stMetricValue"], [data-testid="stDataFrame"], .js-plotly-plot {font-variant-numeric: tabular-nums}
+      [data-testid="stMetric"] {border-top: 1px solid #e4e4e1; padding-top: .55rem}
+      [data-testid="stMetricLabel"] p {color: #6b6b67; font-size: .82rem}
+      [data-testid="stCaptionContainer"] {color: #6b6b67}
+      h1 {letter-spacing: -0.02em}
+      .stTabs [data-baseweb="tab"] {font-weight: 500}
+      button:active {transform: translateY(1px)}
     </style>""", unsafe_allow_html=True)
     sidebar_settings()
     st.title(title)
@@ -132,11 +158,27 @@ def base_layout(fig: go.Figure, height: int = 420, y_title: str = "", pct_y: boo
     fig.update_layout(
         height=height, margin=dict(l=10, r=10, t=30, b=10),
         hovermode="x unified", legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
-        yaxis_title=y_title, font=dict(size=13),
+        yaxis_title=y_title,
     )
-    fig.update_xaxes(showgrid=False, showline=True, linewidth=1, linecolor="rgba(128,128,128,.4)")
-    fig.update_yaxes(gridcolor="rgba(128,128,128,.15)", zeroline=False,
-                     tickformat=".0%" if pct_y else None, type="log" if log_y else "linear")
+    fig.update_yaxes(tickformat=".0%" if pct_y else None, type="log" if log_y else "linear")
+    return fig
+
+
+def direct_labels(fig: go.Figure, max_series: int = 6) -> go.Figure:
+    """Tufte: подпись у последней точки линии вместо легенды."""
+    lines = [t for t in fig.data if (t.mode or "").startswith("lines") and t.y is not None and len(t.y)]
+    if not 1 < len(lines) <= max_series:
+        return fig
+    for t in lines:
+        s = pd.Series(t.y, index=t.x).dropna()
+        if s.empty:
+            continue
+        fig.add_annotation(x=s.index[-1], y=s.iloc[-1], text=t.name, showarrow=False, xanchor="left",
+                           xshift=6, font=dict(size=12, color=t.line.color or INK))
+    # ponytail: подписи соседних линий могут наложиться; разводить по y, если начнёт мешать
+    xs = [x for t in lines for x in (t.x[0], t.x[-1])]
+    fig.update_xaxes(range=[min(xs), max(xs)])   # range-frame: ось ровно по данным
+    fig.update_layout(showlegend=False, margin=dict(r=110))
     return fig
 
 
@@ -151,7 +193,7 @@ def line_chart(df: pd.DataFrame, benchmark: Optional[str] = None, y_title: str =
             x=df.index, y=df[c], name=c, mode="lines",
             line=dict(width=2, color=colors[c], dash="dot" if is_b else "solid"),
             hovertemplate=f"%{{y:{'.1%' if pct_y else hover_fmt}}}<extra>{c}</extra>"))
-    return base_layout(fig, height, y_title, pct_y, log_y)
+    return direct_labels(base_layout(fig, height, y_title, pct_y, log_y))
 
 
 def drawdown_chart(prices: pd.DataFrame, benchmark: Optional[str] = None, height: int = 280) -> go.Figure:
@@ -163,7 +205,7 @@ def drawdown_chart(prices: pd.DataFrame, benchmark: Optional[str] = None, height
                                  line=dict(width=1.6, color=colors[c],
                                            dash="dot" if c == benchmark else "solid"),
                                  hovertemplate=f"%{{y:.1%}}<extra>{c}</extra>"))
-    return base_layout(fig, height, "Просадка", pct_y=True)
+    return direct_labels(base_layout(fig, height, "Просадка", pct_y=True))
 
 
 def annual_returns(prices: pd.DataFrame) -> pd.DataFrame:

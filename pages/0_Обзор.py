@@ -7,9 +7,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from core.data import iss
-from ui.common import base_layout, fmt_pct, line_chart, load_series, page_setup, PALETTE
+from ui.common import direct_labels, base_layout, fmt_pct, line_chart, load_series, page_setup, PALETTE
 
-page_setup("ИнвестАналитика — обзор рынка", "📊")
+page_setup("ИнвестАналитика — обзор рынка", ":material/dashboard:")
 
 st.caption("Моделирование портфелей, граница Марковица, бэктесты, учёт портфеля и "
            "витрина данных по бумагам Московской биржи. Методика оценки эффективности — "
@@ -26,27 +26,31 @@ try:
         if k in idx.index:
             r = idx.loc[k]
             ch = r.get("LASTCHANGEPRC")
-            c.metric(name, f"{r['CURRENTVALUE']:,.2f}".replace(",", " "),
-                     f"{ch:+.2f}%" if pd.notna(ch) else None)
+            c.metric(name, f"{r['CURRENTVALUE']:,.2f}".replace(",", " ").replace(".", ","),
+                     f"{ch:+.2f}%".replace(".", ",") if pd.notna(ch) else None)
 except Exception as e:  # noqa: BLE001
     st.error(f"Не удалось получить котировки ISS: {e}")
 
-left, right = st.columns([3, 2])
+left, right = st.columns([3, 2], gap="large")
 with left:
-    st.subheader("Динамика за 5 лет (база = 100)")
     start = (pd.Timestamp.today() - pd.DateOffset(years=5)).date().isoformat()
+    names = {"MCFTR": "Акции", "RGBITR": "ОФЗ", "RUCBTRNS": "Корп. облигации", "GOLD_CBR": "Золото",
+             "RUONIA": "Денежный рынок"}
     series = {}
-    for k in ["MCFTR", "RGBITR", "RUCBTRNS", "GOLD_CBR", "RUONIA"]:
+    for k, name in names.items():
         try:
-            series[k] = load_series(k, start)
+            series[name] = load_series(k, start)
         except Exception:  # noqa: BLE001
             pass
     if series:
         df = pd.DataFrame(series).ffill().dropna()
-        st.plotly_chart(line_chart(df / df.iloc[0] * 100, benchmark="MCFTR", y_title="База = 100",
+        last = (df.iloc[-1] / df.iloc[0] * 100).sort_values()
+        # Tufte: заголовок называет вывод, а не оси
+        st.subheader(f"За 5 лет лучше всех — {last.index[-1].lower()}: {last.iloc[-1]:.0f} при базе 100")
+        st.caption(f"Хуже всех — {last.index[0]} ({last.iloc[0]:.0f}). Акции — индекс MCFTR (пунктир), облигации — индексы полной доходности.")
+        st.plotly_chart(line_chart(df / df.iloc[0] * 100, benchmark="Акции", y_title="База = 100",
                                    hover_fmt=".1f"), width="stretch")
 with right:
-    st.subheader("Кривая бескупонной доходности (КБД)")
     try:
         cur = iss.zcyc()
         yr = iss.zcyc((pd.Timestamp.today() - pd.DateOffset(years=1)).date().isoformat())
@@ -56,7 +60,8 @@ with right:
         if not yr.empty:
             fig.add_trace(go.Scatter(x=yr["period"], y=yr["value"], name="Год назад", mode="lines",
                                      line=dict(width=2, color=PALETTE[1], dash="dot")))
-        base_layout(fig, 380, "% годовых")
+        st.subheader("Кривая бескупонной доходности (КБД)")
+        direct_labels(base_layout(fig, 380, "% годовых"))
         fig.update_xaxes(title="Срок, лет")
         st.plotly_chart(fig, width="stretch")
         st.caption(f"КБД 15 лет сегодня: {fmt_pct(iss.kbd_rate(None, 15), 2)}")

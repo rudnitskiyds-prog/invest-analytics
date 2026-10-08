@@ -1,6 +1,31 @@
 [browser]
 gatherUsageStats = false
 
+# Демо-редизайн (локально): нейтральный монохром + один акцент, Geist, плотная сетка
 [theme]
 base = "light"
-primaryColor = "#2a78d6"
+primaryColor = "#1f5fbf"
+backgroundColor = "#fcfcfb"
+secondaryBackgroundColor = "#f3f3f1"
+textColor = "#18181b"
+borderColor = "#e4e4e1"
+linkColor = "#1f5fbf"
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
+codeFont = "Geist Mono:https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap"
+baseFontSize = 15
+headingFontSizes = ["1.9rem", "1.35rem", "1.1rem", "1rem", "0.95rem", "0.9rem"]
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+metricValueFontSize = "1.6rem"
+metricValueFontWeight = 600
+baseRadius = "6px"
+buttonRadius = "6px"
+showWidgetBorder = true
+showSidebarBorder = true
+dataframeHeaderBackgroundColor = "#f3f3f1"
+chartCategoricalColors = ["#1f5fbf", "#e07b39", "#3d9a6d", "#c2484d", "#6f8fa8", "#9a6fb0", "#8c7a5b", "#c9a227"]
+redColor = "#c2484d"
+greenColor = "#2f855a"
+
+[theme.sidebar]
+backgroundColor = "#f3f3f1"
+secondaryBackgroundColor = "#e9e9e6"

@@ -6,7 +6,7 @@ from core.data import iss, universe
 from ui.common import (drawdown_chart, fmt_pct, line_chart, load_series, page_setup,
                        show_metrics_table, annual_returns, heatmap_returns)
 
-page_setup("Карточка бумаги", "🔎")
+page_setup("Карточка бумаги", ":material/search:")
 rf, bench, freq = st.session_state["rf"], st.session_state["benchmark"], st.session_state["freq"]
 
 c1, c2, c3, c4 = st.columns([2, 1, 1, 1])

@@ -9,7 +9,7 @@ from ui.common import (annual_returns, asset_label, base_layout, catalog_options
                        drawdown_chart, fmt_rub, heatmap_returns, line_chart, load_prices,
                        load_series, page_setup, to_excel)
 
-page_setup("Бэктест портфелей и стратегий", "⏱")
+page_setup("Бэктест портфелей и стратегий", ":material/history:")
 rf, bench, freq = st.session_state["rf"], st.session_state["benchmark"], st.session_state["freq"]
 custom = st.session_state.setdefault("custom_portfolios", {})
 
