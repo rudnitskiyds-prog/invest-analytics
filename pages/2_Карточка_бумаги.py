@@ -1,3 +1,5 @@
+import os
+
 import pandas as pd
 import streamlit as st
 
@@ -9,8 +11,18 @@ from ui.common import (drawdown_chart, fmt_pct, line_chart, load_series, page_se
 page_setup("Карточка бумаги", ":material/search:")
 rf, bench, freq = st.session_state["rf"], st.session_state["benchmark"], st.session_state["freq"]
 
+default_q = "SBER"
+if os.environ.get("IP_OFFLINE") == "1":   # break-ui: переключатель данных, только в демо-режиме
+    from ui import worst_case as wc
+    case = st.sidebar.segmented_control("Данные (dev)", list(wc.CASES), format_func=wc.CASES.get,
+                                        default=st.query_params.get("data", "demo"), key="wc_case")
+    st.query_params["data"] = case or "demo"
+    wc_secid, iss, load_series, universe = wc.apply(case or "demo", iss, load_series, universe)
+    default_q = wc_secid or default_q
+
 c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
-q = c1.text_input("Тикер или название (SBER, OFZ 26238, EQMX, GLDRUB_TOM, RGBITR…)", "SBER")
+q = c1.text_input("Тикер или название (SBER, OFZ 26238, EQMX, GLDRUB_TOM, RGBITR…)", default_q,
+                  key=f"q_{default_q}")
 secid = q.strip().upper()
 if q and not q.isascii():
     res = iss.search(q)
