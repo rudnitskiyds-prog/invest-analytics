@@ -76,6 +76,35 @@ export function getNpf(opts = {}) {
 }
 export function clearNpfCache() { cache = null; }
 
+// ---------------------------------------------------------------- доходность и активы по годам (yields.json)
+/**
+ * Грузит yields.json по разделу `yields` из manifest.json (`?v=<sha256[:8]>`, records сверяется с числом фондов).
+ * Отдельно от loadNpf: рейтинги — своя вкладка, куски портфелей ей не нужны. Возвращает исходный объект yields.json.
+ */
+export async function loadYields({ fetchImpl, base = DEFAULT_DATA_BASE } = {}) {
+  const f = fetchImpl || ((...a) => fetch(...a));
+  const dir = base.replace(/\/?$/, '/') + 'npf/';
+  const get = async (name, ver) => {
+    const r = await f(dir + name + (ver ? '?v=' + ver : ''), { cache: ver ? 'default' : 'no-cache' });
+    if (!r.ok) throw new Error(`НПФ: ${name} — HTTP ${r.status}`);
+    try { return await r.json(); } catch { throw new Error(`НПФ: ${name} — некорректный JSON`); }
+  };
+  const man = (await get('manifest.json'))?.yields;
+  if (!man || !man.name) throw stale('manifest.json');
+  const y = await get(man.name, String(man.sha256 || man.built || '').slice(0, 8));
+  if (!Array.isArray(y?.funds) || y.funds.length !== man.records || !Array.isArray(y.years)) throw stale(man.name);
+  return y;
+}
+let ycache = null;
+/** loadYields с кэшем в памяти (параллельные вызовы делят один запрос). */
+export function getYields(opts = {}) {
+  if (ycache) return ycache;
+  const p = ycache = loadYields(opts);
+  p.catch(() => { if (ycache === p) ycache = null; });
+  return p;
+}
+export function clearYieldsCache() { ycache = null; }
+
 // ---------------------------------------------------------------- арифметика над деньгами и долями (для UI)
 const fin = (x) => typeof x === 'number' && Number.isFinite(x);
 /** Доля значения от АУМ, %: value / aum × 100; null при aum ≤ 0/NaN/null или нечисловом value. */
@@ -649,4 +678,154 @@ export function structureTable(ix) {
 export function aumTable(ix) {
   const { db, F } = ix;
   return db.comp.map((c) => ({ fund: F[c.f].name, kind: KNL[c.k], date: c.d, aum: c.nf ? null : c.t, est: !!c.e, nav: c.nav ?? null, liabilities: c.li ?? null, reported: c.rep ?? null, rows: c.r.length / 4, status: c.st, file: db.srcs[c.src] }));
+}
+
+// ---------------------------------------------------------------- рейтинги: доходность и активы по годам
+// Данные — yields.json (Банк России, годовые): ix.yields = attachYields(ix, await getYields()). Доходность в % годовых,
+// деньги в рублях, отсутствие данных — null. Фонды вне meta (закрытые/объединённые) имеют matched:false.
+/** Подключает yields.json к индексу (ix.yields); возвращает ix. Годы в ix.yields.years — по возрастанию. */
+export function attachYields(ix, y) {
+  const byId = new Map(), rows = new Map();
+  (y.funds || []).forEach((f) => { byId.set(f.id, f); for (const yr in f.rows) { if (!rows.has(+yr)) rows.set(+yr, []); rows.get(+yr).push({ f, r: f.rows[yr] }); } });
+  // hist: id → {год: {r, src}} — ряд фонда, склеенный по funds[].prev (цепочкой, без пересечения лет: свой год важнее предшественника)
+  const hist = new Map();
+  const chain = (f, seen = new Set()) => {
+    const out = {};
+    if (seen.has(f.id)) return out;
+    seen.add(f.id);
+    for (const yr in f.rows) out[yr] = { r: f.rows[yr], src: f.id };
+    for (const pid of f.prev || []) {
+      const pf = byId.get(pid);
+      if (pf) for (const [yr, v] of Object.entries(chain(pf, seen))) if (!(yr in out)) out[yr] = v;
+    }
+    return out;
+  };
+  byId.forEach((f) => hist.set(f.id, chain(f)));
+  ix.yields = { raw: y, built: y.built, source: y.source, metrics: y.metrics, years: [...y.years].sort((a, b) => a - b), byId, rows, hist };
+  return ix;
+}
+/** Порог «значимого» фонда для рейтингов карточки (₽): фонды с суммой ниже в рейтинг/медиану карточки не входят. */
+export const MIN_ASSETS_RANK = 100e6;
+const Y = (ix) => ix.yields || { years: [], byId: new Map(), rows: new Map(), hist: new Map(), metrics: {} };
+const YM = { y_res_net: ['reserves'], y_res_gross: ['reserves'], y_res_calc: ['reserves'], y_acc_net: ['accum'], y_acc_gross: ['accum'], y_acc_accounts: ['accum'] };
+const GENERIC = { yield_net: ['y_res_net', 'y_acc_net'], yield_gross: ['y_res_gross', 'y_acc_gross'], yield_calc: ['y_res_calc', null], yield_accounts: [null, 'y_acc_accounts'] };
+const WEIGHT = { y_res_net: 'reserves', y_res_gross: 'reserves', y_res_calc: 'reserves', y_acc_net: 'accum', y_acc_gross: 'accum', y_acc_accounts: 'accum' };
+/** Список метрик для селектора: [{key, label, unit, kind}] — доходности для kind 0/1 по ключам yields.json, 'assets', 'reserves', 'accum'. */
+export const rankingMetrics = (ix) => Object.entries(Y(ix).metrics).map(([key, m]) => ({ key, ...m }));
+/**
+ * Значение метрики в строке года. `metric`: ключ yields.json (y_res_net … y_acc_accounts, assets, reserves, accum — kind
+ * игнорируется) либо общий 'yield_net' | 'yield_gross' | 'yield_calc' | 'yield_accounts' | 'amount' (зависят от kind:
+ * 0 — резервы, 1 — накопления, 'all' — взвешенная по резервам/накоплениям смесь имеющихся значений; amount 'all' = резервы+накопления).
+ */
+function metricValue(r, metric, kind) {
+  if (metric in WEIGHT || metric === 'assets' || metric === 'reserves' || metric === 'accum') return fin(r[metric]) ? r[metric] : null;
+  const k = kind === 'all' || kind == null ? 'all' : +kind;
+  if (metric === 'amount') {
+    const v = (k === 0 ? [r.reserves] : k === 1 ? [r.accum] : [r.reserves, r.accum]).filter(fin);
+    return v.length ? v.reduce((a, b) => a + b, 0) : null;
+  }
+  const keys = GENERIC[metric];
+  if (!keys) return null;
+  const parts = (k === 0 ? [keys[0]] : k === 1 ? [keys[1]] : keys).filter(Boolean).filter((x) => fin(r[x])).map((x) => [r[x], r[WEIGHT[x]]]);
+  if (!parts.length) return null;
+  if (parts.length === 1) return parts[0][0];
+  const w = parts.reduce((a, p) => a + (fin(p[1]) && p[1] > 0 ? p[1] : 0), 0);
+  return w > 0 ? parts.reduce((a, p) => a + p[0] * (fin(p[1]) && p[1] > 0 ? p[1] : 0), 0) / w : parts.reduce((a, p) => a + p[0], 0) / parts.length;
+}
+/**
+ * Что реально считает метрика: {kindEff, partial}. kindEff — 0 | 1 | 'all' | null (null — сырые assets/reserves/accum; для сырых
+ * y_res_* → 0, y_acc_* → 1). partial — для 'all' метрика yield_calc считается только по ПР, yield_accounts — только по ПН.
+ */
+export function metricInfo(metric, kind) {
+  if (metric in WEIGHT) return { kindEff: WEIGHT[metric] === 'reserves' ? 0 : 1, partial: false };
+  if (metric === 'assets' || metric === 'reserves' || metric === 'accum') return { kindEff: null, partial: false };
+  const k = kind === 'all' || kind == null ? 'all' : +kind;
+  return { kindEff: k, partial: k === 'all' && (metric === 'yield_calc' || metric === 'yield_accounts') };
+}
+// какая сумма фонда соответствует метрике (для порога minAssets)
+function assetKey(metric, kind) {
+  if (metric in WEIGHT) return WEIGHT[metric];
+  if (metric === 'assets' || metric === 'reserves' || metric === 'accum') return metric;
+  const k = kind === 'all' || kind == null ? 'all' : +kind;
+  return k === 0 ? 'reserves' : k === 1 ? 'accum' : 'assets';
+}
+const passMin = (r, metric, kind, minAssets) => !(minAssets > 0) || (fin(r[assetKey(metric, kind)]) && r[assetKey(metric, kind)] >= minAssets);
+/** Годы, для которых есть данные, по убыванию (новый первым) — для селектора года на вкладке «Рейтинги». */
+export const rankingYears = (ix) => [...Y(ix).years].filter((y) => Y(ix).rows.has(y)).reverse();
+/** Ранжирует массив [{..., value, assets}] на месте: сортировка, места с ничьими (1,2,2,4), null исключается. */
+function rankSort(list, order) {
+  const dir = order === 'asc' ? 1 : -1;
+  const ranked = list.filter((x) => fin(x.value)).sort((a, b) => dir * (a.value - b.value) || (fin(b.assets) ? b.assets : 0) - (fin(a.assets) ? a.assets : 0) || String(a.name).localeCompare(String(b.name), 'ru'));
+  ranked.forEach((x, i) => { x.rank = i && ranked[i - 1].value === x.value ? ranked[i - 1].rank : i + 1; });
+  return ranked;
+}
+function yearRows(ix, year, kind, metric, onlyMatched, minAssets = 0) {
+  const y = Y(ix), part = y.rows.get(+year) || [];
+  return part.filter(({ f, r }) => (!onlyMatched || f.matched) && passMin(r, metric, kind, minAssets)).map(({ f, r }) => ({ id: f.id, name: f.name, matched: f.matched, value: metricValue(r, metric, kind), assets: fin(r.assets) ? r.assets : null, row: r }));
+}
+/**
+ * Строки рейтинга за год: [{rank, id, name, matched, value, assets, share, prevRank, rankChange, row}].
+ * `kind`: 0 | 1 | 'all' (по умолчанию 'all'); `metric` — см. metricValue (по умолчанию 'yield_net'); `order`: 'desc' (по умолчанию) | 'asc';
+ * `onlyMatched` — только 33 фонда из meta; `minAssets` (₽, по умолчанию 0) — фонды с суммой, соответствующей метрике (ПР — резервы,
+ * ПН — накопления, 'all' — активы), ниже порога исключаются, rank считается после фильтра. kindEff/partial — см. metricInfo. Фонды без значения метрики не ранжируются (в список не попадают).
+ * share — доля активов фонда в сумме активов ВСЕХ фондов года, %; null без активов. prevRank — место при тех же параметрах в
+ * предыдущем календарном году (null, если года или фонда там нет); rankChange = prevRank − rank (> 0 — поднялся). Ничьи: 1,2,2,4.
+ */
+export function rankingRows(ix, { year, kind = 'all', metric = 'yield_net', order = 'desc', onlyMatched = false, minAssets = 0 } = {}) {
+  const y = Y(ix), info = metricInfo(metric, kind), total = (y.rows.get(+year) || []).reduce((a, { r }) => a + (fin(r.assets) ? r.assets : 0), 0);
+  const rows = rankSort(yearRows(ix, year, kind, metric, onlyMatched, minAssets), order);
+  const prev = new Map(rankSort(yearRows(ix, +year - 1, kind, metric, onlyMatched, minAssets), order).map((x) => [x.id, x.rank]));
+  return rows.map((x) => {
+    const pr = prev.has(x.id) ? prev.get(x.id) : null;
+    return { rank: x.rank, id: x.id, name: x.name, matched: x.matched, value: x.value, assets: x.assets, share: rowShare(x.assets, total), prevRank: pr, rankChange: pr == null ? null : pr - x.rank, row: x.row, kindEff: info.kindEff, partial: info.partial };
+  });
+}
+/** Ряд метрики по годам для графика: [{year, value|null}] по ВСЕМ годам yields.json по возрастанию (null — пропуск, линию рвать); [] для неизвестного фонда. */
+export function yieldHistory(ix, fundId, metric = 'y_res_net', { kind = 'all' } = {}) {
+  const y = Y(ix), h = y.hist.get(fundId);
+  if (!h) return [];
+  return y.years.map((year) => ({ year, value: h[year] ? metricValue(h[year].r, metric, kind) : null }));
+}
+const median = (a) => { if (!a.length) return null; const s = [...a].sort((p, q) => p - q), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+/**
+ * Карточка доходности фонда за последний год, где у него есть доходность: null, если фонда нет/нет данных.
+ * {id, name, year, latest (последний год набора), stale (year < latest), assets, reserves, accum,
+ *  res: {net, gross, calc, rank, of, median, diff} | null, acc: {net, gross, accounts, rank, of, median, diff} | null}.
+ * rank/of/median — по доходности «за вычетом вознаграждения» среди ВСЕХ фондов года (в т.ч. matched:false); diff = net − median, п. п.
+ */
+export function fundYieldCard(ix, fundId, { minAssets = MIN_ASSETS_RANK } = {}) {
+  const y = Y(ix), f = y.byId.get(fundId), h = y.hist.get(fundId);
+  if (!f) return null;
+  const year = y.years.filter((yr) => h[yr] && Object.entries(h[yr].r).some(([k, v]) => k.startsWith('y_') && fin(v))).at(-1);
+  if (year == null) return null;
+  const r = h[year].r, src = h[year].src;
+  const part = (net, gross, third, thirdKey) => {
+    if (![r[net], r[gross], r[third]].some(fin)) return null;
+    const all = rankingRows(ix, { year, kind: net === 'y_res_net' ? 0 : 1, metric: net, minAssets });
+    const me = all.find((x) => x.id === src), med = median(all.map((x) => x.value));
+    return { net: r[net] ?? null, gross: r[gross] ?? null, [thirdKey]: r[third] ?? null, rank: me ? me.rank : null, of: all.length, median: med, diff: fin(r[net]) && med != null ? r[net] - med : null };
+  };
+  return {
+    id: f.id, name: f.name, year, latest: y.years.at(-1), stale: year < y.years.at(-1), assets: r.assets ?? null, reserves: r.reserves ?? null, accum: r.accum ?? null,
+    res: part('y_res_net', 'y_res_gross', 'y_res_calc', 'calc'), acc: part('y_acc_net', 'y_acc_gross', 'y_acc_accounts', 'accounts'),
+  };
+}
+/**
+ * Средняя доходность рынка за год: {weighted, simple, n, weight}. `kind`: 0 | 1 | 'all' (по умолчанию 'all'), `metric` как в rankingRows
+ * (по умолчанию 'yield_net'). weighted — взвешена по соответствующим суммам (резервы для ПР, накопления для ПН; для 'all' объединяются
+ * обе части фонда), simple — среднее по фондам; n — число фондов со значением; weight — сумма весов (₽). null при отсутствии данных.
+ * `onlyMatched` — только 33 фонда; `minAssets` — порог (₽) как в rankingRows; kindEff/partial — см. metricInfo. Аргумент `weighted` не нужен: возвращаются обе средние.
+ */
+export function avgYield(ix, { year, kind = 'all', metric = 'yield_net', onlyMatched = false, minAssets = 0 } = {}) {
+  const part = Y(ix).rows.get(+year) || [], keys = GENERIC[metric] || [metric], info = metricInfo(metric, kind);
+  const k = kind === 'all' || kind == null || metric in WEIGHT ? 'all' : +kind;
+  let sw = 0, swv = 0, ssum = 0, n = 0;
+  for (const { f, r } of part) {
+    if ((onlyMatched && !f.matched) || !passMin(r, metric, kind, minAssets)) continue;
+    const v = metricValue(r, metric, kind);
+    if (!fin(v)) continue;
+    n++; ssum += v;
+    for (const key of (k === 0 ? [keys[0]] : k === 1 ? [keys[1]] : keys)) if (key && key in WEIGHT && fin(r[key]) && fin(r[WEIGHT[key]]) && r[WEIGHT[key]] > 0) { sw += r[WEIGHT[key]]; swv += r[key] * r[WEIGHT[key]]; }
+  }
+  return { weighted: sw > 0 ? swv / sw : null, simple: n ? ssum / n : null, n, weight: sw, kindEff: info.kindEff, partial: info.partial };
 }
