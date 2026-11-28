@@ -1,4 +1,4 @@
-/* «Пенсионная индустрия» (web/js/page-npf.js). Только токены из tokens.css; светлая тема, заголовки по левому краю. */
+/* «НПФ» (web/js/page-npf.js). Только токены из tokens.css; светлая тема, заголовки по левому краю. */
 #npf-root { text-align: left; min-width: 0; }
 #npf-root .lead { max-width: 70ch; color: var(--text-muted); margin: 0 0 6px; }
 .npf-meta { margin: 0; font-size: 13px; }
@@ -160,4 +160,5 @@
 .npf-pane:focus-visible { outline: 1px solid var(--brand); outline-offset: 6px; border-radius: var(--radius); }
 :root[data-input="mouse"] .npf-pane:focus { outline: none; }
 
-.kpis .kpi-value { overflow-wrap: anywhere; }
+.kpis .kpi-value { white-space: normal; overflow-wrap: anywhere; font-size: clamp(16px, 1.5vw + 8px, 22px); line-height: 1.2; }
+.kpis .kpi-sub { overflow-wrap: anywhere; }
