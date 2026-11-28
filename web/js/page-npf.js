@@ -1,13 +1,13 @@
 // Раздел «Пенсионная индустрия» #/npf[/<раздел>[/<id>]] (web/CONTRACT.md, «Пенсионная индустрия»).
 // Все числа считает web/lib/npf.js (инвариант 3), здесь — состояние, вызовы и вывод. Данные (~13 МБ) грузятся при первом заходе.
-// Разделы: market · fund[/<id фонда>] · compare · securities[/<i:ISIN | g:N>] · data. Источник идеи и методики — приложение «Монитор портфелей НПФ».
+// Разделы: market · fund[/<id фонда>] · compare · ranking · securities[/<i:ISIN | g:N>] · data. Источник идеи и методики — приложение «Монитор портфелей НПФ».
 
 import { DATA_BASE } from "./config.js";
 import { baseOptions, destroyChart, palette, renderChart, themeColors } from "./charts.js";
 import { $, downloadBlob, downloadCsv, h, notice, put, tableWrap } from "./dom.js";
 import { csvNum, fmtNum } from "./format.js";
 
-const SECTIONS = [["market", "Рынок"], ["fund", "Фонд"], ["compare", "Сравнение фондов"], ["securities", "Бумаги и эмитенты"], ["data", "Данные и методика"]];
+const SECTIONS = [["market", "Рынок"], ["fund", "Фонд"], ["compare", "Сравнение фондов"], ["ranking", "Рейтинги"], ["securities", "Бумаги и эмитенты"], ["data", "Данные и методика"]];
 const KINDS = [[0, "Резервы · ПР"], [1, "Накопления · ПН"], ["all", "Вместе"]];
 const SRCS = [["struct", "Отчёты о структуре"], ["comp", "Расчёт по составу"]];
 const INK = "#0E1726";
@@ -29,7 +29,10 @@ const S = {
   fund: { fi: null, src: "comp", grp: "class", idx: -1, tab: "overview", stack: "share", metric: "aum", q: "", cat: "", sort: "desc", from: null, to: null, all: false, date: null },
   cmp: { funds: [], metric: "0", src: "struct", month: null },
   sec: { q: "", month: null },
+  rank: { year: null, metric: "yield_net", order: "desc", onlyMatched: false, min: null, sort: "rank", dir: -1, funds: null },
 };
+const Yl = { state: "idle", err: null };   // ленивая загрузка yields.json
+const MAXF = 6;
 
 // ---------------------------------------------------------------- форматирование
 const f1 = (x, d = 1) => fmtNum(x, d);
@@ -141,7 +144,7 @@ function draw(keepTimer = false, focusId = null) {
   charts.splice(0).forEach(destroyChart);
   jobs.length = 0;
   let content;
-  try { content = { market: sMarket, fund: sFund, compare: sCompare, securities: sSecurities, data: sData }[S.section](); } catch (e) {
+  try { content = { market: sMarket, fund: sFund, compare: sCompare, ranking: sRanking, securities: sSecurities, data: sData }[S.section](); } catch (e) {
     console.warn(e);
     content = notice("error", `Не удалось построить раздел: ${e.message || e}`);
   }
@@ -152,7 +155,7 @@ function draw(keepTimer = false, focusId = null) {
   put(shell.tabs, tabBar(SECTIONS.map(([k, t]) => [k, t]), S.section, (k) => nav(k, k === "fund" ? ix.F[S.fund.fi ?? 0]?.id : null, `npf-tab-${k}`), "Разделы страницы", "npf-tab", "npf-pane"));
   put(shell.pane, content);
   jobs.splice(0).forEach((fn) => fn());
-  const el = fid && document.getElementById(fid);
+  const el = fid ? document.getElementById(fid) : (act && act !== document.body && !act.isConnected ? shell.pane : null);   // фокус был на элементе без id, которого уже нет
   if (el && !el.disabled) {
     el.focus({ preventScroll: true });
     if (caret != null) try { el.setSelectionRange(caret, caret); } catch { /* не текстовое поле */ }
@@ -207,19 +210,23 @@ const cardHead = (title, sub, ...actions) => h("div", { class: "npf-cardhead" },
 const csvBtn = (id, fn) => h("button", { type: "button", class: "btn btn-sm", id, onclick: fn }, "Скачать CSV");
 const noteP = (t) => h("p", { class: "hint npf-note" }, t);
 
+/** Вкладка «Рейтинги» с метрикой, не зависящей от вида средств (активы, резервы, накопления). */
+const rawRank = () => S.section === "ranking" && N.metricInfo(S.rank.metric, S.kind).kindEff === null;
 function toolbar() {
   const fund = S.section === "fund" ? ix.F[S.fund.fi] : null;
   const kinds = KINDS.map(([v, t]) => {
     let dis = false;
     if (fund) dis = v === "all" ? N.fundKinds(ix, S.fund.fi).length < 2 : !(N.fundKinds(ix, S.fund.fi).includes(v) || N.fundSKinds(ix, S.fund.fi).includes(v));
-    return [v, t, dis, v === 0 ? "Пенсионные резервы (НПО)" : v === 1 ? "Пенсионные накопления (ОПС)" : "Резервы и накопления вместе"];
+    if (rawRank()) dis = true;
+    return [v, t, dis, rawRank() ? "Для этой метрики вид средств не применяется" : v === 0 ? "Пенсионные резервы (НПО)" : v === 1 ? "Пенсионные накопления (ОПС)" : "Резервы и накопления вместе"];
   });
   let srcNode = null;
   if (S.section === "market") srcNode = seg("Источник долей", "npf-src", SRCS.map(([v, t]) => [v, t, v === "struct" && S.kind === "all", v === "struct" && S.kind === "all" ? "Отчёты о структуре не содержат сумм, сложить портфели нельзя" : null]), S.market.src, setSrc);
   else if (S.section === "fund") srcNode = seg("Источник структуры фонда", "npf-src", [["comp", "Состав портфеля", !fund.comp], ["struct", "Отчёт о структуре", !fund.mid || S.kind === "all"]], S.fund.src, setSrc);
   else if (S.section === "compare") srcNode = seg("Источник долей", "npf-src", SRCS.map(([v, t]) => [v, t, v === "struct" && (S.cmp.metric === "aum" || S.kind === "all")]), S.cmp.metric === "aum" ? "comp" : S.cmp.src, setSrc);
   return h("section", { class: "card npf-bar" }, h("div", { class: "npf-bar-row" },
-    segField("Вид средств", seg("Вид средств", "npf-kind", kinds, S.kind, setKind)),
+    h("div", { class: "field" }, h("span", { class: "label" }, "Вид средств"), seg("Вид средств", "npf-kind", kinds, S.kind, setKind),
+      rawRank() ? h("span", { class: "hint npf-kindhint", id: "npf-kind-hint" }, "Для этой метрики вид средств не применяется") : null),
     srcNode ? segField(S.section === "fund" ? "Источник структуры" : "Источник долей", srcNode) : null, searchEl));
 }
 
@@ -410,6 +417,154 @@ function sMarket() {
   ];
 }
 
+// ================================================================ РЕЙТИНГИ (доходность и активы по годам, yields.json)
+function loadY() {
+  if (ix.yields || Yl.state === "loading") return;
+  Yl.state = "loading"; Yl.err = null;
+  N.getYields({ base: DATA_BASE }).then((y) => { N.attachYields(ix, y); Yl.state = "ok"; }, (e) => { console.warn(e); Yl.state = "error"; Yl.err = e; })
+    .then(() => { if (location.hash.startsWith("#/npf") && (S.section === "ranking" || S.section === "fund")) draw(); });
+}
+/** null, когда yields.json готов; иначе карточка загрузки / ошибки с «Повторить». */
+function yGate(title) {
+  if (ix.yields) return null;
+  if (Yl.state === "error") {
+    return h("section", { class: "card npf-card" }, h("h3", { class: "card-title" }, title), notice("error", `Не удалось загрузить данные о доходности: ${Yl.err?.message || Yl.err}`),
+      h("button", { type: "button", class: "btn btn-primary", id: "npf-y-retry", onclick: () => { Yl.state = "idle"; draw(false, "npf-pane"); } }, "Повторить"));
+  }
+  loadY();
+  return h("section", { class: "card npf-card npf-loading" }, h("h3", { class: "card-title" }, title), h("p", { class: "muted", role: "status" }, "Загружаю данные о доходности (≈ 165 КБ)…"), h("progress", { "aria-label": "Загрузка данных о доходности" }));
+}
+const RMETRICS = [["yield_net", "Доходность за вычетом вознаграждения"], ["yield_gross", "Доходность до вознаграждения"], ["yield_calc", "Расчётная ставка (по средней ставке)"],
+  ["yield_accounts", "Доходность по счетам застрахованных лиц"], ["assets", null], ["reserves", null], ["accum", null]];
+const isYield = (m) => m.startsWith("yield");
+const rubTxt = (v) => (v == null ? "—" : fmtNum(v, 2));
+const pctTxt = (v, d = 2) => (v == null || !Number.isFinite(v) ? "—" : `${f1(v, d)} %`);
+/** Изменение места: стрелка + число текстом (не только цветом). */
+function rankMove(c) {
+  if (c == null) return h("span", { class: "muted", title: "Нет места в предыдущем году" }, "—");
+  if (c === 0) return h("span", { class: "muted", title: "Место не изменилось" }, "= 0");
+  return h("span", { class: c > 0 ? "pos" : "neg", title: c > 0 ? `Поднялся на ${c}` : `Опустился на ${-c}` }, c > 0 ? `▲ +${c}` : `▼ −${-c}`);
+}
+
+function sRanking() {
+  const s = S.rank, gate = yGate("Рейтинги фондов");
+  if (gate) return gate;
+  const years = N.rankingYears(ix);
+  if (!years.length) return notice("info", "Данных о доходности нет.");
+  if (!years.includes(s.year)) s.year = years[0];
+  const mlabel = new Map(N.rankingMetrics(ix).map((m) => [m.key, m.label]));
+  const metrics = RMETRICS.map(([k, t]) => [k, t || mlabel.get(k) || k]);
+  const yl = isYield(s.metric), old = s.year <= 2016, unit = yl ? (old ? "%" : "% годовых") : "₽";
+  if (s.min == null) s.min = N.MIN_ASSETS_RANK;
+  const q = { year: s.year, kind: S.kind, metric: s.metric, order: s.order, onlyMatched: s.onlyMatched, minAssets: s.min };
+  const all = N.rankingRows(ix, q);
+  const fiOf = new Map(ix.F.map((f, i) => [f.id, i]));
+  const num = (r, k) => (k === "value" ? r.value : k === "assets" ? r.assets : r.share);
+  let rows = all;
+  if (s.sort === "name") rows = [...all].sort((a, b) => s.dir * a.name.localeCompare(b.name, "ru"));
+  else if (s.sort !== "rank") rows = [...all].sort((a, b) => (num(a, s.sort) == null) - (num(b, s.sort) == null) || s.dir * (num(a, s.sort) - num(b, s.sort)) || 0);
+  const mx = all.reduce((m, r) => Math.max(m, Math.abs(r.value ?? 0)), 0);
+  const val = (v) => (yl ? pctTxt(v) : rubTxt(v));
+  const arrow = (k) => (s.sort === k ? (k === "rank" ? (s.order === "desc" ? " ↓" : " ↑") : s.dir < 0 ? " ↓" : " ↑") : "");
+  const sortTh = (k, text, cls) => h("th", { scope: "col", class: cls, "aria-sort": s.sort === k ? ((k === "rank" ? s.order === "desc" : s.dir < 0) ? "descending" : "ascending") : "none" },
+    h("button", { type: "button", class: "npf-sortbtn", id: `npf-r-sort-${k}`, onclick: () => {
+      if (k === "rank") { if (s.sort === "rank") s.order = s.order === "desc" ? "asc" : "desc"; s.sort = "rank"; }
+      else if (s.sort === k) s.dir *= -1; else { s.sort = k; s.dir = k === "name" ? 1 : -1; }
+      draw(false, `npf-r-sort-${k}`);
+    } }, text, arrow(k)));
+  const avg = yl ? N.avgYield(ix, { year: s.year, kind: S.kind, metric: s.metric, onlyMatched: s.onlyMatched, minAssets: s.min }) : null;
+  const lead = all[0];
+  // что реально лежит в значении — по metricInfo из lib: kindEff null — сырая метрика (вид средств не применяется), partial — «Вместе» считается только по одной части
+  const info = all[0] || N.metricInfo(s.metric, S.kind);
+  const RAW = { assets: "активы фонда", reserves: "пенсионные резервы", accum: "пенсионные накопления" };
+  const side = s.metric === "yield_calc" ? ["резервам", "ПР"] : ["накоплениям", "ПН"];
+  const kname = info.kindEff === null ? RAW[s.metric] : info.partial ? `только по ${side[0]}` : S.kind === "all" ? "резервы и накопления вместе" : N.KNL[S.kind].toLowerCase();
+  const kkind = info.kindEff === null ? RAW[s.metric][0].toUpperCase() + RAW[s.metric].slice(1) : info.partial ? `${side[0] === "резервам" ? "Резервы" : "Накопления"} (только ${side[1]})` : S.kind === "all" ? "Вместе" : N.KNL[S.kind];
+  const kscope = info.partial ? `${side[0]} (только ${side[1]})` : S.kind === 1 ? "накоплениям" : S.kind === 0 ? "резервам" : "резервам и накоплениям";
+  const thr = s.min > 0 ? `активы от ${s.min >= 1e9 ? `${s.min / 1e9} млрд` : `${s.min / 1e6} млн`} ₽` : "все фонды, без порога по активам";
+  const asc = s.order === "asc", mname = metrics.find(([k]) => k === s.metric)[1];
+  const oldNote = () => (yl && old ? h("p", { class: "npf-warn-note", role: "note" }, "За 2013–2016 годы Банк России приводит одну доходность — с начала года; методика не раскрыта; сравнивать с последующими годами осторожно.") : null);
+  const kpis = h("div", { class: "kpis" },
+    yl ? [kpi("Средняя взвешенная", pctTxt(avg?.weighted), `по ${kscope} · ${s.year}`), kpi("Средняя простая", pctTxt(avg?.simple), `по ${avg?.n ?? 0} фонд.`)] : null,
+    kpi("Фондов в рейтинге", String(all.length), `${s.year} · ${kname} · ${thr}${s.onlyMatched ? " · только действующие из мониторинга" : ""}`),
+    kpi(asc ? "Замыкает рейтинг" : "Лидер", lead ? lead.name : "—", lead ? `${val(lead.value)}${yl ? "" : " ₽"} · место ${lead.rank}` : "Нет данных"));
+
+  const filters = h("div", { class: "card npf-filters" },
+    field("Год", "npf-r-year", select("npf-r-year", years.map((y) => [y, String(y)]), s.year, (v) => { s.year = +v; draw(false, "npf-r-year"); })),
+    field("Метрика", "npf-r-metric", select("npf-r-metric", metrics, s.metric, (v) => { s.metric = v; draw(false, "npf-r-metric"); }), "npf-r-metricf"),
+    segField("Порядок", seg("Порядок", "npf-r-order", [["desc", "По убыванию"], ["asc", "По возрастанию"]], s.order, (v) => { s.order = v; s.sort = "rank"; draw(false, `npf-r-order-${v}`); })),
+    field("Минимальные активы", "npf-r-min", select("npf-r-min", [[0, "Все фонды"], [N.MIN_ASSETS_RANK, "от 100 млн ₽"], [1e9, "от 1 млрд ₽"], [1e10, "от 10 млрд ₽"]], s.min, (v) => { s.min = +v; draw(false, "npf-r-min"); })),
+    h("label", { class: "npf-check" }, h("input", { type: "checkbox", id: "npf-r-matched", checked: s.onlyMatched, onchange: (e) => { s.onlyMatched = e.target.checked; draw(false, "npf-r-matched"); } }), "Только действующие фонды из мониторинга"));
+
+  const table = h("table", { class: "npf-table npf-rank" }, h("caption", { class: "sr-only" }, `Рейтинг фондов за ${s.year} год: ${mname}`),
+    h("thead", {}, h("tr", {}, sortTh("rank", "Место"), th("К прошлому году"), sortTh("name", "Фонд"), sortTh("value", `Значение, ${unit}`, "num"), th("Полоса"),
+      sortTh("assets", "Активы, ₽", "num"), sortTh("share", "Доля рынка", "num"))),
+    h("tbody", {}, rows.map((r) => h("tr", {},
+      h("td", { class: "num" }, r.rank), h("td", {}, rankMove(r.rankChange)),
+      h("th", { scope: "row" }, r.matched && fiOf.has(r.id) ? fundLink(fiOf.get(r.id), r.name) : [r.name, " ", h("span", { class: "muted sm", title: "Закрытый или объединённый фонд" }, "(не в мониторинге)")]),
+      h("td", { class: "num" }, val(r.value)),
+      h("td", {}, h("div", { class: "npf-bar-track", "aria-hidden": "true" }, h("i", { style: { width: barW(N.barFrac(r.value, mx)) } }))),
+      h("td", { class: "num" }, rubTxt(r.assets)), h("td", { class: "num" }, pctTxt(r.share))))));
+  const csv = () => downloadCsv(`npf-ranking-${s.year}.csv`, [["Год", "Вид средств", "Метрика", "Место", "Изменение места к прошлому году", "Фонд", "Код фонда", "В мониторинге", "Значение", "Единица", "Активы, руб.", "Доля рынка, %", "Минимальные активы, руб."],
+    ...rows.map((r) => [s.year, kkind, mname, r.rank, csvNum(r.rankChange, 0), r.name, r.id, r.matched ? "да" : "нет", csvNum(r.value, 4), unit, csvNum(r.assets, 2), csvNum(r.share, 4), s.min])]);
+
+  // график 1: топ-10 по метрике; график 2: динамика выбранных фондов
+  const top = all.slice(0, 10);
+  const topCard = h("section", { class: "card npf-card" }, cardHead(asc ? "Нижние 10" : "Топ-10", `${mname} · ${s.year}${asc ? " · порядок по возрастанию" : ""}`),
+    top.length ? top.map((r) => barRow(r.matched && fiOf.has(r.id) ? fundLink(fiOf.get(r.id), `${r.rank}. ${r.name}`) : `${r.rank}. ${r.name}`, yl ? val(r.value) : bn(r.value), N.barFrac(r.value, mx))) : empty("Нет данных за выбранный год и метрику."));
+  const byAssets = N.rankingRows(ix, { year: s.year, kind: "all", metric: "assets", onlyMatched: s.onlyMatched });
+  if (!s.funds) s.funds = byAssets.slice(0, 3).map((r) => r.id);
+  const cand = [...byAssets.slice(0, 12).map((r) => [r.id, r.name]), ...s.funds.filter((id) => !byAssets.slice(0, 12).some((r) => r.id === id)).map((id) => [id, ix.yields.byId.get(id)?.name || id])];
+  const chips = h("div", { class: "npf-chips", role: "group", "aria-label": "Фонды для графика динамики" }, cand.map(([id, name]) => {
+    const on = s.funds.includes(id);
+    return h("button", { type: "button", class: "npf-chip", id: `npf-r-chip-${id}`, "aria-pressed": String(on), disabled: !on && s.funds.length >= MAXF, title: !on && s.funds.length >= MAXF ? `Не больше ${MAXF} фондов` : null,
+      onclick: () => { s.funds = on ? s.funds.filter((x) => x !== id) : [...s.funds, id]; draw(false, `npf-r-chip-${id}`); } }, name);
+  }));
+  const hist = s.funds.map((id, j) => ({ name: ix.yields.byId.get(id)?.name || id, color: seriesColor(j), h: N.yieldHistory(ix, id, s.metric, { kind: S.kind }) })).filter((x) => x.h.some((p) => p.value != null));
+  const lc = chartBox("Динамика выбранных фондов по годам", 300);
+  if (hist.length) lineChart(lc.canvas, { labels: hist[0].h.map((p) => String(p.year)), series: hist.map((x) => ({ name: x.name, color: x.color, v: x.h.map((p) => p.value) })), tick: (y) => (yl ? f1(y, 0) : bn(y)), tip: (y) => (yl ? `${f1(y, 2)} %` : bn(y)), yTitle: yl ? "%" : unit });
+  const dyn = h("section", { class: "card npf-card" }, cardHead("Динамика по годам", `Выберите до ${MAXF} фондов · по умолчанию три крупнейших по активам. Пропуск в данных — разрыв линии.`), chips,
+    hist.length ? [lc.box, legend(hist.map((x) => [x.name, x.color]))] : empty("У выбранных фондов нет данных по этой метрике."));
+
+  const wrap = all.length ? tableWrap(table, { maxHeight: "720px" }) : null;
+  if (wrap) { wrap.setAttribute("role", "region"); wrap.setAttribute("aria-label", `Таблица рейтинга за ${s.year} год, прокручивается`); }
+  return [filters, oldNote(), kpis, h("div", { class: "npf-grid2" }, topCard, dyn),
+    h("section", { class: "card npf-card" }, cardHead(`Рейтинг за ${s.year} год`, `${mname} · ${kname} · ${thr}. Нажмите на заголовок для сортировки.${all.length ? ` Показаны все ${all.length} фондов, таблица прокручивается.` : ""}`, csvBtn("npf-r-csv", csv)),
+      oldNote(),
+      wrap || empty(`Нет данных за ${s.year} год для выбранной метрики и вида средств${s.metric === "yield_calc" || s.metric === "yield_accounts" ? " (эта метрика есть только за 2024–2025 годы; расчётная ставка — только для резервов, счета застрахованных лиц — только для накоплений)" : ""}.`)),
+    h("section", { class: "card npf-card" }, h("h3", { class: "card-title" }, "Методика и оговорки"),
+      h("p", { class: "npf-warn-note" }, "Доходность прошлых периодов не гарантирует будущую. Это не инвестиционная рекомендация."),
+      h("ul", { class: "npf-meth" },
+        h("li", {}, "Источник — отчётность Банка России по НПФ, данные годовые. Суммы — в рублях, доходность — % годовых (за 2013–2016 — % с начала года)."),
+        h("li", {}, "За 2013–2016 годы в источнике приведена одна доходность с начала года; методика отличается от более поздних лет, сравнивать с осторожностью."),
+        h("li", {}, "Пропуск в данных показан как «—»; фонды без значения выбранной метрики в рейтинг не попадают. Расчётная ставка и доходность по счетам есть только за 2024–2025 годы."),
+        h("li", {}, "Рейтинг по доходности сравним только внутри одного вида средств: резервы (ПР) и накопления (ПН) считаются по разным правилам. Режим «Вместе» — смесь, взвешенная по суммам."),
+        h("li", {}, "Доля рынка — доля активов фонда в активах всех фондов года. Фонды вне мониторинга — закрытые или объединённые.")),
+      ix.yields.built ? h("p", { class: "hint" }, `Данные собраны ${longDate(ix.yields.built)}`) : null)];
+}
+
+/** Карточка «Доходность и место» на странице фонда (ПР и ПН, последний год с данными). */
+function yieldCard(f) {
+  const gate = yGate("Доходность и место");
+  if (gate) return gate;
+  const c = N.fundYieldCard(ix, f.id);
+  if (!c) return card("Доходность и место", null, empty("По этому фонду нет годовых данных о доходности (Банк России)."));
+  const row = (name, p) => (p ? h("tr", {}, h("th", { scope: "row" }, name), h("td", { class: "num" }, pctTxt(p.net)), h("td", { class: "num" }, pctTxt(p.gross)),
+    h("td", { class: "num" }, p.rank != null ? `${p.rank} из ${p.of}` : p.net != null ? h("span", { class: "muted sm", title: "Активы фонда < 100 млн ₽: место не присваивается" }, `ниже порога рейтинга (активы < 100 млн ₽), место не присваивается · в рейтинге ${p.of}`) : "—"), h("td", { class: "num" }, pctTxt(p.median)),
+    h("td", { class: `num ${upDown(p.diff)}` }, p.diff == null ? "—" : `${sg(p.diff)} п. п.`)) : null);
+  const mk = (id, name, j) => ({ name, color: seriesColor(j), h: N.yieldHistory(ix, c.id, id, {}) });
+  const hs = [mk("y_res_net", "Резервы · ПР", 0), mk("y_acc_net", "Накопления · ПН", 1)].filter((x) => x.h.some((p) => p.value != null));
+  const lc = chartBox("Доходность фонда по годам", 220);
+  if (hs.length) lineChart(lc.canvas, { labels: hs[0].h.map((p) => String(p.year)), series: hs.map((x) => ({ name: x.name, color: x.color, v: x.h.map((p) => p.value) })), tick: (y) => f1(y, 0), tip: (y) => `${f1(y, 2)} % годовых`, yTitle: "% годовых" });
+  return h("section", { class: "card npf-card", id: "npf-yield-card" }, cardHead(`Доходность и место за ${c.year} год`, c.stale ? `Последний год с данными по фонду — ${c.year}; в наборе есть и ${c.latest}.` : "Доходность за вычетом вознаграждения, место среди всех фондов года и отклонение от медианы рынка.",
+    h("a", { class: "btn btn-sm", href: "#/npf/ranking" }, "Все рейтинги →")),
+    h("div", { class: "npf-fpane" }, h("div", {}, tableWrap(h("table", { class: "npf-table" }, h("thead", {}, h("tr", {}, th("Средства"), th("За вычетом вознаграждения, %", "num"), th("До вознаграждения, %", "num"), th("Место", "num"), th("Медиана рынка", "num"), th("К медиане", "num"))),
+      h("tbody", {}, row("Резервы · ПР", c.res), row("Накопления · ПН", c.acc)))),
+      !c.res && !c.acc ? empty("Нет данных о доходности.") : null),
+      hs.length ? h("div", {}, lc.box, legend(hs.map((x) => [x.name, x.color]))) : empty("Нет ряда доходности для графика.")),
+    noteP("Доходность прошлых периодов не гарантирует будущую. Данные годовые, Банк России; за 2013–2016 годы методика отличается."));
+}
+
 // ================================================================ ФОНД
 function sFund() {
   const s = S.fund, F = ix.F, CL = ix.CL;
@@ -465,6 +620,7 @@ function sFund() {
   const body = { overview: fOverview, holdings: fHoldings, issuers: fIssuers, compare: fCompare, recon: fRecon, sources: fSources }[s.tab](v, choose);
   return [header, grp, timeline, h("div", { class: "kpis" }, kp),
     v.notes.length ? h("details", { class: "card npf-notes" }, h("summary", {}, `Примечания к данным на ${dmy(v.date)} · ${v.notes.length}`), h("ul", {}, v.notes.map((t) => h("li", {}, t)))) : null,
+    yieldCard(f),
     tabBar(tabs, s.tab, (t) => { s.tab = t; draw(false, `npf-ftab-${t}`); }, "Разделы фонда", "npf-ftab", "npf-fpane"),
     h("div", { id: "npf-fpane", role: "tabpanel", "aria-labelledby": `npf-ftab-${s.tab}`, class: "npf-fpane" }, body)];
 }

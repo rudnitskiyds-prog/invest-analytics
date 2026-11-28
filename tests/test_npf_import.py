@@ -35,7 +35,7 @@ def db():
 def test_manifest_matches_files():
     man = json.loads((NPF / "manifest.json").read_text(encoding="utf-8"))
     names = {f["name"] for f in man["files"]}
-    assert names == {p.name for p in NPF.glob("*.json")} - {"manifest.json"}
+    assert names == {p.name for p in NPF.glob("*.json")} - {"manifest.json", "yields.json"}   # yields.json — внешний раздел manifest.yields
     assert {"meta.json", "struct.json"} <= names and any(n.startswith("comp-") for n in names)
     for f in man["files"]:
         data = (NPF / f["name"]).read_bytes()
@@ -51,6 +51,8 @@ def test_real_data_passes_validation(db):
 
 
 def test_reimport_is_deterministic(db, tmp_path):
+    (tmp_path / "manifest.json").write_bytes((NPF / "manifest.json").read_bytes())   # раздел yields переносится
+    (tmp_path / "yields.json").write_bytes((NPF / "yields.json").read_bytes())
     imp.write(db, tmp_path)
     for p in NPF.glob("*.json"):
         assert (tmp_path / p.name).read_bytes() == p.read_bytes(), p.name

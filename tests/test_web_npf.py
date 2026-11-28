@@ -280,3 +280,264 @@ def test_npf_focus_not_on_page_heading(live):
     page.evaluate("() => { location.hash = '#/docs'; }")
     page.wait_for_function("() => !document.querySelector('#panel-method').hidden")
     assert page.evaluate("() => getComputedStyle(document.querySelector('#panel-method h1, #panel-method h2')).outlineStyle") == "none"
+
+
+# ---------------------------------------------------------------- «Рейтинги» (yields.json)
+def _rank_open(live, hash_="#/npf/ranking"):
+    live.goto("", hash_)
+    live.page.wait_for_selector("#npf-pane .npf-rank tbody tr, #npf-pane .notice, #npf-y-retry", timeout=TIMEOUT)
+    return live.page
+
+
+def _num(s: str) -> float:
+    return float(_norm(s).replace(" ", "").replace(",", ".").replace("%", "").replace("−", "-"))
+
+
+def _rank_rows(page):
+    return [[_norm(c.inner_text()) for c in tr.locator("th,td").all()] for tr in page.locator(".npf-rank tbody tr").all()]
+
+
+def _capture_csv(page):
+    page.evaluate("""() => { window.__csv = []; const C = Blob; window.Blob = class extends C { constructor(p, o) { super(p, o); window.__csv.push(String(p[0])); } }; }""")
+
+
+def test_npf_ranking_opens_and_psb_reference(live):
+    page = _rank_open(live)
+    assert page.locator("#npf-tab-ranking").get_attribute("aria-selected") == "true"
+    assert [t.inner_text() for t in page.locator("#npf-root [role=tab]").all()[:4]] == ["Рынок", "Фонд", "Сравнение фондов", "Рейтинги"]
+    assert page.locator("#npf-r-year").input_value() == "2025"
+    page.click("#npf-kind-0")
+    page.wait_for_function("() => document.querySelector('#npf-kind-0').getAttribute('aria-pressed') === 'true'")
+    rows = _rank_rows(page)
+    psb = next(r for r in rows if "ПСБ" in r[2])
+    assert "16,82" in psb[3], psb
+    assert "22 047 825 218,44" in psb[5], psb
+    vals = [_num(r[3]) for r in rows]
+    assert vals == sorted(vals, reverse=True), vals[:8]
+    assert rows[0][0] == "1"
+    k = _kpis(page)
+    assert {"Средняя взвешенная", "Средняя простая", "Фондов в рейтинге", "Лидер"} <= set(k)
+    assert page.locator("#npf-pane .npf-chip[aria-pressed=true]").count() == 3
+    assert page.locator("#npf-pane canvas").count() == 1
+    assert "Доходность прошлых периодов не гарантирует будущую" in page.locator("#npf-pane").inner_text()
+    _no_bad(page)
+    live.check_clean()
+
+
+def test_npf_ranking_controls_and_links(live):
+    page = _rank_open(live)
+    page.click("#npf-kind-0")
+    page.wait_for_function("() => document.querySelector('#npf-kind-0').getAttribute('aria-pressed') === 'true'")
+    page.select_option("#npf-r-year", "2024")
+    assert page.locator("#npf-r-year").input_value() == "2024"
+    assert "за 2024 год" in page.locator("#npf-pane").inner_text()
+    page.select_option("#npf-r-year", "2020")   # в 2025 все фонды из мониторинга; в 2020 ещё есть закрытые
+    n_all = len(_rank_rows(page))
+    # метрика: активы по убыванию
+    page.select_option("#npf-r-metric", "assets")
+    vals = [_num(r[3]) for r in _rank_rows(page)]
+    assert vals == sorted(vals, reverse=True) and vals[0] > 1e11
+    page.select_option("#npf-r-metric", "yield_accounts")   # только накопления: при «Резервы» пусто
+    assert page.locator(".npf-rank").count() == 0 and "Нет данных за 2020" in page.locator("#npf-pane").inner_text()
+    # onlyMatched
+    page.select_option("#npf-r-metric", "yield_net")
+    page.click("#npf-kind-0")
+    page.wait_for_function("() => document.querySelector('#npf-kind-0').getAttribute('aria-pressed') === 'true'")
+    page.check("#npf-r-matched")
+    rows = _rank_rows(page)
+    assert 0 < len(rows) <= 33 and len(rows) < n_all
+    assert not any("не в мониторинге" in r[2] for r in rows)
+    # ссылка на фонд только у matched
+    href = page.locator(".npf-rank tbody a").first.get_attribute("href")
+    assert href.startswith("#/npf/fund/")
+    page.uncheck("#npf-r-matched")
+    assert any("не в мониторинге" in r[2] for r in _rank_rows(page))
+    # порядок по возрастанию и сортировка по названию
+    page.click("#npf-r-order-asc")
+    vals = [_num(r[3]) for r in _rank_rows(page)]
+    assert vals == sorted(vals)
+    page.click("#npf-r-sort-name")
+    names = [r[2].replace(" (не в мониторинге)", "") for r in _rank_rows(page)]
+    assert len(set(names)) > 5
+    want = page.evaluate("(ns) => [...ns].sort(new Intl.Collator('ru').compare)", names)
+    assert names == want and names != sorted(names, key=lambda x: x[::-1])
+    assert page.locator("#npf-r-sort-name").locator("xpath=..").get_attribute("aria-sort") == "ascending"
+    # подписи зависят от порядка
+    k = _kpis(page)
+    assert "Замыкает рейтинг" in k and "Лидер" not in k
+    assert "Нижние 10" in page.locator("#npf-pane").inner_text()
+    # клик по ссылке открывает фонд
+    page.check("#npf-r-matched")
+    page.locator(".npf-rank tbody a").first.click()
+    page.wait_for_selector("#npf-yield-card", timeout=TIMEOUT)
+    assert page.evaluate("() => location.hash").startswith("#/npf/fund/")
+    _no_bad(page)
+    live.check_clean()
+
+
+def test_npf_ranking_dynamics_chips_max6(live):
+    page = _rank_open(live)
+    chips = page.locator("#npf-pane .npf-chip")
+    for i in range(12):
+        c = chips.nth(i)
+        if c.get_attribute("aria-pressed") == "false" and not c.is_disabled():
+            c.click()
+    assert page.locator("#npf-pane .npf-chip[aria-pressed=true]").count() == 6
+    assert page.locator("#npf-pane .npf-chip:not([aria-pressed=true])").first.is_disabled()
+    live.check_clean()
+
+
+def test_npf_ranking_csv(live):
+    page = _rank_open(live)
+    _capture_csv(page)
+    page.click("#npf-r-csv")
+    csv = page.evaluate("() => window.__csv.at(-1)")
+    head, *rows = [r for r in csv.lstrip("﻿").split("\r\n") if r]
+    cols = head.split(";")
+    assert cols[:4] == ["Год", "Вид средств", "Метрика", "Место"] and "Активы, руб." in cols
+    assert len(rows) >= 30
+    assert any(r.startswith("2025;") and "ПСБ" in r for r in rows)
+    ai = cols.index("Активы, руб.")
+    assert any(r.split(";")[ai] == "22047825218,44" for r in rows)
+    assert not any(re.search(r'(^|;)"?[=+@]', r) for r in rows)
+    # ведущий «-» допустим только у чисел (изменение места), у текста (имя фонда) — с апострофом
+    assert not any(re.search(r'(^|;)"?-(?!\d+(,\d+)?(;|"|$))', r) for r in rows)
+
+
+def test_npf_ranking_csv_formula_injection(live):
+    def patch(r):   # имя фонда начинается с «=»
+        body = json.loads(r.fetch().body())
+        body["funds"][0]["name"] = "=HYPERLINK(\"http://x\")"
+        r.fulfill(status=200, content_type="application/json", body=json.dumps(body, ensure_ascii=False))
+
+    live.page.route("**/public/data/npf/yields.json*", patch)
+    page = _rank_open(live)
+    _capture_csv(page)
+    page.click("#npf-r-csv")
+    csv = page.evaluate("() => window.__csv.at(-1)")
+    assert "'=HYPERLINK" in csv and ";=HYPERLINK" not in csv and ';"=HYPERLINK' not in csv
+
+
+def test_npf_fund_yield_card_sber(live):
+    page = _open(live, "#/npf/fund/sber")
+    page.wait_for_selector("#npf-yield-card .npf-table", timeout=TIMEOUT)
+    card = _norm(page.locator("#npf-yield-card").inner_text())
+    assert "за 2025 год" in card and "12,67" in card and "14,8" in card
+    assert re.search(r"Резервы · ПР 12,67 % 14,80 % \d+ из \d+", card), card
+    assert "Накопления · ПН" in card and "п. п." in card and "9,74" in card
+    assert "не гарантирует" in card
+    assert page.locator("#npf-yield-card canvas").count() == 1
+    _no_bad(page)
+    live.check_clean()
+
+
+def test_npf_fund_yield_card_without_data(live):
+    def patch(r):
+        body = json.loads(r.fetch().body())
+        next(f for f in body["funds"] if f["id"] == "sber")["rows"] = {}   # число записей не меняем: иначе «файл устарел»
+        r.fulfill(status=200, content_type="application/json", body=json.dumps(body, ensure_ascii=False))
+
+    live.page.route("**/public/data/npf/yields.json*", patch)
+    page = _open(live, "#/npf/fund/sber")
+    page.wait_for_function("() => document.querySelector('#npf-pane').innerText.includes('нет годовых данных')", timeout=TIMEOUT)
+    live.check_clean()
+
+
+def test_npf_ranking_yields_failure_retry(live):
+    page = live.page
+    page.add_init_script("""(() => { const f = window.fetch; window.__fail = true;
+        window.fetch = (u, ...a) => (window.__fail && String(u).includes('yields.json') ? Promise.reject(new TypeError('Failed to fetch')) : f(u, ...a)); })()""")
+    live.goto("", "#/npf/ranking")
+    page.wait_for_selector("#npf-y-retry", timeout=TIMEOUT)
+    assert "Не удалось загрузить данные о доходности" in page.locator("#npf-pane .notice-error").inner_text()
+    page.evaluate("() => { window.__fail = false; }")
+    page.click("#npf-y-retry")
+    page.wait_for_selector(".npf-rank tbody tr", timeout=TIMEOUT)
+    assert page.locator("#npf-y-retry").count() == 0
+    live.check_clean(allow=(r"Failed to fetch",))
+
+
+def test_npf_ranking_mobile_no_horizontal_scroll(browser, server):
+    s = Session(browser, server, live=True, width=375)
+    try:
+        page = _rank_open(s)
+        assert _hscroll(page) <= 0, _hscroll(page)
+        s.goto("", "#/npf/fund/sber")
+        page.wait_for_selector("#npf-yield-card .npf-table", timeout=TIMEOUT)
+        assert _hscroll(page) <= 0, _hscroll(page)
+        s.check_clean()
+    finally:
+        s.close()
+
+
+def test_npf_isin_uses_montserrat(live):
+    page = _open(live, "#/npf/fund/sber")
+    page.get_by_role("tab", name="Состав", exact=False).first.click()
+    page.wait_for_selector("#npf-pane td.mono", timeout=TIMEOUT)
+    ff = page.evaluate("() => getComputedStyle(document.querySelector('#npf-pane td.mono')).fontFamily")
+    assert "Montserrat" in ff and "mono" not in ff.lower(), ff
+    assert page.evaluate("() => getComputedStyle(document.querySelector('#npf-pane td.mono')).fontVariantNumeric").find("tabular") >= 0
+
+
+def test_npf_ranking_raw_metric_disables_kind_and_old_year_note(live):
+    page = _rank_open(live)
+    page.select_option("#npf-r-metric", "reserves")
+    assert page.locator("#npf-kind-0").is_disabled() and page.locator("#npf-kind-all").is_disabled()
+    assert "вид средств не применяется" in page.locator("#npf-kind-hint").inner_text()
+    txt = page.locator("#npf-pane").inner_text()
+    assert "пенсионные резервы" in txt and "вместе" not in _kpis(page)["Фондов в рейтинге"]
+    page.select_option("#npf-r-metric", "yield_net")
+    assert not page.locator("#npf-kind-0").is_disabled()
+    page.select_option("#npf-r-year", "2015")
+    txt = page.locator("#npf-pane").inner_text()
+    assert "с начала года" in txt and "Значение, % годовых" not in txt
+    assert page.locator(".npf-rank caption").count() == 1
+    assert page.locator(".table-wrap[aria-label]:has(.npf-rank)").count() == 1
+    assert "Показаны все" in txt
+    live.check_clean()
+
+
+def test_npf_ranking_min_assets_threshold_hides_micro_funds(live):
+    import json
+    from pathlib import Path
+    data = json.loads((Path(__file__).resolve().parent.parent / "public/data/npf/yields.json").read_text(encoding="utf-8"))
+    micro = {f["name"] for f in data["funds"] if f["rows"].get("2014", {}).get("y_res_net") is not None and (f["rows"]["2014"].get("reserves") or 0) < 1e8}
+    assert micro
+    page = _rank_open(live)
+    assert page.locator("#npf-r-min").input_value() == "100000000"
+    page.click("#npf-kind-0")
+    page.wait_for_function("() => document.querySelector('#npf-kind-0').getAttribute('aria-pressed') === 'true'")
+    page.select_option("#npf-r-year", "2014")
+    names = {r[2].replace(" (не в мониторинге)", "") for r in _rank_rows(page)}
+    assert names and not (names & micro)
+    assert "от 100 млн ₽" in _kpis(page)["Фондов в рейтинге"]
+    n_def = len(names)
+    page.select_option("#npf-r-min", "0")
+    names_all = {r[2].replace(" (не в мониторинге)", "") for r in _rank_rows(page)}
+    assert len(names_all) > n_def and names_all & micro
+    assert "без порога" in _kpis(page)["Фондов в рейтинге"]
+    _capture_csv(page)
+    page.click("#npf-r-csv")
+    assert "Минимальные активы, руб." in page.evaluate("() => window.__csv.at(-1)")
+    live.check_clean()
+
+
+def test_npf_ranking_partial_kind_label(live):
+    page = _rank_open(live)
+    page.select_option("#npf-r-year", "2025")
+    page.select_option("#npf-r-metric", "yield_calc")
+    page.click("#npf-kind-all")
+    page.wait_for_function("() => document.querySelector('#npf-kind-all').getAttribute('aria-pressed') === 'true'")
+    assert "только по резервам" in page.locator("#npf-pane").inner_text()
+    page.select_option("#npf-r-metric", "yield_accounts")
+    assert "только по накоплениям" in page.locator("#npf-pane").inner_text()
+    live.check_clean()
+
+
+def test_npf_fund_yield_card_psb_full_series(live):
+    page = _open(live, "#/npf/fund/psb")
+    page.wait_for_selector("#npf-yield-card canvas", timeout=TIMEOUT)
+    page.wait_for_function("() => window.Chart && window.Chart.getChart(document.querySelector('#npf-yield-card canvas'))", timeout=TIMEOUT)
+    pts = page.evaluate("() => { const c = window.Chart.getChart(document.querySelector('#npf-yield-card canvas')); return [c.data.labels.length, ...c.data.datasets.map((d) => d.data.filter((x) => x != null).length)]; }")
+    assert pts[0] == 13 and max(pts[1:]) == 13, pts
+    live.check_clean()

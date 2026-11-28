@@ -27,7 +27,7 @@ KEYS = ["built", "monitorUpdated", "classes", "sectors", "funds", "names", "isin
 META_KEYS = ["built", "monitorUpdated", "classes", "sectors", "funds", "labels", "issues", "sectorNote", "aumNote",
              "isins", "issuers", "groups", "inst"]
 DICT_FILES = {"names": "names.json", "pages": "pages.json", "srcs": "srcs.json", "notes": "notes.json"}
-OWN_FILES = re.compile(r"manifest\.json|(meta|names|pages|srcs|notes|struct)\.json|comp-\d+\.json")  # только эти файлы мы пишем/чистим
+OWN_FILES = re.compile(r"manifest\.json|(meta|names|pages|srcs|notes|struct)\.json|comp-\d+\.json")  # только эти файлы мы пишем/чистим (yields.json — внешний, его пишет import_npf_yields)
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 URL_RE = re.compile(r"https?://\S+", re.I)
 
@@ -173,6 +173,9 @@ def write(db: dict, out: Path = OUT_DIR) -> dict:
         part = ("comp" if name.startswith("comp-") else name[:-5])
         manifest["files"].append({"name": name, "part": part, "bytes": len(data), "records": n,
                                   "sha256": hashlib.sha256(data).hexdigest()})
+    old_man = out / "manifest.json"            # раздел `yields` пишет scripts.import_npf_yields — переносим как есть
+    if old_man.is_file() and "yields" in (prev := json.loads(old_man.read_text(encoding="utf-8"))):
+        manifest["yields"] = prev["yields"]
     blobs["manifest.json"] = dumps(manifest).encode()
     out.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=".npf-tmp-", dir=out.parent))   # рядом с out → rename в пределах одной ФС

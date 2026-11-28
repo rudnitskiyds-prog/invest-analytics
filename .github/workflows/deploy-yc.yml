@@ -99,14 +99,14 @@ jobs:
           unset ak
           s3() { aws --endpoint-url https://storage.yandexcloud.net s3 "$@" --only-show-errors; }
           short="private, max-age=300"      # данные и страницы обновляются ежедневно; сайт закрыт паролем
-          medium="private, max-age=300"     # свои css/js/svg: имена без хэшей — короткий кэш, чтобы не смешивались старые и новые модули
+          medium="private, no-cache"        # свои css/js/svg/html: имена без хэшей — браузер перепроверяет при каждой загрузке, иначе после выкладки 5 минут смешиваются старые и новые модули
           long="private, max-age=604800"     # web/vendor: сторонние библиотеки
           put() {   # $1 — каталог, $2 — маска, $3 — Content-Type, $4 — Cache-Control
             s3 cp "$1" "s3://$YC_BUCKET/$1" --recursive --exclude "*" --include "$2" --exclude "vendor/*" \
               --content-type "$3" --cache-control "$4"
           }
           for d in web public/data tests/fixtures; do
-            put "$d" "*.html" "text/html; charset=utf-8"       "$short"
+            put "$d" "*.html" "text/html; charset=utf-8"       "$medium"
             put "$d" "*.json" "application/json; charset=utf-8" "$short"
             put "$d" "*.csv"  "text/csv; charset=utf-8"        "$short"
             put "$d" "*.css"  "text/css; charset=utf-8"        "$medium"

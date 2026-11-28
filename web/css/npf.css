@@ -86,7 +86,7 @@
 .npf-table th[scope="row"] { font-weight: 500; }
 .npf-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .npf-table .name small, .npf-table .sm { color: var(--text-muted); font-size: 12px; }
-.npf-table .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; white-space: nowrap; }
+.npf-table .mono { font-family: var(--font); font-variant-numeric: tabular-nums; font-size: 12.5px; white-space: nowrap; }
 .npf-table .npf-src { max-width: 260px; overflow-wrap: anywhere; }
 .npf-table a { color: var(--brand-strong); }
 .npf-table tfoot th, .npf-table tfoot td { font-weight: 700; border-top: 2px solid var(--border-strong); }
@@ -129,6 +129,14 @@
 .npf-cov td.struct, .npf-sw.struct { background: repeating-linear-gradient(135deg, var(--brand) 0 2px, var(--surface) 2px 4px); }
 .npf-cov td.none, .npf-sw.none { background: var(--gray-1); }
 
+.npf-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.npf-check input { width: 20px; height: 20px; accent-color: var(--brand); }
+.npf-warn-note { font-weight: 600; margin: 0 0 8px; }
+.npf-meth { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.5; }
+.npf-rank { min-width: 760px; }
+.npf-rank .npf-bar-track { margin: 0; min-width: 90px; }
+.npf-chips { margin: 8px 0 12px; }
+
 @media (max-width: 900px) {
   .npf-grid32, .npf-grid2 { grid-template-columns: minmax(0, 1fr); }
   .npf-timeline { grid-template-columns: minmax(0, 1fr); }
@@ -151,3 +159,5 @@
 /* фокус после смены раздела приходит на панель вкладки: тонкая рамка и только при работе с клавиатуры */
 .npf-pane:focus-visible { outline: 1px solid var(--brand); outline-offset: 6px; border-radius: var(--radius); }
 :root[data-input="mouse"] .npf-pane:focus { outline: none; }
+
+.kpis .kpi-value { overflow-wrap: anywhere; }
