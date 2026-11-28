@@ -1,9 +1,10 @@
-// Раздел «Пенсионная индустрия» #/npf[/<раздел>[/<id>]] (web/CONTRACT.md, «Пенсионная индустрия»).
+// Раздел «НПФ» #/npf[/<раздел>[/<id>]] (web/CONTRACT.md, «НПФ»).
 // Все числа считает web/lib/npf.js (инвариант 3), здесь — состояние, вызовы и вывод. Данные (~13 МБ) грузятся при первом заходе.
 // Разделы: market · fund[/<id фонда>] · compare · ranking · securities[/<i:ISIN | g:N>] · data. Источник идеи и методики — приложение «Монитор портфелей НПФ».
 
 import { DATA_BASE } from "./config.js";
 import { baseOptions, destroyChart, palette, renderChart, themeColors } from "./charts.js";
+import { screenerTabs } from "./page-screener.js";
 import { $, downloadBlob, downloadCsv, h, notice, put, tableWrap } from "./dom.js";
 import { csvNum, fmtNum } from "./format.js";
 
@@ -91,7 +92,7 @@ const fundLink = (fi, text, cls) => link(`#/npf/fund/${encodeURIComponent(ix.F[f
 
 // ---------------------------------------------------------------- загрузка данных
 function head(meta) {
-  return h("div", { class: "panel-head npf-head" }, h("h2", {}, "Пенсионная индустрия"),
+  return h("div", { class: "panel-head npf-head" }, h("h2", {}, "НПФ"), screenerTabs("npf"),
     h("p", { class: "lead" }, "Монитор портфелей негосударственных пенсионных фондов: как фонды размещают пенсионные резервы и накопления, сколько у них активов и какие бумаги они держат."),
     h("p", { class: "npf-meta hint" }, meta ? `Данные на ${longDate(meta.built)} · структура обновлена ${longDate(meta.monitorUpdated)} · ` : "Данные загружаются · ",
       "Источник: ", h("a", { href: "https://www.cbr.ru/", target: "_blank", rel: "noopener" }, "Раскрытие НПФ и Банк России")));
@@ -149,7 +150,7 @@ function draw(keepTimer = false, focusId = null) {
     content = notice("error", `Не удалось построить раздел: ${e.message || e}`);
   }
   shell.pane.setAttribute("aria-labelledby", `npf-tab-${S.section}`);
-  if (location.hash.startsWith("#/npf")) document.title = `Пенсионная индустрия — ${SECTIONS.find(([k]) => k === S.section)[1]} — FinServ`;
+  if (location.hash.startsWith("#/npf")) document.title = `НПФ — ${SECTIONS.find(([k]) => k === S.section)[1]} — FinServ`;
   if (S.note) content = [notice("warn", S.note), ...[].concat(content)];
   put(shell.bar, toolbar());
   put(shell.tabs, tabBar(SECTIONS.map(([k, t]) => [k, t]), S.section, (k) => nav(k, k === "fund" ? ix.F[S.fund.fi ?? 0]?.id : null, `npf-tab-${k}`), "Разделы страницы", "npf-tab", "npf-pane"));

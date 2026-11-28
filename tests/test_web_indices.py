@@ -57,8 +57,9 @@ def test_indices_page_groups_and_cards(demo):
     assert page.locator("a[data-nav=indices]").count() == 0, "пункта «Индексы» в верхнем меню больше нет"
     assert page.locator("#nav-sub-btn[aria-current=page]").count() == 1
     assert page.locator("#nav-screeners a[href='#/screener/indices']").inner_text() == "Индексы"
+    assert page.locator("#nav-screeners a").all_inner_texts() == ["Акции", "Фонды", "Облигации", "Индексы", "НПФ"]
     tabs = page.evaluate("() => [...document.querySelectorAll('#indices-root .scr-tab')].map((a) => [a.textContent, a.getAttribute('aria-current')])")
-    assert tabs == [["Акции", None], ["Фонды", None], ["Облигации", None], ["Индексы", "page"]], tabs
+    assert tabs == [["Акции", None], ["Фонды", None], ["Облигации", None], ["Индексы", "page"], ["НПФ", None]], tabs
     assert page.locator("#indices-root h2").inner_text() == "Индексы"
     assert INDICES["as_of"][:4] in page.locator("#indices-root .idx-meta").inner_text() or "Данные на" in page.locator("#indices-root .idx-meta").inner_text()
     groups = page.evaluate("() => [...document.querySelectorAll('#indices-root .idx-group')].map((g) => g.getAttribute('aria-label'))")

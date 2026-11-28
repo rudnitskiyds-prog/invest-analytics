@@ -1,4 +1,4 @@
-"""Смоук-тесты страницы «Пенсионная индустрия» (#/npf, web/CONTRACT.md). Живая сессия harness (tests/test_web_smoke.py),
+"""Смоук-тесты страницы «НПФ» (#/npf, web/CONTRACT.md). Живая сессия harness (tests/test_web_smoke.py),
 данные — настоящие public/data/npf/ через статический сервер; сети нет. Эталон «активы под наблюдением» — из исходного
 приложения (то же число проверяет tests/web/npf.test.mjs: резервы, отчёты о структуре, март 2026)."""
 from __future__ import annotations
@@ -42,8 +42,8 @@ def _tab(page, name):
 def test_npf_market_default_and_reference_kpi(live):
     page = _open(live)
     assert live.visible_panel() == ["panel-npf"]
-    assert page.locator("a[data-nav=npf][aria-current=page]").count() == 1
-    assert page.locator("#npf-root h2").inner_text() == "Пенсионная индустрия"
+    assert page.locator("#nav-sub-btn[aria-current=page]").count() == 1 and page.locator("a[data-nav=npf]").count() == 0
+    assert page.locator("#npf-root h2").inner_text() == "НПФ"
     head = _norm(page.locator(".npf-meta").inner_text())
     assert "Данные на" in head and "Раскрытие НПФ и Банк России" in head
     # режим по умолчанию: резервы, отчёты о структуре; вкладка «Рынок» выбрана
@@ -226,11 +226,11 @@ def test_npf_bad_percent_and_unknown_fund(live):
     page.wait_for_selector("#npf-ftab-overview", timeout=TIMEOUT)
     assert "не найден" in page.locator("#npf-pane .notice-warn").inner_text()
     assert "Фонд «100%» не найден, показан" in page.locator("#npf-pane .notice-warn").inner_text()
-    assert page.title().startswith("Пенсионная индустрия — Фонд")
+    assert page.title().startswith("НПФ — Фонд")
     page.evaluate("() => { location.hash = '#/npf/nothing'; }")
     page.wait_for_selector("#npf-pane .notice-warn", timeout=TIMEOUT)
     assert "Раздел «nothing» не найден" in page.locator("#npf-pane .notice-warn").inner_text()
-    assert page.title() == "Пенсионная индустрия — Рынок — FinServ"
+    assert page.title() == "НПФ — Рынок — FinServ"
     page.evaluate("() => { location.hash = '#/portfolio/100%25'; }")   # портфели: тот же разбор без второго decode
     live.check_clean()
 
@@ -270,7 +270,8 @@ def test_npf_csv_qty_uses_comma(live):
 def test_npf_focus_not_on_page_heading(live):
     live.goto("", "#/")
     page = live.page
-    page.click("a[data-nav=npf]")
+    page.click("#nav-sub-btn")
+    page.click("#nav-screeners a[href='#/npf']")
     page.wait_for_selector("#npf-pane .kpis .kpi", timeout=TIMEOUT)
     assert page.evaluate("() => document.activeElement.id") == "npf-pane"
     assert page.evaluate("() => getComputedStyle(document.activeElement).outlineStyle") == "none", "после клика мышью рамки нет"
@@ -541,3 +542,14 @@ def test_npf_fund_yield_card_psb_full_series(live):
     pts = page.evaluate("() => { const c = window.Chart.getChart(document.querySelector('#npf-yield-card canvas')); return [c.data.labels.length, ...c.data.datasets.map((d) => d.data.filter((x) => x != null).length)]; }")
     assert pts[0] == 13 and max(pts[1:]) == 13, pts
     live.check_clean()
+
+
+def test_npf_kpi_text_stays_inside_cards(live):
+    page = _open(live)
+    for w in (375, 1280, 1440):
+        page.set_viewport_size({"width": w, "height": 900})
+        for tab in ("Рынок", "Фонд", "Рейтинги", "Данные и методика"):
+            _tab(page, tab)
+            page.wait_for_selector("#npf-pane .kpis .kpi", timeout=TIMEOUT)
+            bad = page.evaluate("() => [...document.querySelectorAll('#npf-pane .kpi')].filter((k) => k.scrollWidth > k.clientWidth).map((k) => k.innerText)")
+            assert not bad, (w, tab, bad)
