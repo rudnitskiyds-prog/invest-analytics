@@ -206,7 +206,7 @@ def test_demo_home(demo):
     assert page.locator("#home-compare #cmp-a").is_visible() and page.locator("#home-pairs button.pair").count() >= 3
     assert page.locator("#home-popular li").count() >= 10
     cta = page.evaluate("() => [...document.querySelectorAll('#home-next a.nx')].map((a) => a.getAttribute('href'))")
-    assert cta == ["#/portfolios/lazy", "#/screener/stocks", "#/my", "#/learn", "#/simulator", "#/budget"], cta
+    assert cta == ["#/portfolios/lazy", "#/screener/stocks", "#/my", "#/blog", "#/simulator", "#/budget"], cta
     assert page.locator("#tool-nav").is_hidden()
     assert page.locator(".ai-fab").is_visible(), "кнопка «Спросить ИИ» видна и на главной"
     assert page.locator("#engine-banner .notice-error").count() == 0, page.locator("#engine-banner").inner_text()
@@ -230,7 +230,7 @@ def test_demo_home_strategies_strip(demo):
 
 
 def test_demo_home_journey(demo):
-    """«От идеи до портфеля»: 6 шагов с номерами; реальные разделы ведут в свои маршруты, три условных — «Скоро» и в заглушки."""
+    """«От идеи до портфеля»: 6 шагов с номерами; реальные разделы ведут в свои маршруты, два условных — «Скоро» и в заглушки, «Блог» — настоящий раздел."""
     demo.goto("?demo=1")
     page = demo.page
     page.wait_for_selector("#home-steps > li", timeout=TIMEOUT)
@@ -238,8 +238,8 @@ def test_demo_home_journey(demo):
         n: li.querySelector('.n').textContent, name: li.querySelector('.tt b').childNodes[0].textContent,
         soon: !!li.querySelector('.badge-soon'), href: li.querySelector('.jmore a').getAttribute('href')}))""")
     assert [x["n"] for x in steps] == ["01", "02", "03", "04", "05", "06"], steps
-    assert [x["href"] for x in steps] == ["#/learn", "#/simulator", "#/tools/backtest", "#/screener/stocks", "#/my", "#/budget"], steps
-    assert [x["soon"] for x in steps] == [True, True, False, False, False, True], steps
+    assert [x["href"] for x in steps] == ["#/blog", "#/simulator", "#/tools/backtest", "#/screener/stocks", "#/my", "#/budget"], steps
+    assert [x["soon"] for x in steps] == [False, True, False, False, False, True], steps
     demo.check_clean()
 
 

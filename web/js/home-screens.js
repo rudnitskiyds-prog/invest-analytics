@@ -22,6 +22,7 @@ export const V = {
     { t: "SBER", name: "Сбербанк", cagr: 0.221, sh: "0,71", vol: "27,4 %", dd: "−41,2 %" }, { t: "GAZP", name: "Газпром", cagr: -0.032, sh: "−0,12", vol: "31,0 %", dd: "−68,5 %" },
     { t: "LKOH", name: "Лукойл", cagr: 0.184, sh: "0,63", vol: "26,1 %", dd: "−44,0 %" }, { t: "YDEX", name: "Яндекс", cagr: 0.31, sh: "0,94", vol: "35,2 %", dd: "−39,8 %" },
     { t: "MOEX", name: "Мосбиржа", cagr: 0.176, sh: "0,58", vol: "24,8 %", dd: "−36,5 %" }],
+  blog: [],                          // первые посты blog.json (page-home.js); пусто — запасной экран без фото
   count: "—", indices: "14", npf: "33",
   real: { bt: false, sc: false },
 };
@@ -156,12 +157,17 @@ const pf = () => `<p class="sr-only">Пример экрана. Мой порт�
 <span class="end e1" style="top:6%">1 057 000 ₽</span><span class="end e2" style="top:38%">Вложено: 1 000 000 ₽</span></div></div>
 <div class="chips"><span class="a">Стоимость</span><span>Вклады</span></div></div></div></div>`;
 
-const kb = () => `<p class="sr-only">База знаний: дорожная карта курсов, текущий урок про купон и доходность к погашению, список курсов с прогрессом (пример).</p>
-<div class="sct">Академия · дорожная карта</div><div class="road">${["Основы", "С нуля", "Дивиденды", "Облигации", "Фонды", "Налоги"].map((x, i) =>
-  `<div class="${i < 3 ? "d" : i === 3 ? "c" : ""}"><i>${i < 3 ? "✓" : i + 1}</i>${x}</div>`).join("")}</div>
-<div class="lesson"><div class="lcv" aria-hidden="true"><span>24</span><small>урока</small></div><div><small>Облигации · курс 4 из 8</small><b>Как читать купон и доходность к погашению</b><small>следующий урок: 12 минут</small><div class="pbar"><i style="width:38%"></i></div><small class="pc">Пройдено 38 %</small></div></div>
-<ul class="courses">${[["Основы инвестирования", 100, "12 уроков"], ["Дивиденды и отсечки", 64, "9 уроков"], ["Облигации: купон и YTM", 38, "24 урока"], ["Налоги и вычеты", 0, "8 уроков"]].map((c) =>
-  `<li><span class="nm"><b>${c[0]}</b><small>${c[2]}</small></span><div class="pbar"><i style="width:${c[1]}%"></i></div><b class="pc">${c[1]} %</b></li>`).join("")}</ul>`;
+const KB_FALLBACK = [["Рынки", "Обзор рынка за неделю"], ["Облигации", "Итоги аукционов и доходности"], ["Грамотность", "С чего начать личный бюджет"]];
+/** Блог: мини-каталог — крупная карточка с обложкой и две мини-карточки. Обложки — заглушки [data-cover], page-home.js подставляет <img> (blog.json). */
+const kb = () => {
+  const posts = V.blog.length >= 3 ? V.blog.slice(0, 3) : null;
+  const item = (i) => ({ topic: posts ? posts[i].topic_label : KB_FALLBACK[i][0], title: posts ? posts[i].title : KB_FALLBACK[i][1] });
+  const cv = (i) => (posts ? `<span class="kb-cv" data-cover="${i}"></span>` : '<span class="kb-cv kb-cv-empty" aria-hidden="true"></span>');
+  const mini = (i) => `<div class="kb-m">${cv(i)}<span class="kb-t"><small>${esc(item(i).topic)}</small><b>${esc(item(i).title)}</b></span></div>`;
+  return `<p class="sr-only">Блог: каталог материалов, крупная карточка и две мини-карточки с обложками${posts ? "" : "; пример экрана"}.</p>
+<div class="sct">Блог · обзоры и разборы</div><div class="kb-cat"><div class="kb-f">${cv(0)}<span class="kb-t"><small>${esc(item(0).topic)}</small><b>${esc(item(0).title)}</b><i>Читать →</i></span></div>
+<div class="kb-row">${mini(1)}${mini(2)}</div></div>`;
+};
 
 const simChart = () => {
   const id = `g${++uid}`;
@@ -194,7 +200,7 @@ export const SCREENS = { bt, sc, pf, kb, sim, ex };
 /** Плитки героя по порядку обхода курсором. u — адрес в строке окна; soon — раздел ещё не готов. */
 export const TILES = [
   { k: "bt", n: "Бэктест", u: "/tools/backtest" }, { k: "sc", n: "Скринеры", u: "/screener/stocks" }, { k: "pf", n: "Мой портфель", u: "/my" },
-  { k: "np", n: "НПФ", u: "/npf" }, { k: "kb", n: "База знаний", h: "Знания", u: "/learn", soon: true }, { k: "sim", n: "Симулятор", u: "/simulator", soon: true },
+  { k: "np", n: "НПФ", u: "/npf" }, { k: "kb", n: "Блог", u: "/blog" }, { k: "sim", n: "Симулятор", u: "/simulator", soon: true },
   { k: "ex", n: "Учёт расходов", h: "Расходы", u: "/budget", soon: true },
 ];
 
@@ -211,19 +217,20 @@ const BODY = {
   sc: () => `<ul class="ov-rank">${V.stocks.slice(0, 4).map((r) => `<li><span data-logo="${esc(r.t)}" data-kind="share" data-size="16"></span><span class="ov-tk">${esc(r.t)}</span><span class="pill ${r.cagr >= 0 ? "pos" : "neg"}">${esc(signedStr(r.cagr))}</span></li>`).join("")}</ul>`,
   pf: () => `<svg class="ov-don" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#EEF1F3" stroke-width="7"/><g fill="none" stroke-width="7" transform="rotate(-90 21 21)">${SEG.join("")}</g></svg>`,
   np: () => `<div class="ov-bars">${NPF_ROWS.map((r) => `<div><span>${r[0]}</span><div class="ov-bar"><i style="--w:${r[1]}%"></i></div></div>`).join("")}</div>`,
-  kb: () => `<div class="ov-road" aria-hidden="true"><i class="d"></i><i class="d"></i><i class="c"></i><i></i></div>`,
+  kb: () => `<div class="ov-covers" aria-hidden="true">${V.blog.length >= 2 ? V.blog.slice(0, 3).map((_, i) => `<span class="ov-cv" data-cover="${i}"></span>`).join("")
+    : '<span class="ov-cv"></span><span class="ov-cv"></span><span class="ov-cv"></span>'}</div>`,
   sim: () => `<svg class="ov-ln ov-ln-s" viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120 C60 114 90 108 130 96 S200 70 240 56 S330 28 400 8" fill="none" stroke="${P.blue}" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>`,
   ex: () => `<div class="ov-stack" aria-hidden="true">${EXP.map((r) => `<i style="flex:${r[3]};background:${r[2]}"></i>`).join("")}</div>`,
 };
 
 /** Сцена героя: витрина разделов + курсор с меткой. Курсор двигает page-home.js (по плиткам, в процентах сцены). */
-export const overview = () => `<p class="sr-only">Обзор платформы FinServ, пример: бэктест портфелей, скринеры акций, облигаций и фондов, учёт портфеля, рейтинг НПФ; разделы «База знаний», «Симулятор» и «Учёт расходов» скоро появятся.</p>
+export const overview = () => `<p class="sr-only">Обзор платформы FinServ, пример: бэктест портфелей, скринеры акций, облигаций и фондов, учёт портфеля, рейтинг НПФ; блог с обзорами рынков и разборами; разделы «Симулятор» и «Учёт расходов» скоро появятся.</p>
 <div class="ov" aria-hidden="true">${TILES.map((t) => tile(t, BODY[t.k]())).join("")}<span class="ov-cur"><svg viewBox="0 0 16 20" width="16" height="20"><path d="M1 1l13 8.5-5.6 1.2L6 17z" fill="#29333A" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="ov-tag"></span></span></div>`;
 
 /** Шесть шагов «От идеи до портфеля». soon — раздел ещё не готов (экран условный). */
 export const JOURNEY = [
-  { k: "kb", verb: "Узнать", name: "База знаний", open: "Открыть базу знаний", href: "/learn", soon: true, u: "/learn",
-    text: "Основы простым языком: от первого рубля до облигаций, дивидендов и налогов.", c1: () => ["178", "урока (пример)"], c2: () => ["8", "курсов (пример)"] },
+  { k: "kb", verb: "Узнать", name: "Блог", open: "Открыть блог", href: "/blog", u: "/blog",
+    text: "Обзоры рынков и разборы по финансовой грамотности: коротко, с первичными источниками.", c1: () => ["Обзоры", "рынков и компаний"], c2: () => ["Разборы", "по финансовой грамотности"] },
   { k: "sim", verb: "Потренироваться", name: "Симулятор инвестиций", open: "Открыть симулятор", href: "/simulator", soon: true, u: "/simulator",
     text: "Что было бы, если вложить в 2003-м. Пробуйте суммы и сроки без риска.", c1: () => ["×18,1", "за 23 года (пример)"], c2: () => ["1 810 461 ₽", "итог (пример)"] },
   { k: "bt", verb: "Проверить", name: "Бэктест", open: "Открыть бэктест", href: "/tools/backtest", u: "/tools/backtest",

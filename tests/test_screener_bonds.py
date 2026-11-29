@@ -57,7 +57,7 @@ def test_screener_bonds_on_iss_fixture(monkeypatch):
     assert [r["board"] for r in rows] == ["TQCB", "TQCB", "TQCB", "TQOB"]
     assert set(rows[0]) == {"secid", "name", "board", "yield", "duration_days", "coupon_pct", "coupon_freq",
                             "maturity_date", "offer_date", "listing_level", "volume_rub", "price_pct", "nkd",
-                            "face_currency"}
+                            "facevalue", "face_currency"}
     ofz = by["SU26238RMFS4"]
     assert ofz["yield"] == pytest.approx(0.143) and ofz["coupon_pct"] == pytest.approx(0.071)  # доли
     assert ofz["coupon_freq"] == 2 and ofz["price_pct"] == pytest.approx(60.7)
