@@ -94,6 +94,35 @@ describe('ISS: бумаги (candles)', () => {
     assert.equal(f.calls.filter((u) => u.includes('candles')).length, 2);
   });
 
+  test('фонд: период до перехода с TQTF и период, пересекающий переход', async () => {
+    const f = routeFetch((url) => {
+      if (url.includes('iss.only=boards')) {
+        return { boards: {
+          columns: ['boardid', 'market', 'engine', 'is_primary', 'history_from', 'history_till', 'board_group_id'],
+          data: [
+            ['TQBR', 'shares', 'stock', 1, '2026-06-10', '2026-12-31', 57],
+            ['TQTF', 'shares', 'stock', 0, '2020-01-20', '2026-06-10', 9],
+            ['SMAL', 'shares', 'stock', 0, '2020-01-20', '2026-06-10', 11],
+          ],
+        } };
+      }
+      const rows = url.includes('/boards/TQTF/')
+        ? [['2025-12-31', 10], ['2026-06-09', 11], ['2026-06-10', 12]]
+        : [['2026-06-10', 13], ['2026-06-11', 14]];
+      return { candles: {
+        columns: ['begin', 'close'],
+        data: rows.filter(([d]) => qp(url, 'from') <= d && d <= qp(url, 'till')),
+      } };
+    });
+    const old = await D.loadAsset('GOLD', '2022-01-31', '2025-12-31', { fetchImpl: f });
+    assert.deepEqual(old, { dates: ['2025-12-31'], values: [10] });
+    assert.deepEqual(f.calls.filter((u) => u.includes('candles')).map((u) => u.split('/boards/')[1].split('/')[0]), ['TQTF']);
+
+    const joined = await D.loadAsset('GOLD', '2022-01-31', '2026-06-11', { fetchImpl: f });
+    assert.deepEqual(joined, { dates: ['2025-12-31', '2026-06-09', '2026-06-10', '2026-06-11'], values: [10, 11, 13, 14] });
+    assert.ok(!f.calls.some((u) => u.includes('/boards/SMAL/')));
+  });
+
   test('без is_primary — берётся первая строка boards', async () => {
     const f = routeFetch((url) => (url.includes('iss.only=boards')
       ? { boards: { columns: ['boardid', 'market', 'engine', 'is_primary'], data: [['CETS', 'selt', 'currency', 0]] } }

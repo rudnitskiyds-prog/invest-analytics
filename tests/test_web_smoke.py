@@ -296,6 +296,23 @@ def test_demo_home_compare_opens_backtest_5050(demo):
     demo.check_clean()
 
 
+def test_live_home_compare_funds_before_board_migration(live):
+    live.goto()
+    page = live.page
+    page.locator("#home-pairs button.pair", has_text="GOLD и LQDT").click()
+    for checkbox in page.locator("#bt-strategies input[type=checkbox]").all():
+        checkbox.uncheck()
+    page.locator("#bt-from").fill("2022-01-31")
+    page.locator("#bt-till").fill("2025-12-31")
+    _rerun(page, "Посчитать", "#bt-out")
+    _assert_table_and_chart(page, "#bt-out", "table.metrics-table")
+    assert "Свой портфель" in page.locator("#bt-out table.metrics-table").inner_text()
+    for ticker in ("GOLD", "LQDT"):
+        assert any(f"/boards/TQTF/securities/{ticker}/candles.json" in url for url in live.iss_calls)
+        assert not any(f"/boards/TQBR/securities/{ticker}/candles.json" in url for url in live.iss_calls)
+    live.check_clean()
+
+
 def test_header_brand_and_screener_submenu(demo):
     """Главная — через логотип .brand; «Скринеры» — кнопка подменю (aria-expanded), пункты ведут на скринеры."""
     demo.goto("?demo=1", "#/docs")

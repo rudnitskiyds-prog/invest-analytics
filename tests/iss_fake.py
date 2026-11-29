@@ -22,8 +22,9 @@ SECURITIES = {
     "SBER": {"cls": "share", "engine": "stock", "market": "shares", "board": "TQBR", "start": "2014-01-06",
              "p0": 100.0, "mu": 0.0004, "sigma": 0.018, "name": "Сбербанк России ПАО ао", "short": "Сбербанк",
              "isin": "RU0009029540", "type": "common_share", "group": "stock_shares", "typename": "Акция обыкновенная",
-             "sectype": "1", "issuer": "ПАО Сбербанк", "issuesize": 21586948000, "hist": [("EQBR", "1997-03-24")]},
+             "sectype": "1", "issuer": "ПАО Сбербанк", "issuesize": 21586948000, "hist": [("EQBR", "1997-03-24", "2013-03-22")]},
     "LQDT": {"cls": "fund", "engine": "stock", "market": "shares", "board": "TQBR", "start": "2020-01-20",
+             "board_from": "2026-06-10", "hist": [("TQTF", "2020-01-20", "2026-06-09")],
              "p0": 1.0, "mu": 0.0005, "sigma": 0.0004, "name": "БПИФ «Ликвидность»", "short": "LQDT",
              "isin": "RU000A1014L8", "type": "exchange_ppif", "group": "stock_ppif", "typename": "Пай биржевого ПИФа",
              "sectype": "J", "issuer": "ВИМ Инвестиции"},
@@ -35,6 +36,8 @@ SECURITIES = {
               "p0": 1500.0, "mu": 0.0003, "sigma": 0.013, "name": "Индекс МосБиржи", "short": "IMOEX", "isin": None,
               "type": "stock_index", "group": "stock_index", "typename": "Индекс фондового рынка", "sectype": None},
 }
+SECURITIES["GOLD"] = {**SECURITIES["LQDT"], "name": "БПИФ «Золото»", "short": "GOLD",
+                      "isin": None, "p0": 2.0, "sigma": 0.012}
 INDEX_ONLY = {"MCFTR": (3000.0, 0.0005), "RGBITR": (400.0, 0.0003), "RUCBTRNS": (150.0, 0.0003),
               "MEBCTR": (2000.0, 0.0004), "IRDIVTR": (5000.0, 0.0005), "RUCBITR": (300.0, 0.0003),
               "RUGBITR10Y": (500.0, 0.0002)}      # «Постоянный портфель (Браун)» в сравнении со стратегиями («Мой портфель»)
@@ -89,9 +92,10 @@ def _description(secid: str) -> dict:
 
 def _boards(secid: str) -> dict:
     s = SECURITIES[secid]
-    rows = [(secid, s["board"], s["market"], s["engine"], 1, s["start"], LAST_DAY.date().isoformat())]
-    for b, start in s.get("hist", []):
-        rows.append((secid, b, s["market"], s["engine"], 0, start, "2013-03-22"))
+    rows = [(secid, s["board"], s["market"], s["engine"], 1,
+             s.get("board_from", s["start"]), LAST_DAY.date().isoformat())]
+    for b, start, end in s.get("hist", []):
+        rows.append((secid, b, s["market"], s["engine"], 0, start, end))
     return {"boards": block(["secid", "boardid", "market", "engine", "is_primary", "history_from", "history_till"], rows)}
 
 
@@ -178,8 +182,11 @@ def _board_table(market: str, board: str, q: dict) -> dict:
     return out
 
 
-def _candles(secid: str, q: dict) -> dict:
+def _candles(secid: str, q: dict, board: str | None = None) -> dict:
     df = _window(ohlc(secid), q)
+    if board and "board_from" in SECURITIES[secid]:
+        bounds = next((r[-2:] for r in _boards(secid)["boards"]["data"] if r[1] == board), None)
+        df = _window(df, dict(zip(("from", "till"), bounds))) if bounds else df.iloc[0:0]
     start = int(q.get("start") or 0)
     part = df.iloc[start:start + PAGE_CANDLES]
     rows = [(r.open, r.close, r.high, r.low, round(r.close * r.volume, 2), int(r.volume),
@@ -224,9 +231,9 @@ def respond(url: str):
             return 200, {"description": block(["name", "title", "value"], []),
                          "boards": block(["secid", "boardid", "market", "engine", "is_primary"], [])}
         return 200, {**_description(sid), **_boards(sid)}
-    m = re.fullmatch(r"/iss/engines/[^/]+/markets/[^/]+/boards/[^/]+/securities/([^/]+)/candles\.json", path)
-    if m and m.group(1) in SECURITIES:
-        return 200, _candles(m.group(1), q)
+    m = re.fullmatch(r"/iss/engines/[^/]+/markets/[^/]+/boards/([^/]+)/securities/([^/]+)/candles\.json", path)
+    if m and m.group(2) in SECURITIES:
+        return 200, _candles(m.group(2), q, board=m.group(1))
     # индексы: дневные свечи рынка index (без режима) и граница их начала
     m = re.fullmatch(r"/iss/engines/stock/markets/index/securities/([^/]+)/candles\.json", path)
     if m and m.group(1) in SECURITIES:

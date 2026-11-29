@@ -103,6 +103,12 @@ export function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Дата из поля ISS, в том числе из строки со временем. */
+export function isoDate(value) {
+  const date = String(value || '').slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && !date.startsWith('0000') ? date : null;
+}
+
 /** Строка запроса без пустых параметров. */
 export function qs(params) {
   return Object.entries(params)
@@ -194,36 +200,67 @@ export async function fetchBoards(secid, { fetchImpl } = {}) {
   return block(await getCached(url, fetchImpl), 'boards');
 }
 
+function primaryBoard(secid, boards) {
+  if (!boards.length) throw new Error(`Инструмент ${secid} не найден на ISS`);
+  return boards.find((b) => Number(b.is_primary) === 1) || boards[0];
+}
+
 /** Основной режим торгов бумаги: строка boards с is_primary=1 (иначе первая). */
 export async function resolveSecurity(secid, { fetchImpl } = {}) {
-  const boards = await fetchBoards(secid, { fetchImpl });
-  if (!boards.length) throw new Error(`Инструмент ${secid} не найден на ISS`);
-  const row = boards.find((b) => Number(b.is_primary) === 1) || boards[0];
+  const row = primaryBoard(secid, await fetchBoards(secid, { fetchImpl }));
   return { secid, engine: row.engine, market: row.market, board: row.boardid };
 }
 
+/** Прежние основные режимы, включая TQTF у фондов до июня 2026 г. */
+const LEGACY_MAIN_BOARDS = new Set(['EQBR', 'EQNE', 'EQBS', 'EQNL', 'EQLV', 'TQBS', 'TQNE', 'TQNL', 'TQLV',
+  'EQTF', 'EQOB', 'EQOS', 'EQDB', 'EQNO', 'EQQI', 'EQIR', 'TQTF']);
+
+/** Диапазоны свечей по режимам. Основной идёт последним и заменяет дубли дат. */
+export function candleBoardRanges(boards, primary, from, till) {
+  const primaryFrom = isoDate(primary.history_from);
+  const ranges = [];
+  for (const b of boards) {
+    if (b === primary || b.engine !== primary.engine || b.market !== primary.market) continue;
+    const start = isoDate(b.history_from), end = isoDate(b.history_till);
+    if (!start || !primaryFrom || start >= primaryFrom) continue;
+    if (!LEGACY_MAIN_BOARDS.has(b.boardid) && !(b.board_group_id != null && b.board_group_id === primary.board_group_id)) continue;
+    const rangeFrom = start > from ? start : from;
+    const rangeTill = [till, end || till, primaryFrom].sort()[0];
+    if (rangeFrom <= rangeTill) ranges.push({ board: b.boardid, from: rangeFrom, till: rangeTill, start });
+  }
+  ranges.sort((a, b) => a.start.localeCompare(b.start));
+  const currentFrom = primaryFrom && primaryFrom > from ? primaryFrom : from;
+  if (currentFrom <= till) ranges.push({ board: primary.boardid, from: currentFrom, till });
+  return ranges;
+}
+
+/** Дневные свечи на заданном диапазоне: страницы по 500 строк без cursor. */
+export async function fetchDailyCandleRows(path, from, till, fetchImpl) {
+  const out = [];
+  let start = 0;
+  const base = `${ISS_BASE}${path}?`;
+  for (let guard = 0; guard < 10000; guard++) {
+    const page = block(await getCached(base + qs({ 'iss.meta': 'off', interval: 24, from, till, start }), fetchImpl), 'candles');
+    out.push(...page);
+    if (page.length < 500) break;
+    start += page.length;
+  }
+  return out;
+}
+
 /**
- * Цены закрытия бумаги (акция, пай, металл) — дневные свечи основного режима.
- * Свечи отдаются страницами по 500 строк без cursor. Индексы перенаправляются в fetchIssIndex.
- * Ограничение: в отличие от iss.close_series, исторические режимы (EQBR до 2013 г.) не подклеиваются.
+ * Цены закрытия бумаги: свечи текущего и прежних режимов торгов. Индексы берутся из history.
  * @returns {Promise<Series>}
  */
 export async function fetchIssSecurity(secid, from = '2000-01-01', till = null, { fetchImpl } = {}) {
-  const info = await resolveSecurity(secid, { fetchImpl });
-  if (info.market === 'index') return fetchIssIndex(secid, from, till, { fetchImpl });
-  const pairs = [];
-  let start = 0;
-  for (let guard = 0; guard < 10000; guard++) {
-    const url = `${ISS_BASE}/engines/${info.engine}/markets/${info.market}/boards/${info.board}` +
-      `/securities/${encodeURIComponent(secid)}/candles.json?` +
-      qs({ 'iss.meta': 'off', interval: 24, from: from || '2000-01-01', till: till || todayIso(), start });
-    const rows = block(await getCached(url, fetchImpl), 'candles');
-    if (!rows.length) break;
-    for (const r of rows) pairs.push([String(r.begin).slice(0, 10), r.close]);
-    if (rows.length < 500) break;
-    start += rows.length;
-  }
-  return pairsToSeries(pairs);
+  const boards = await fetchBoards(secid, { fetchImpl });
+  const primary = primaryBoard(secid, boards);
+  if (primary.market === 'index') return fetchIssIndex(secid, from, till, { fetchImpl });
+  const ranges = candleBoardRanges(boards, primary, from || '2000-01-01', till || todayIso());
+  const parts = await mapLimit(ranges, ISS_PARALLEL, ({ board, from: rangeFrom, till: rangeTill }) => fetchDailyCandleRows(
+    `/engines/${primary.engine}/markets/${primary.market}/boards/${board}/securities/${encodeURIComponent(secid)}/candles.json`,
+    rangeFrom, rangeTill, fetchImpl));
+  return pairsToSeries(parts.flatMap((rows) => rows.map((r) => [isoDate(r.begin), r.close])));
 }
 
 // ------------------------------------------------------------------ Банк России

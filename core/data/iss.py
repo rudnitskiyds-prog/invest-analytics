@@ -352,7 +352,7 @@ def close_series(secid: str, start: str = "2000-01-01", end: Optional[str] = Non
 
 # --------------------------------------------------------------------- страница бумаги
 # Прежние основные режимы для подклейки дневных свечей страницы бумаги: как LEGACY_MAIN_BOARDS
-# и TQTF (фонды до июня 2026 г.) — тот же набор, что LEGACY_MAIN_BOARDS в web/lib/symbol.js.
+# и TQTF (фонды до июня 2026 г.) — тот же набор, что LEGACY_MAIN_BOARDS в web/lib/data.js.
 LEGACY_OHLC_BOARDS = LEGACY_MAIN_BOARDS | {"TQTF"}
 
 

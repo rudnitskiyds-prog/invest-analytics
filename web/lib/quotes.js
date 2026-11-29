@@ -150,7 +150,7 @@ export async function getQuotes(secids, { fetchImpl, date } = {}) {
  * История цен в рублях за бумагу -> Frame {dates, cols} (объединённый календарь, ffill; до первой цены — NaN).
  * Облигации: % × номинал / 100 (без НКД; номинал — текущий из описания ISS); при валютном номинале ряд умножается
  * на курс ЦБ на дату (последний установленный на дату или ранее, ffill). Нет курса валюты — столбцы этой валюты NaN.
- * Ошибка загрузки цен бумаги пробрасывается. Отличие от Python: цены — fetchIssSecurity (без подклейки старых режимов).
+ * Ошибка загрузки цен бумаги пробрасывается. Свечи текущего и прежних режимов берёт fetchIssSecurity.
  */
 export async function priceHistoryRub(secids, startIso, endIso = null, { fetchImpl } = {}) {
   const ids = [...new Set((secids || []).map((s) => String(s).toUpperCase()))];
