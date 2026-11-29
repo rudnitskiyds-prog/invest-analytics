@@ -138,7 +138,7 @@ export function priceDigits(v) {
 }
 
 /**
- * series: [{name, dates, values, bench?}] — общий календарь строится объединением дат.
+ * series: [{name, dates, values, bench?, color?}] — общий календарь строится объединением дат.
  * yFormat: rub | pct | num; yTitle — с единицами («Стоимость, млн ₽»).
  */
 export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false, fill = false, xDays = false }) {
@@ -150,7 +150,7 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
     const t = themeColors();
     const datasets = series.map((s) => {
       const m = new Map(s.dates.map((d, i) => [d, s.values[i]]));
-      const color = colorOf(s.name, { bench: s.bench });
+      const color = s.color ?? colorOf(s.name, { bench: s.bench });
       return {
         label: s.name,
         data: labels.map((d) => (m.has(d) ? m.get(d) : null)),

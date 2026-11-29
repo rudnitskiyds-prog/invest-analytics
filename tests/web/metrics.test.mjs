@@ -9,6 +9,16 @@ const EPS = 1e-12;
 const ME = ['2020-01-31', '2020-02-29', '2020-03-31', '2020-04-30', '2020-05-31', '2020-06-30'];
 const ser = (values, dates = ME) => ({ dates: dates.slice(0, values.length), values });
 
+test('Сравнение бумаг: только общие даты, у каждой бумаги своя база и динамика', () => {
+  const first = ser([30, 10, 15, 20], ME);
+  const second = ser([80, 72, 60, 50], ME.slice(1));
+  const [a, b] = M.comparePriceSeries(first, second);
+  assert.deepEqual(a, { dates: ME.slice(1, 4), values: [100, 150, 200] });
+  assert.deepEqual(b, { dates: ME.slice(1, 4), values: [100, 90, 75] });
+  assert.deepEqual(M.comparePriceSeries(ser([10]), ser([20], ME.slice(1))),
+    [{ dates: [], values: [] }, { dates: [], values: [] }]);
+});
+
 // ------------------------------------------------------------------ паритет с Python
 describe('computeAll: паритет с Python до 1e-9', () => {
   const ref = reference();
