@@ -101,8 +101,7 @@ ${g.bench ? `<path class="bt-bench dl" pathLength="1" d="${g.bench}" fill="none"
 <path class="bt-dd" d="${g.ddArea}" fill="${P.coral}" fill-opacity=".55"/>
 <path class="bt-dd-line dl" pathLength="1" d="${g.dd}" fill="none" stroke="${P.coral}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
 <span class="end e1" style="top:${num(g.endMain.y)}%">${esc(g.endMain.text)}</span>${eb ? `<span class="end e2" style="top:${num(eb.y)}%">${esc(eb.text)}</span>` : ""}
-<span class="dd-cap">Макс. просадка ${esc(V.dd)}</span>
-<span class="tip" style="left:min(max(${num(g.min.x)}%,22%),78%);top:${num(g.min.y)}%">${esc(g.min.year ?? V.ddYear)}: ${esc(V.dd)}</span>
+<span class="tip" style="left:min(max(${num(g.min.x)}%,30%),70%);top:${num(g.min.y)}%">Макс. просадка ${esc(V.dd)} · ${esc(g.min.year ?? V.ddYear)}</span>
 <i class="pt" style="left:${num(g.min.x)}%;top:${num(g.min.y)}%"></i></div>
 <div class="yrs">${g.years.map((y) => `<span style="left:${num(y[1])}%">${y[0]}</span>`).join("")}</div></div>`;
 }
@@ -112,7 +111,7 @@ ${g.bench ? `<path class="bt-bench dl" pathLength="1" d="${g.bench}" fill="none"
 /** Бэктест: слева панель параметров, справа результат (график с просадкой и таблица метрик за весь период). */
 const bt = () => {
   const g = V.geom || (V.geom = sampleGeom());
-  return `<p class="sr-only">Бэктест: слева параметры портфеля ${esc(V.name)}, справа график за ${esc(V.span)} с полосой просадок и таблица показателей: CAGR ${esc(V.cagr)}, волатильность ${esc(V.vol)}, максимальная просадка ${esc(V.dd)}, Шарп ${esc(V.sharpe)}${V.real.bt ? "" : "; пример экрана"}.</p>
+  return `<p class="sr-only">Бэктест: слева параметры портфеля ${esc(V.name)}, справа график за ${esc(V.span)} с полосой просадок и таблица показателей: CAGR ${esc(V.cagr)}, волатильность ${esc(V.vol)}, Шарп ${esc(V.sharpe)}${V.real.bt ? "" : "; пример экрана"}.</p>
 <div class="lay lay-bt"><aside class="params"><div class="sct">Параметры</div>
 <div class="prm"><label><span>Акции</span><b>60 %</b></label>${track(60)}</div>
 <div class="prm"><label><span>Облигации</span><b>40 %</b></label>${track(40)}</div>
@@ -120,7 +119,7 @@ const bt = () => {
 <div class="res"><div class="sh"><div class="sct">${esc(V.name)}</div>${live(V.real.bt)}</div>${btChart(g, "ch-bt")}
 <table class="tb tb-m"><thead><tr><th>Показатель, весь период</th><th>Портфель</th></tr></thead><tbody>
 <tr><td>CAGR</td><td><b class="pos">${esc(V.cagr)}</b></td></tr><tr><td>Волатильность</td><td><b>${esc(V.vol)}</b></td></tr>
-<tr><td>Макс. просадка</td><td><b class="neg">${esc(V.dd)}</b></td></tr><tr><td>Шарп</td><td><b>${esc(V.sharpe)}</b></td></tr></tbody></table></div></div>`;
+<tr><td>Шарп</td><td><b>${esc(V.sharpe)}</b></td></tr></tbody></table></div></div>`;
 };
 
 const cb = (t, on) => `<span class="cb${on ? " on" : ""}">${t}</span>`;
@@ -133,7 +132,7 @@ const sc = () => `<p class="sr-only">Скринер акций: слева фи�
 <div class="fg"><label class="fl"><span>CAGR от</span><b>10 %</b></label>${track(40)}</div>
 <div class="fg"><label class="fl"><span>Шарп от</span><b>0,3</b></label>${track(30)}</div></aside>
 <div class="res"><div class="sh"><div class="sct">Скринер акций</div><small class="cnt">найдено ${esc(V.count)}</small></div>
-<table class="tb tb-sc"><colgroup><col style="width:34%"><col style="width:18%"><col style="width:14%"><col class="c-sp" style="width:16%"><col class="c-sp" style="width:18%"></colgroup>
+<table class="tb tb-sc"><colgroup><col style="width:28%"><col style="width:16%"><col style="width:12%"><col class="c-sp" style="width:22%"><col class="c-sp" style="width:22%"></colgroup>
 <thead><tr><th>Бумага</th><th class="sorted">CAGR ▼</th><th>Шарп</th><th class="c-sp">Волатильность</th><th class="c-sp">Макс. просадка</th></tr></thead><tbody>${V.stocks.map((r, i) => {
     const up = r.cagr >= 0;
     return `<tr${i === 0 ? ' class="hl"' : ""}><td><div class="who"><span data-logo="${esc(r.t)}" data-kind="share"></span><span class="nm"><b>${esc(r.t)}</b><small>${esc(r.name || "")}</small></span></div></td>
@@ -179,9 +178,9 @@ const simChart = () => {
 };
 const sim = () => `<p class="sr-only">Симулятор: пример: 100 000 рублей за 23 года по стратегии 60/40 вырастают до 1 810 461 рубля, в 18,1 раза; таблица сценариев.</p>
 <div class="sct">Симулятор: вложить и подождать</div><div class="kp3">${kpi("Сумма", "100 000 ₽", "", "b")}${kpi("Срок", "23 года", "", "w")}${kpi("Итог", "×18,1", "pos", "g")}</div>
-<div class="sl"><label><span>Сумма</span><b>100 000 ₽</b></label>${track(34)}</div>
-<div class="sl"><label><span>Срок</span><b>23 года</b></label>${track(77)}</div>
-<div class="chips"><span class="a">Стратегия 60/40</span><span>Акции</span><span class="w">Облигации</span></div>${simChart()}
+<div class="sls"><div class="sl"><label><span>Сумма</span><b>100 000 ₽</b></label>${track(34)}</div>
+<div class="sl"><label><span>Срок</span><b>23 года</b></label>${track(77)}</div></div>
+${simChart()}
 <table class="tb tb-m"><thead><tr><th>Сценарий</th><th>Итог</th><th>Кратность</th></tr></thead><tbody><tr><td>Облигации</td><td>612 400 ₽</td><td>×6,1</td></tr><tr><td>Стратегия 60/40</td><td><b>1 810 461 ₽</b></td><td>×18,1</td></tr><tr><td>Акции</td><td>2 940 000 ₽</td><td>×29,4</td></tr></tbody></table>`;
 
 const EXP = [["Жильё", 58, P.deep, 40.8], ["Еда", 36.5, P.blue, 25.7], ["Транспорт", 21, P.acc, 14.8], ["Подписки", 14.8, P.warm, 10.4], ["Прочее", 12, P.coral, 8.4]];   // сумма 142,3 тыс.; [3] — ширина полосы в %
@@ -190,8 +189,8 @@ const ex = () => `<p class="sr-only">Учёт расходов за месяц: 
 <div class="sct">Расходы · месяц</div><div class="kp3">${kpi("Доходы", "230 000 ₽", "pos", "g")}${kpi("Расходы", "−142 300 ₽", "neg", "r")}${kpi("Сбережения", "38 %", "bl", "b")}</div>
 <div class="stack" aria-hidden="true">${EXP.map((r) => `<i style="--w:${r[3]}%;background:${r[2]}"></i>`).join("")}</div>
 <ul class="legend">${EXP.map((r) => `<li><i style="background:${r[2]}" aria-hidden="true"></i><span>${r[0]}</span><b>${String(r[1]).replace(".", ",")} тыс.</b></li>`).join("")}</ul>
-<div class="sct" style="margin-top:12px">Сбережения по месяцам, %</div><div class="mbars" aria-hidden="true">${SAV.map((v, i) => `<div><i style="--h:${v}%"></i><small>${["Июн", "Июл", "Авг", "Сен", "Окт", "Ноя"][i]}</small></div>`).join("")}</div>
-<div class="chips" style="margin-top:10px"><span class="a">Цель: подушка 6 месяцев</span><span class="w">Откладывать 38 %</span></div>`;
+<div class="sct" style="margin-top:6px">Сбережения по месяцам, %</div><div class="mbars" aria-hidden="true">${SAV.map((v, i) => `<div><i style="--h:${v}%"></i><small>${["Июн", "Июл", "Авг", "Сен", "Окт", "Ноя"][i]}</small></div>`).join("")}</div>
+<div class="chips" style="margin-top:6px"><span class="a">Цель: подушка 6 месяцев</span><span class="w">Откладывать 38 %</span></div>`;
 
 export const SCREENS = { bt, sc, pf, kb, sim, ex };
 
@@ -230,15 +229,15 @@ export const overview = () => `<p class="sr-only">Обзор платформы 
 /** Шесть шагов «От идеи до портфеля». soon — раздел ещё не готов (экран условный). */
 export const JOURNEY = [
   { k: "kb", verb: "Узнать", name: "Блог", open: "Открыть блог", href: "/blog", u: "/blog",
-    text: "Обзоры рынков и разборы по финансовой грамотности: коротко, с первичными источниками.", c1: () => ["Обзоры", "рынков и компаний"], c2: () => ["Разборы", "по финансовой грамотности"] },
+    text: "Обзоры рынков и разборы по финансовой грамотности: коротко, с первичными источниками." },
   { k: "sim", verb: "Потренироваться", name: "Симулятор инвестиций", open: "Открыть симулятор", href: "/simulator", soon: true, u: "/simulator",
-    text: "Что было бы, если вложить в 2003-м. Пробуйте суммы и сроки без риска.", c1: () => ["×18,1", "за 23 года (пример)"], c2: () => ["1 810 461 ₽", "итог (пример)"] },
+    text: "Что было бы, если вложить в 2003-м. Пробуйте суммы и сроки без риска." },
   { k: "bt", verb: "Проверить", name: "Бэктест", open: "Открыть бэктест", href: "/tools/backtest", u: "/tools/backtest",
-    text: "Прогоните стратегию на истории: доходность, просадки, коэффициенты, сравнение с индексами.", c1: () => [V.cagr, "CAGR"], c2: () => [V.dd, "макс. просадка"] },
+    text: "Прогоните стратегию на истории: доходность, просадки, коэффициенты, сравнение с индексами." },
   { k: "sc", verb: "Выбрать", name: "Скринеры", open: "Открыть скринеры", href: "/screener/stocks", u: "/screener/stocks",
-    text: "Акции, облигации, фонды, индексы и НПФ — с фильтрами, логотипами и рейтингами.", c1: () => [V.count, "бумаг с коэффициентами"], c2: () => ["5 видов", "активов"] },
+    text: "Акции, облигации, фонды, индексы и НПФ — с фильтрами, логотипами и рейтингами." },
   { k: "pf", verb: "Вести", name: "Мой портфель", open: "Открыть мой портфель", href: "/my", u: "/my",
-    text: "Учёт операций, XIRR и ребалансировка. Данные хранятся только у вас.", c1: () => ["+5,7 %", "XIRR 10,7 % (пример)"], c2: () => ["1 057 000 ₽", "стоимость (пример)"] },
+    text: "Учёт операций, XIRR и ребалансировка. Данные хранятся только у вас." },
   { k: "ex", verb: "Планировать бюджет", name: "Учёт расходов", open: "Открыть учёт расходов", href: "/budget", soon: true, u: "/budget",
-    text: "Личный бюджет рядом с портфелем: сколько откладывать каждый месяц.", c1: () => ["−142 300 ₽", "за месяц (пример)"], c2: () => ["38 %", "норма сбережений (пример)"] },
+    text: "Личный бюджет рядом с портфелем: сколько откладывать каждый месяц." },
 ];

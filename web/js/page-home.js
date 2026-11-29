@@ -91,10 +91,6 @@ function countUp(pane) {
   el.raf = requestAnimationFrame(step);
 }
 
-function setChip(box, [v, l]) {
-  box.replaceChildren(h("b", {}, v), h("small", {}, l));
-}
-
 /** Герой — «обзор платформы»: одна сцена с плитками разделов, курсор обходит плитки (в процентах сцены, поэтому не зависит от ширины). */
 function drawHero() {
   const scr = $("#hero-scr");
@@ -145,8 +141,6 @@ function buildJourney() {
   $("#jr-stage").replaceChildren(...panes);
   const meta = (i) => {
     $("#jr-url").textContent = urlOf(JOURNEY[i].u);
-    setChip($("#jr-c1"), JOURNEY[i].c1());
-    setChip($("#jr-c2"), JOURNEY[i].c2());
     countUp(panes[i]);
   };
   jrCycle = createCycle({ root, buttons, panes, toggle: $("#jr-toggle"), onSet: meta });
