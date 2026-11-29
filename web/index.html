@@ -147,9 +147,13 @@
             <div class="scr" id="hero-scr"></div>
           </div>
         </div>
-        <div class="phone" aria-hidden="true"><div class="in"><div class="muted">Мой портфель</div><b class="v">1 057 000 ₽</b><div class="pos" style="margin-bottom:8px">+5,7 % · XIRR 10,7 %</div>
-          <svg viewBox="0 0 120 50" width="100%"><polyline points="0,42 20,38 40,40 60,26 80,28 100,14 120,8" fill="none" style="stroke:var(--hx-deep)" stroke-width="2"/></svg>
-          <div class="ph-rows"><div><span>SBER</span><b>32 %</b></div><div><span>LQDT</span><b>28 %</b></div><div><span>OFZ 26238</span><b>25 %</b></div></div></div></div>
+        <div class="phone" aria-hidden="true"><div class="in screen">
+          <div class="ph-top"><span class="ph-t">Мой портфель</span><span class="ph-ex">Пример</span></div>
+          <b class="v">1 057 000 ₽</b><div class="ph-badge">+5,7 % · XIRR 10,7 %</div>
+          <svg viewBox="0 0 120 50" width="100%" height="50" preserveAspectRatio="none"><defs><linearGradient id="phg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#95B7D0" stop-opacity=".5"/><stop offset="1" stop-color="#95B7D0" stop-opacity="0"/></linearGradient></defs>
+            <path d="M0 42 L20 38 L40 40 L60 26 L80 28 L100 14 L120 8 L120 50 L0 50 Z" fill="url(#phg)"/><polyline points="0,42 20,38 40,40 60,26 80,28 100,14 120,8" fill="none" stroke="#427194" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+          <div class="ph-rows"><div class="p1"><span>SBER</span><b>34 %</b></div><div class="p2"><span>LQDT</span><b>26 %</b></div><div class="p3"><span>ОФЗ 26238</span><b>18 %</b></div></div>
+          <div class="ph-nav"><span class="on"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v9h12v-9"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M5 19V9M12 19V5M19 19v-7"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8h-8zM14 3a7 7 0 0 1 7 7h-7z"/></svg></span></div></div></div>
         <div class="cap2"><span id="hero-cap"></span><span>Экраны меняются сами · наведите, чтобы остановить</span><button type="button" class="cy-toggle" id="hero-toggle" aria-pressed="false">Пауза</button></div>
       </div>
     </div>
@@ -251,26 +255,32 @@
   <section class="home-block" id="home-next" aria-labelledby="h-home-cta">
     <div class="block-head"><h2 id="h-home-cta" class="block-title">Куда <span class="hl">дальше</span></h2></div>
     <div class="nx-grid">
-      <a class="nx" href="#/portfolios/lazy" data-cover="a">
-        <span class="nx-cover" aria-hidden="true">
-          <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"><circle cx="250" cy="40" r="70"/><circle cx="250" cy="40" r="46"/><path d="M0 120h320M0 96h320M0 72h320" stroke-opacity=".18"/><path d="M20 118 80 92l50 12 60-44 60 14 50-34" stroke-width="2.5" stroke-opacity=".9"/></g><g fill="#EBD3A0"><circle cx="80" cy="92" r="4"/><circle cx="190" cy="60" r="4"/><circle cx="300" cy="40" r="4"/></g></svg>
-          <img src="img/promo/nx-portfolios.jpg" alt="" loading="lazy" data-optional>
-        </span>
-        <span class="nx-body"><b>Готовые портфели</b><span>Состав, доходность и просадки стратегий</span></span>
+      <a class="nx" href="#/portfolios/lazy">
+        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-portfolios.jpg" srcset="img/promo/nx-portfolios-800.jpg 800w, img/promo/nx-portfolios.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+        <span class="nx-body"><span class="nx-t"><b>Готовые портфели</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Состав, доходность и просадки стратегий</span></span>
       </a>
-      <a class="nx" href="#/screener/stocks" data-cover="b">
-        <span class="nx-cover" aria-hidden="true">
-          <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"><rect x="190" y="26" width="100" height="100" rx="14"/><rect x="214" y="50" width="52" height="52" rx="8"/><path d="M0 40h150M0 75h130M0 110h150" stroke-opacity=".25"/><path d="M30 40h60M30 75h40M30 110h80" stroke-width="3" stroke-opacity=".85"/></g><g fill="#EBD3A0"><circle cx="240" cy="76" r="5"/></g></svg>
-          <img src="img/promo/nx-screeners.jpg" alt="" loading="lazy" data-optional>
-        </span>
-        <span class="nx-body"><b>Скринеры</b><span>Акции, облигации, фонды, индексы, НПФ</span></span>
+      <a class="nx" href="#/screener/stocks">
+        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-screeners.jpg" srcset="img/promo/nx-screeners-800.jpg 800w, img/promo/nx-screeners.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+        <span class="nx-body"><span class="nx-t"><b>Скринеры</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Акции, облигации, фонды, индексы, НПФ</span></span>
       </a>
-      <a class="nx" href="#/my" data-cover="c">
-        <span class="nx-cover" aria-hidden="true">
-          <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"><circle cx="230" cy="76" r="48"/><circle cx="230" cy="76" r="48" stroke="#EBD3A0" stroke-width="10" stroke-opacity=".85" stroke-dasharray="110 300" transform="rotate(-90 230 76)"/><path d="M30 38h110M30 70h80M30 102h110" stroke-opacity=".3"/><path d="M30 38h70M30 70h40M30 102h90" stroke-width="3" stroke-opacity=".85"/></g></svg>
-          <img src="img/promo/nx-my.jpg" alt="" loading="lazy" data-optional>
-        </span>
-        <span class="nx-body"><b>Мой портфель</b><span>Учёт операций и ребалансировки</span></span>
+      <a class="nx" href="#/my">
+        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-my.jpg" srcset="img/promo/nx-my-800.jpg 800w, img/promo/nx-my.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+        <span class="nx-body"><span class="nx-t"><b>Мой портфель</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Учёт операций и ребалансировки</span></span>
+      </a>
+      <a class="nx" href="#/learn">
+        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-learn.jpg" srcset="img/promo/nx-learn-800.jpg 800w, img/promo/nx-learn.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+        <span class="badge-soon nx-soon">Скоро</span>
+        <span class="nx-body"><span class="nx-t"><b>База знаний</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Статьи и разборы простым языком</span></span>
+      </a>
+      <a class="nx" href="#/simulator">
+        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-simulator.jpg" srcset="img/promo/nx-simulator-800.jpg 800w, img/promo/nx-simulator.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+        <span class="badge-soon nx-soon">Скоро</span>
+        <span class="nx-body"><span class="nx-t"><b>Симулятор инвестиций</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Что было бы, если вложить раньше</span></span>
+      </a>
+      <a class="nx" href="#/budget">
+        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-budget.jpg" srcset="img/promo/nx-budget-800.jpg 800w, img/promo/nx-budget.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+        <span class="badge-soon nx-soon">Скоро</span>
+        <span class="nx-body"><span class="nx-t"><b>Учёт расходов</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Личный бюджет рядом с портфелем</span></span>
       </a>
     </div>
   </section>

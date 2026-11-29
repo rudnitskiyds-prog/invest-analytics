@@ -6,8 +6,8 @@ import { DATA_BASE } from "./config.js";
 import { createCycle } from "./cycle.js";
 import { $, h, notice, put } from "./dom.js";
 import { engine } from "./engine.js";
-import { fmtNum, fmtPct } from "./format.js";
-import { HERO, JOURNEY, linePaths, SCREENS, signedStr, V } from "./home-screens.js";
+import { fmtNum, fmtPct, fmtRub } from "./format.js";
+import { btGeom, HERO, JOURNEY, SCREENS, signedStr, V } from "./home-screens.js";
 import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
 import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indices.js";
 import { go, href, symbolHref } from "./router.js";
@@ -62,7 +62,28 @@ const urlOf = (path) => `finserv${path}`;
 function paneOf(k, soon = false) {
   const d = h("div", { role: "group" });
   d.innerHTML = SCREENS[k]() + (soon ? '<span class="soon-flag">Скоро · пример экрана</span>' : "");
+  hydrate(d);
   return d;
+}
+
+/** Заглушки [data-logo] → круглые значки бумаг (logo.js: логотип, а если нет — монограмма). */
+function hydrate(pane) {
+  for (const el of pane.querySelectorAll("[data-logo]")) el.replaceWith(assetBadge(el.dataset.logo, 24, el.dataset.kind));
+}
+
+/** Крупная цифра стоимости набирается от нуля; при reduced-motion — сразу итог. */
+function countUp(pane) {
+  const el = pane?.querySelector("[data-count]");
+  if (!el || reducedMotion()) return;
+  cancelAnimationFrame(el.raf);   // одна цепочка на элемент: повторный set() не запускает вторую
+  const to = Number(el.dataset.count);
+  const t0 = performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / 1000);
+    el.textContent = fmtRub(Math.round(to * (1 - (1 - k) ** 3)));
+    if (k < 1) el.raf = requestAnimationFrame(step);
+  };
+  el.raf = requestAnimationFrame(step);
 }
 
 function setChip(box, [v, l]) {
@@ -82,6 +103,7 @@ function buildHero() {
     $("#hero-cap").textContent = s.cap();
     setChip($("#hero-c1"), s.c1());
     setChip($("#hero-c2"), s.c2());
+    countUp(panes[i]);
   };
   heroCycle = createCycle({ root, buttons, panes, toggle: $("#hero-toggle"), onSet: meta });
   heroCycle.meta = () => meta(heroCycle.index());
@@ -112,6 +134,7 @@ function buildJourney() {
     $("#jr-url").textContent = urlOf(JOURNEY[i].u);
     setChip($("#jr-c1"), JOURNEY[i].c1());
     setChip($("#jr-c2"), JOURNEY[i].c2());
+    countUp(panes[i]);
   };
   jrCycle = createCycle({ root, buttons, panes, toggle: $("#jr-toggle"), onSet: meta });
   jrCycle.meta = () => meta(jrCycle.index());
@@ -124,6 +147,7 @@ function refreshScreens() {
     cy.panes.forEach((p, i) => {
       const soon = list[i].soon ? '<span class="soon-flag">Скоро · пример экрана</span>' : "";
       p.innerHTML = SCREENS[list[i].k]() + soon;
+      hydrate(p);
     });
     cy.meta();
   }
@@ -349,20 +373,25 @@ async function showPortfolios() {
   showCorr(data);
 }
 
-/** Экран «Бэктест»: цифры и линия — из строки портфеля 60/40 (или первого в файле). */
+/** Экран «Бэктест»: цифры и линия — из строки и отчёта портфеля 60/40 (или первого в файле). Не построен график — экран остаётся примером. */
 function heroBacktest(data) {
   const slug = data.items?.[HERO_SLUG]?.row ? HERO_SLUG : Object.keys(data.items || {})[0];
-  const row = data.items?.[slug]?.row;
+  const it = data.items?.[slug];
+  const row = it?.row;
   const series = vals(data.series?.[slug]);
-  if (!row || series.length < 2) return;
-  const dates = (data.series[slug] || []).map((p) => p[0]);
+  const M = engine.metrics;
+  if (!row || series.length < 2 || typeof M?.drawdownSeries !== "function") return;
+  const dates = data.series[slug].map((p) => p[0]);
+  const top = it.report?.drawdowns?.top?.[0];   // просадка — из данных; форма кривой нормирована на свой минимум только для рисования
+  const sharpe = it.report?.metrics?.MAX?.sharpe;   // row.sharpe — за 1 год, а CAGR и просадка — за весь период
   Object.assign(V, {
     name: row.name || slug,
     span: `${(dates[0] || "").slice(0, 4)}–${(dates[dates.length - 1] || "").slice(0, 4)}`,
     cagr: signedStr(row.cagr_all),
-    dd: fmtPct(row.max_drawdown, 1),
-    sharpe: Number.isFinite(row.sharpe) ? fmtNum(row.sharpe, 2) : "—",
-    line: linePaths(data.series[slug], data.series_benchmark?.[slug] || []),
+    dd: fmtPct(Number.isFinite(top?.depth) ? top.depth : row.max_drawdown, 1),
+    sharpe: Number.isFinite(sharpe) ? fmtNum(sharpe, 2) : "—",
+    updated: String(data.updated || "").slice(0, 10).split("-").reverse().join("."),
+    geom: btGeom(data.series[slug], data.series_benchmark?.[slug] || [], M.drawdownSeries({ dates, values: series }), top?.trough),
   });
   V.real.bt = true;
   refreshScreens();
@@ -435,7 +464,7 @@ async function showLeaders() {
   const top = Object.entries(stats.items).filter(([, v]) => v?.class === "share" && Number.isFinite(v.score) && Number.isFinite(v.cagr))
     .sort((a, b) => b[1].score - a[1].score).slice(0, 5);
   if (top.length >= 3) {
-    V.stocks = top.map(([k, v]) => [k.slice(0, 2), k, signedStr(v.cagr), Number.isFinite(v.sharpe) ? fmtNum(v.sharpe, 2) : "—"]);
+    V.stocks = top.map(([k, v]) => ({ t: k, name: v.name || "", cagr: v.cagr, sh: Number.isFinite(v.sharpe) ? fmtNum(v.sharpe, 2) : "—" }));
     V.real.sc = true;
   }
   refreshScreens();

@@ -307,7 +307,7 @@ def test_cards_equal_size_and_no_overflow(browser, server, width):  # noqa: F811
                 return out.slice(0, 5); }""", sel)
             assert not bad, (sel, width, bad)
         # текст плашек не обрезан по ширине (кроме намеренного многоточия у ticker/name/price)
-        wide = page.evaluate("""() => [...document.querySelectorAll('.pf-name, .pf-stats > span, .idx-ret, .nx-body b, .nx-body span, .hx-facts-grid b, .hx-facts-grid span')]
+        wide = page.evaluate("""() => [...document.querySelectorAll('.pf-name, .pf-stats > span, .idx-ret, .nx-t b, .nx-d, .hx-facts-grid b, .hx-facts-grid span')]
             .filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => [e.className, e.textContent.slice(0, 40), e.scrollWidth, e.clientWidth])""")
         assert not wide, (width, wide)
         assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"), \
@@ -393,19 +393,229 @@ def test_corr_heatmap_contrast(demo):
     demo.check_clean()
 
 
-def test_promo_cover_slots(demo):
-    """Слот под картинки владельца: web/img/promo/nx-*.jpg; нет файла — SVG-обложка на градиенте, есть — картинка реально загрузилась."""
+NX = [("nx-portfolios.jpg", "#/portfolios/lazy", False), ("nx-screeners.jpg", "#/screener/stocks", False), ("nx-my.jpg", "#/my", False),
+      ("nx-learn.jpg", "#/learn", True), ("nx-simulator.jpg", "#/simulator", True), ("nx-budget.jpg", "#/budget", True)]
+
+
+def test_next_block_six_cards_with_loaded_images(demo):
+    """«Куда дальше»: шесть карточек в заданном порядке, все картинки web/img/promo реально загрузились, три раздела с бейджем «Скоро»."""
     page = _open(demo)
     page.locator("#home-next").scroll_into_view_if_needed()
-    page.wait_for_timeout(800)
-    for name, slot in [("nx-portfolios.jpg", 0), ("nx-screeners.jpg", 1), ("nx-my.jpg", 2)]:
-        cover = page.locator("#home-next .nx-cover").nth(slot)
-        if (ROOT / "web" / "img" / "promo" / name).exists():
-            assert cover.locator("img").evaluate("(i) => i.complete && i.naturalWidth > 0"), name
-        else:
-            assert cover.locator("img").count() == 0, name
-        assert cover.locator("svg").count() == 1
+    page.evaluate("() => document.querySelectorAll('#home-next img').forEach((i) => i.scrollIntoView())")
+    page.wait_for_function("() => [...document.querySelectorAll('#home-next img')].every((i) => i.complete)", timeout=TIMEOUT)
+    cards = page.locator("#home-next a.nx")
+    assert cards.count() == 6
+    for i, (name, href, soon) in enumerate(NX):
+        assert (ROOT / "web" / "img" / "promo" / name).exists(), name
+        c = cards.nth(i)
+        assert c.get_attribute("href") == href
+        img = c.locator(".nx-cover img")
+        assert img.get_attribute("src").endswith(name) and img.get_attribute("loading") == "lazy"
+        assert f"{name[:-4]}-800.jpg 800w" in img.get_attribute("srcset") and (ROOT / "web" / "img" / "promo" / f"{name[:-4]}-800.jpg").stat().st_size <= 45_000
+        assert "33vw" in img.get_attribute("sizes")
+        assert img.get_attribute("width") == "1400" and img.get_attribute("height") == "875"
+        assert img.evaluate("(i) => i.complete && i.naturalWidth > 0"), name
+        assert img.evaluate("(i) => getComputedStyle(i).objectFit") == "cover"
+        assert (c.locator(".badge-soon").count() == 1) is soon
+        assert c.locator(".nx-arr").inner_text() == "\u2197"
+    assert page.locator("#home-next svg").count() == 0, "старые SVG-иллюстрации убраны"
     demo.check_clean()
+
+
+def test_next_cover_falls_back_to_gradient(demo):
+    """Нет картинки (404): <img> убирается, остаётся градиент палитры."""
+    demo.page.route("**/img/promo/nx-learn*.jpg", lambda r: r.fulfill(status=404, body=""))   # и 800w из srcset
+    page = _open(demo)
+    page.locator("#home-next").scroll_into_view_if_needed()
+    page.wait_for_function("() => document.querySelectorAll('#home-next a.nx')[3].querySelector('img') === null", timeout=TIMEOUT)
+    bg = page.evaluate("() => getComputedStyle(document.querySelectorAll('#home-next .nx-cover')[3]).backgroundImage")
+    assert "linear-gradient" in bg, bg
+    demo.check_clean()
+
+
+@pytest.mark.parametrize("width,cols", [(1440, 3), (1100, 3), (1024, 2), (768, 2), (375, 1)])
+def test_next_grid_columns(browser, server, width, cols):  # noqa: F811
+    s = Session(browser, server, live=False, width=width)
+    try:
+        page = _open(s)
+        rs = _rects(page, "#home-next a.nx")
+        assert len(rs) == 6 and len({r["top"] // 4 for r in rs}) == 6 // cols, (width, rs)
+        assert max(r["w"] for r in rs) - min(r["w"] for r in rs) <= 1 and max(r["h"] for r in rs) - min(r["h"] for r in rs) <= 1
+        ratio = page.evaluate("() => [...document.querySelectorAll('#home-next .nx-cover')].map((e) => e.getBoundingClientRect().width / e.getBoundingClientRect().height)")
+        assert all(abs(x - 1.6) < 0.02 for x in ratio), ratio
+        s.check_clean()
+    finally:
+        s.close()
+
+
+# ================================================================ красота экранов
+def _pane(page, i, root="#hero-side", panes="#hero-scr"):
+    page.locator(f"{root} button" if root == "#hero-side" else f"{root} > li > button").nth(i).click()
+    page.mouse.move(5, 5)
+    page.wait_for_function(f"""() => {{ const p = document.querySelectorAll('{panes} > div')[{i}]; const c = getComputedStyle(p);
+        return p.classList.contains('on') && c.visibility === 'visible' && c.opacity === '1'; }}""", timeout=5000)
+    return f"{panes} > div.on"
+
+
+BT = json.loads((DATA / "portfolios.json").read_text(encoding="utf-8"))
+BT_ITEM = BT["items"]["60-40"]
+BT_SERIES = BT["series"]["60-40"]
+BT_BENCH = BT["series_benchmark"]["60-40"]
+digits = lambda t: "".join(ch for ch in t if ch.isdigit())  # noqa: E731
+
+
+@pytest.mark.parametrize("width", [1440, 375])
+def test_backtest_screen_colored_line_and_coral_drawdown(browser, server, width):  # noqa: F811
+    s = Session(browser, server, live=False, width=width)
+    try:
+        page = _open(s)
+        page.wait_for_function("() => document.querySelector('#hero-cap').textContent.includes('данные сайта')", timeout=TIMEOUT)
+        pane = _pane(page, 0)
+        page.wait_for_function(f"() => getComputedStyle(document.querySelector('{pane} .bt-main')).strokeDashoffset.startsWith('0')", timeout=5000)
+        st = page.evaluate(f"""() => {{ const q = (s) => document.querySelector('{pane} ' + s); const c = (e, p) => getComputedStyle(e)[p];
+            return {{main: c(q('.bt-main'), 'stroke'), w: c(q('.bt-main'), 'strokeWidth'), dd: c(q('.bt-dd'), 'fill'), ddo: c(q('.bt-dd'), 'fillOpacity'),
+                     ddl: c(q('.bt-dd-line'), 'stroke'), area: q('.bt-area').getAttribute('fill'), cap: q('.dd-cap').textContent, tip: q('.tip').textContent,
+                     pos: c(q('.kp3 b.pos'), 'color'), neg: c(q('.kp3 b.neg'), 'color'), ends: [...document.querySelectorAll('{pane} .end')].map((e) => e.textContent),
+                     yrs: document.querySelectorAll('{pane} .yrs span').length, kpis: [...document.querySelectorAll('{pane} .kp3 > div')].map((e) => e.textContent),
+                     live: q('.live').textContent}}; }}""")
+        to_rgb = lambda t: [float(x) for x in __import__("re").findall(r"[\d.]+", t)[:3]]  # noqa: E731
+        assert to_rgb(st["main"]) == [66, 113, 148], st            # #427194, не серо-чёрный
+        assert float(st["w"].replace("px", "")) >= 2.4
+        assert to_rgb(st["dd"]) == [227, 154, 146] and abs(float(st["ddo"]) - 0.55) < 0.01, st   # коралловая область просадки
+        assert to_rgb(st["ddl"]) == [227, 154, 146]
+        assert st["area"].startswith("url(#") and "Макс. просадка" in st["cap"], st
+        assert to_rgb(st["pos"]) != to_rgb(st["neg"]) and to_rgb(st["neg"])[0] > to_rgb(st["neg"])[1] + 40, st
+        # числа — из данных: просадка и Шарп за весь период, подписи KPI, конечные значения линий, дата обновления
+        rep = BT_ITEM["report"]
+        dd = rep["drawdowns"]["top"][0]
+        dd_txt = f"{dd['depth'] * 100:.1f}".replace(".", ",").replace("-", "−")
+        assert st["tip"] == f"{dd['trough'][:4]}: {dd_txt} %".replace(" ", "\xa0") or st["tip"].replace("\xa0", " ") == f"{dd['trough'][:4]}: {dd_txt} %", st["tip"]
+        assert dd_txt in st["cap"].replace("\xa0", " ")
+        sharpe = f"{rep['metrics']['MAX']['sharpe']:.2f}".replace(".", ",")
+        k_cagr, k_dd, k_sh = st["kpis"]
+        assert "CAGR, 2003–2026" in k_cagr and "Макс. просадка" in k_dd and "Шарп, весь период" in k_sh and sharpe in k_sh, st["kpis"]
+        r1000 = lambda v: str(round(v / 1000) * 1000)  # noqa: E731
+        assert [digits(e) for e in st["ends"]] == [r1000(BT_SERIES[-1][1]), r1000(BT_BENCH[-1][1])], st["ends"]   # не sampleGeom
+        assert st["live"].startswith("обновлено") and BT["updated"][8:10] in st["live"] and st["yrs"] >= 2
+        # маркер лежит на кривой просадки (±3 px), подсказка выше маркера
+        geo = page.evaluate(f"""() => {{ const root = document.querySelector('{pane}'); const svg = root.querySelector('.plot svg'); const r = svg.getBoundingClientRect();
+            const path = root.querySelector('.bt-dd-line'); const L = path.getTotalLength(); const pt = root.querySelector('.pt').getBoundingClientRect();
+            const cx = pt.left + pt.width / 2, cy = pt.top + pt.height / 2; let best = 1e9;
+            for (let i = 0; i <= 3000; i++) {{ const q = path.getPointAtLength(L * i / 3000); const x = r.left + q.x / 400 * r.width, y = r.top + q.y / 200 * r.height;
+              best = Math.min(best, Math.hypot(x - cx, y - cy)); }}
+            const tip = root.querySelector('.tip').getBoundingClientRect(); return {{best, tipBottom: tip.bottom, cy, plotH: root.querySelector('.plot').getBoundingClientRect().height, svgH: r.height}}; }}""")
+        assert geo["best"] <= 3 and geo["tipBottom"] <= geo["cy"], geo
+        assert abs(geo["plotH"] - geo["svgH"]) < 1, geo
+        s.check_clean()
+    finally:
+        s.close()
+
+
+def test_screener_rows_have_logos_and_colored_pills(demo):
+    page = _open(demo)
+    pane = _pane(page, 1)
+    rows = page.locator(f"{pane} tbody tr")
+    n = rows.count()
+    assert 3 <= n <= 5, n   # в демо — 3 бумаги из синтетического symbol_stats, иначе топ-5
+    for i in range(n):
+        assert rows.nth(i).locator(".asset-badge").count() == 1, i     # img логотипа или монограмма с буквами
+        assert rows.nth(i).locator("svg.sp path").count() == 1
+        assert rows.nth(i).locator(".pill.pos, .pill.neg").count() == 1
+    assert "▼" in page.locator(f"{pane} th.sorted").inner_text()
+    assert page.locator(f"{pane} th.c-sp").inner_text() == "Тренд (схема)" and "тренд схематично" in page.locator("#hero-cap").inner_text()
+    first = page.locator(f"{pane} tbody tr").first.locator(".nm b").inner_text()
+    assert page.locator(f"{pane} .toast").inner_text().strip().endswith(f"{first} добавлен в сравнение"), first
+    assert page.locator(f"{pane} .chips span").count() == 5 and page.locator(f"{pane} .find").is_visible()
+    bgs = page.evaluate(f"() => [...document.querySelectorAll('{pane} .pill')].map((e) => getComputedStyle(e).backgroundColor)")
+    assert all("0, 0, 0" not in b for b in bgs)
+    demo.check_clean()
+
+
+def test_phone_screen_is_light_and_colorful(demo):
+    """Экран телефона светлый: ни одного тёмного или серо-чёрного фона внутри .screen."""
+    page = _open(demo)
+    bad = page.evaluate("""() => { const out = []; const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        for (const e of document.querySelectorAll('.phone .screen *')) { const m = getComputedStyle(e).backgroundColor.match(/[\\d.]+/g);
+          if (!m) continue; const c = m.map(Number); const a = c.length > 3 ? c[3] : 1; if (a < 0.5) continue;
+          if (lum(c) < 90 || (Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) < 30 && lum(c) < 200 && lum(c) > 0)) out.push([e.tagName, e.className.baseVal ?? e.className, c.join()]); }
+        return out; }""")
+    assert not bad, bad
+    scr = page.evaluate("() => getComputedStyle(document.querySelector('.phone .screen')).backgroundImage")
+    assert "linear-gradient" in scr
+    assert page.locator(".phone .ph-nav svg").count() == 3 and page.locator(".phone .ph-nav .on").count() == 1
+    assert page.locator(".phone .ph-badge").inner_text().startswith("+5,7")
+    assert page.locator(".phone .ph-ex").inner_text().lower() == "пример"
+
+
+def test_portfolio_donut_is_colorful_and_logos(demo):
+    page = _open(demo)
+    pane = _pane(page, 2)
+    cols = page.evaluate(f"() => [...new Set([...document.querySelectorAll('{pane} .don g circle')].map((c) => getComputedStyle(c).stroke))]")
+    assert len(cols) >= 4 and "rgb(63, 79, 90)" in cols and "rgb(66, 113, 148)" in cols and "rgb(227, 154, 146)" in cols, cols
+    rows = page.locator(f"{pane} tbody tr")
+    assert rows.count() == 5 and page.locator(f"{pane} tbody .asset-badge").count() == 4
+    assert page.locator(f"{pane} .reb").inner_text().lower().count("sber") == 1
+    assert page.locator(f"{pane} .pill.pos").count() == 1 and page.locator(f"{pane} .live").inner_text().strip() == "пример"
+    assert "Пример экрана" in page.locator(f"{pane} .sr-only").text_content()
+    assert page.locator(f"{pane} .live.ex i").evaluate("(e) => getComputedStyle(e).animationName") == "none"
+    demo.check_clean()
+
+
+def test_portfolio_counter_runs_and_respects_reduced_motion(browser, server):  # noqa: F811
+    s = Session(browser, server, live=False, width=1440)
+    try:
+        page = _open(s)
+        _fast(page, "#home-hero", 10_000_000)
+        page.locator("#hero-side button").nth(2).click()
+        page.wait_for_function("() => document.querySelector('#hero-scr > div.on [data-count]').textContent.replace(/\\D/g, '') === '1057000'", timeout=5000)
+        s.check_clean()
+    finally:
+        s.close()
+    s = Session(browser, server, live=False, width=1440)
+    try:
+        s.page.emulate_media(reduced_motion="reduce")
+        page = _open(s)
+        assert page.evaluate("() => document.querySelector('#hero-scr [data-count]').textContent.replace(/\\D/g, '')") == "1057000"
+        assert page.evaluate("() => getComputedStyle(document.querySelector('#hero-scr .bt-main')).strokeDashoffset") in ("0px", "0")
+        assert page.evaluate("() => ['.live i', '.pt', '.toast'].map((q) => getComputedStyle(document.querySelector('#hero-scr ' + q)).animationName)") == ["none"] * 3
+    finally:
+        s.close()
+
+
+def test_npf_screen_medals_and_gradient_bars(demo):
+    page = _open(demo)
+    pane = _pane(page, 3)
+    assert page.locator(f"{pane} .rk").count() == 7 and page.locator(f"{pane} .rk.sel").count() == 1
+    medals = page.evaluate(f"() => [...document.querySelectorAll('{pane} .pl.m1, {pane} .pl.m2, {pane} .pl.m3')].map((e) => getComputedStyle(e).backgroundColor)")
+    assert len(set(medals)) == 3, medals
+    bg = page.evaluate(f"() => getComputedStyle(document.querySelector('{pane} .rk .b i')).backgroundImage")
+    assert "linear-gradient" in bg and "149, 183, 208" in bg and "66, 113, 148" in bg, bg
+    assert page.locator(f"{pane} .chips span").count() == 3
+    demo.check_clean()
+
+
+@pytest.mark.parametrize("idx,sel", [(0, ".road .d"), (1, ".sl .tr i"), (5, ".stack i")])
+def test_journey_soon_screens_are_colorful(demo, idx, sel):
+    page = _open(demo)
+    pane = _pane(page, idx, root="#home-steps", panes="#jr-stage")
+    assert page.locator(f"{pane} {sel}").count() >= 1
+    assert page.locator(f"{pane} .soon-flag").text_content().startswith("Скоро")
+    if idx == 5:
+        cols = page.evaluate(f"() => new Set([...document.querySelectorAll('{pane} .stack i')].map((e) => getComputedStyle(e).backgroundColor)).size")
+        assert cols == 5 and page.locator(f"{pane} .legend li").count() == 5
+        assert "142 300" in page.locator(f"{pane} .kp3").inner_text().replace("\xa0", " ") and "38 %" in page.locator(f"{pane} .kp3").inner_text()
+        assert "Откладывать 38 %" in page.locator(f"{pane} .chips").inner_text()
+    if idx == 0:
+        assert "rgb(66, 113, 148)" == page.evaluate(f"() => getComputedStyle(document.querySelector('{pane} .pbar i')).backgroundColor")
+    demo.check_clean()
+
+
+def test_screens_have_text_alternatives(demo):
+    page = _open(demo)
+    n = page.evaluate("() => [...document.querySelectorAll('#hero-scr > div, #jr-stage > div')].filter((p) => !p.querySelector('.sr-only')).length")
+    assert n == 0
+    bad = page.evaluate("() => [...document.querySelectorAll('#hero-scr svg, #jr-stage svg, .phone svg')].filter((s) => s.getAttribute('aria-hidden') !== 'true' && !s.closest('[aria-hidden=true]')).length")
+    assert bad == 0
 
 
 def test_hero_photo_loads_only_on_home(demo):
