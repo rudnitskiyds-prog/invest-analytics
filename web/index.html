@@ -115,7 +115,7 @@
 
 <!-- ============================================================ ГЛАВНАЯ -->
 <section class="panel home" id="panel-home" aria-labelledby="h-home" hidden>
-  <div class="hx-hero hx-bleed" id="home-hero" data-interval="1900">
+  <div class="hx-hero hx-bleed" id="home-hero" data-interval="5500">
     <!-- src/srcset подставляет page-home.js при первом показе главной: на других маршрутах фото не качается -->
     <img class="hx-photo" alt="" decoding="async" data-optional data-src="img/photos/hero.jpg"
       data-srcset="img/photos/hero-800.jpg 800w, img/photos/hero-1400.jpg 1400w, img/photos/hero.jpg 2000w" data-sizes="100vw">
@@ -140,10 +140,11 @@
         </ul>
       </div>
       <div class="show" id="hero-show">
-        <div class="win">
+        <div class="win" role="group" aria-label="Примеры экранов платформы: блог, симулятор, бэктест, скринеры, мой портфель, учёт расходов">
           <div class="wbar"><span aria-hidden="true" class="dots"><i></i><i></i><i></i></span><div class="u" id="hero-url" aria-hidden="true"></div><span class="ex-badge">пример</span>
+            <div class="hs-seg" id="hero-seg" role="group" aria-label="Выбор экрана"></div>
             <button type="button" class="cy-toggle cy-icon" id="hero-toggle" aria-pressed="false" aria-label="Автосмена экранов"></button></div>
-          <div class="scr" id="hero-scr"></div>
+          <div class="stage" id="hero-scr"><div class="fit" id="hero-fit"></div></div>
         </div>
         <div class="phone" aria-hidden="true"><div class="in screen">
           <div class="ph-top"><span class="ph-t">FinServ</span><span class="ph-ex">пример</span></div>
@@ -172,24 +173,44 @@
     </ul>
   </div>
 
-  <section class="hx-bleed home-band jr" id="home-journey" data-interval="5000" aria-labelledby="h-home-steps">
-    <div class="hx-in">
-      <p class="jk">Весь путь инвестора</p>
-      <h2 id="h-home-steps" class="jr-h">От идеи до портфеля <span>—&nbsp;в&nbsp;одном&nbsp;месте</span></h2>
-      <p class="js2">Шесть шагов, каждый — отдельный раздел. Начните с любого: разделы связаны между собой.</p>
-      <div class="jgrid">
-        <ol class="lm" id="home-steps"></ol>
-        <div class="dk">
-          <div class="jpw">
-            <div class="jwin">
-              <div class="wbar" aria-hidden="true"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><div class="u" id="jr-url"></div></div>
-              <div class="stage" id="jr-stage"></div>
-            </div>
-          </div>
-          <div class="jr-ctl"><button type="button" class="cy-toggle" id="jr-toggle" aria-pressed="false">Пауза</button></div>
-        </div>
-      </div>
-    </div>
+  <section class="home-block jr" id="home-journey" aria-labelledby="h-home-steps">
+    <p class="jk">Весь путь инвестора</p>
+    <h2 id="h-home-steps" class="jr-h">От идеи до портфеля <span>—&nbsp;в&nbsp;одном&nbsp;месте</span></h2>
+    <p class="js2">Шесть разделов — по порядку или с любого места: они связаны между собой.</p>
+    <ul class="cv-grid" id="home-covers">
+        <li><a class="cv" href="#/blog">
+          <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-learn.jpg" srcset="img/promo/nx-learn-800.jpg 800w, img/promo/nx-learn.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+          <span class="cv-t"><b>Блог</b><i class="cv-arr" aria-hidden="true">↗</i></span>
+          <span class="cv-d">Обзоры рынков и разборы по финансовой грамотности: коротко, с первичными источниками.</span>
+        </a></li>
+        <li><a class="cv" href="#/simulator">
+          <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-simulator.jpg" srcset="img/promo/nx-simulator-800.jpg 800w, img/promo/nx-simulator.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+          <span class="badge-soon cv-soon">Скоро</span>
+          <span class="cv-t"><b>Симулятор инвестиций</b><i class="cv-arr" aria-hidden="true">↗</i></span>
+          <span class="cv-d">Что было бы, если вложить в 2003-м. Пробуйте суммы и сроки без риска.</span>
+        </a></li>
+        <li><a class="cv" href="#/tools/backtest">
+          <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-portfolios.jpg" srcset="img/promo/nx-portfolios-800.jpg 800w, img/promo/nx-portfolios.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+          <span class="cv-t"><b>Бэктест</b><i class="cv-arr" aria-hidden="true">↗</i></span>
+          <span class="cv-d">Прогоните стратегию на истории: доходность, просадки, коэффициенты, сравнение с индексами.</span>
+        </a></li>
+        <li><a class="cv" href="#/screener/stocks">
+          <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-screeners.jpg" srcset="img/promo/nx-screeners-800.jpg 800w, img/promo/nx-screeners.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+          <span class="cv-t"><b>Скринеры</b><i class="cv-arr" aria-hidden="true">↗</i></span>
+          <span class="cv-d">Акции, облигации, фонды, индексы и НПФ — с фильтрами, логотипами и рейтингами.</span>
+        </a></li>
+        <li><a class="cv" href="#/my">
+          <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-my.jpg" srcset="img/promo/nx-my-800.jpg 800w, img/promo/nx-my.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+          <span class="cv-t"><b>Мой портфель</b><i class="cv-arr" aria-hidden="true">↗</i></span>
+          <span class="cv-d">Учёт операций, XIRR и ребалансировка. Данные хранятся только у вас.</span>
+        </a></li>
+        <li><a class="cv" href="#/budget">
+          <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-budget.jpg" srcset="img/promo/nx-budget-800.jpg 800w, img/promo/nx-budget.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
+          <span class="badge-soon cv-soon">Скоро</span>
+          <span class="cv-t"><b>Учёт расходов</b><i class="cv-arr" aria-hidden="true">↗</i></span>
+          <span class="cv-d">Личный бюджет рядом с портфелем: сколько откладывать каждый месяц.</span>
+        </a></li>
+    </ul>
   </section>
 
   <section class="home-block" id="home-strategies" aria-labelledby="h-home-pf">
@@ -250,37 +271,6 @@
     <div class="rail" role="region" aria-label="Индексы рынка: прокручиваемая лента"><ul class="rail-track" id="home-indices" tabindex="0"></ul></div>
   </section>
 
-  <section class="home-block" id="home-next" aria-labelledby="h-home-cta">
-    <div class="block-head"><h2 id="h-home-cta" class="block-title">Куда <span class="hl">дальше</span></h2></div>
-    <div class="nx-grid">
-      <a class="nx" href="#/portfolios/lazy">
-        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-portfolios.jpg" srcset="img/promo/nx-portfolios-800.jpg 800w, img/promo/nx-portfolios.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
-        <span class="nx-body"><span class="nx-t"><b>Готовые портфели</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Состав, доходность и просадки стратегий</span></span>
-      </a>
-      <a class="nx" href="#/screener/stocks">
-        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-screeners.jpg" srcset="img/promo/nx-screeners-800.jpg 800w, img/promo/nx-screeners.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
-        <span class="nx-body"><span class="nx-t"><b>Скринеры</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Акции, облигации, фонды, индексы, НПФ</span></span>
-      </a>
-      <a class="nx" href="#/my">
-        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-my.jpg" srcset="img/promo/nx-my-800.jpg 800w, img/promo/nx-my.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
-        <span class="nx-body"><span class="nx-t"><b>Мой портфель</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Учёт операций и ребалансировки</span></span>
-      </a>
-      <a class="nx" href="#/blog">
-        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-learn.jpg" srcset="img/promo/nx-learn-800.jpg 800w, img/promo/nx-learn.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
-        <span class="nx-body"><span class="nx-t"><b>Блог</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Обзоры рынков и разборы по финансовой грамотности</span></span>
-      </a>
-      <a class="nx" href="#/simulator">
-        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-simulator.jpg" srcset="img/promo/nx-simulator-800.jpg 800w, img/promo/nx-simulator.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
-        <span class="badge-soon nx-soon">Скоро</span>
-        <span class="nx-body"><span class="nx-t"><b>Симулятор инвестиций</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Что было бы, если вложить раньше</span></span>
-      </a>
-      <a class="nx" href="#/budget">
-        <span class="nx-cover" aria-hidden="true"><img src="img/promo/nx-budget.jpg" srcset="img/promo/nx-budget-800.jpg 800w, img/promo/nx-budget.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
-        <span class="badge-soon nx-soon">Скоро</span>
-        <span class="nx-body"><span class="nx-t"><b>Учёт расходов</b><i class="nx-arr" aria-hidden="true">↗</i></span><span class="nx-d">Личный бюджет рядом с портфелем</span></span>
-      </a>
-    </div>
-  </section>
 </section>
 
 <!-- ============================================================ ИНСТРУМЕНТЫ -->
