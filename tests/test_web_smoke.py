@@ -292,7 +292,7 @@ def test_demo_home_compare_opens_independent_backtest(demo):
     page.wait_for_selector("#compare-out table.metrics-table", timeout=TIMEOUT)
     assert demo.visible_panel() == ["panel-compare"]
     assert demo.hash().startswith("#/compare?s=MCFTR%2CGOLD_CBR&")
-    assert page.locator("#compare-out thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR"]
+    assert page.locator("#compare-history thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR"]
     assert page.locator("#compare-out canvas").count() == 2
     lines = page.locator("#compare-out canvas").first.evaluate(
         "(canvas) => Chart.getChart(canvas).data.datasets.map(({label, data}) => [label, data[0]])"
@@ -304,13 +304,13 @@ def test_demo_home_compare_opens_independent_backtest(demo):
     page.get_by_role("button", name="+ Добавить бумагу").click()
     page.locator("#compare-tickers input").nth(2).fill("RGBITR")
     _rerun(page, "Сравнить", "#compare-out")
-    assert page.locator("#compare-out thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR", "RGBITR"]
+    assert page.locator("#compare-history thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR", "RGBITR"]
     page.reload()
     page.wait_for_selector("#compare-out table.metrics-table", timeout=TIMEOUT)
     assert page.locator("#compare-tickers input").nth(2).input_value() == "RGBITR"
     page.get_by_role("button", name="Удалить бумагу 3").click()
     _rerun(page, "Сравнить", "#compare-out")
-    assert page.locator("#compare-out thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR"]
+    assert page.locator("#compare-history thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR"]
     page.locator("#tool-nav a[data-tool=backtest]").click()
     page.wait_for_selector("#panel-backtest", timeout=TIMEOUT)
     assert page.locator("#bt-pf-table tbody input").evaluate_all("(inputs) => inputs.map((i) => i.value)") == ["MCFTR", "100"]
@@ -328,7 +328,7 @@ def test_live_home_compare_funds_before_board_migration(live):
     page.locator("#compare-till").fill("2025-12-31")
     _rerun(page, "Сравнить", "#compare-out")
     _assert_table_and_chart(page, "#compare-out", "table.metrics-table")
-    assert page.locator("#compare-out thead th").all_inner_texts() == ["Показатель", "GOLD", "LQDT"]
+    assert page.locator("#compare-history thead th").all_inner_texts() == ["Показатель", "GOLD", "LQDT"]
     labels = page.locator("#compare-out canvas").first.evaluate("(canvas) => Chart.getChart(canvas).data.labels")
     assert labels[0] == "2022-01-31" and labels[-1] == "2025-12-31"
     for ticker in ("GOLD", "LQDT"):
@@ -339,20 +339,47 @@ def test_live_home_compare_funds_before_board_migration(live):
 
 def test_live_compare_income_and_yields(live):
     page = live.page
-    page.route("**/public/data/dividends.json", lambda r: r.fulfill(json={"data": {"SBER": [
-        {"record_date": "2025-06-10", "value": 20, "currency": "RUB"},
-        {"record_date": "2025-07-10", "value": 30, "currency": "RUB", "cancelled": True},
-    ]}}))
-    live.goto("", "#/compare?s=SBER%2CSU26238RMFS4%2CLQDT&from=2025-02-03&till=2025-12-31")
-    table = page.locator("#compare-out table.metrics-table")
+    page.set_viewport_size({"width": 375, "height": 812})
+    page.route("**/public/data/dividends.json", lambda r: r.fulfill(json={"data": {
+        "SBER": [
+            {"record_date": "2025-06-10", "payment_date": "2025-06-20", "value": 20, "currency": "RUB"},
+            {"record_date": "2025-07-10", "value": 30, "currency": "RUB", "cancelled": True},
+        ],
+        "GOLD": [{"record_date": "2025-06-20", "value": 2, "currency": "RUB"}],
+    }}))
+    page.route("**/public/data/rusetfs_funds.json", lambda r: r.fulfill(json={"data": [
+        {"ticker": "LQDT", "issuer": "УК ликвидности", "asset_class": "Денежный рынок", "commission_pct": 0.29},
+        {"ticker": "GOLD", "issuer": "УК золота", "asset_class": "Товары", "commission_pct": 0.66},
+    ]}))
+    live.goto("", "#/compare?s=SBER%2CSU26238RMFS4%2CLQDT%2CGOLD&from=2025-02-03&till=2025-12-31")
+    table = page.locator("#compare-history table")
     table.wait_for()
-    assert table.locator("thead th").all_inner_texts() == ["Показатель", "SBER", "SU26238RMFS4", "LQDT"]
+    assert table.locator("thead th").all_inner_texts() == ["Показатель", "SBER", "SU26238RMFS4", "LQDT", "GOLD"]
     cells = lambda label: table.get_by_role("row", name=re.compile(label)).locator("td").all_inner_texts()
-    assert cells("Дивиденды за период") == ["20,00 ₽", "—", "0,00 ₽"]
+    assert cells("Дивиденды за период") == ["20,00 ₽", "—", "0,00 ₽", "2,00 ₽"]
     assert cells("Купоны за период")[1] == "70,80 ₽"
     assert all("%" in value for value in cells("YTD"))
     ytm = cells("YTM")
-    assert ytm[0] == ytm[2] == "—" and "%" in ytm[1]
+    assert ytm[0] == ytm[2] == ytm[3] == "—" and "%" in ytm[1]
+    assert table.locator('[data-metric="sortino"]').count() == 1
+    assert table.locator('[data-metric="total_return"] .compare-best').count() >= 1
+    assert table.locator('[data-metric="total_return"] .compare-worst').count() >= 1
+    assert page.locator('#compare-stocks [data-metric="sector"]').count() == 1
+    assert page.locator('#compare-stocks [data-metric="pe"]').count() == 1
+    assert page.locator('#compare-bonds [data-metric="yield"]').count() == 1
+    assert page.locator('#compare-bonds [data-metric="maturity_date"]').count() == 1
+    assert "УК ликвидности" in page.locator('#compare-funds [data-metric="issuer"]').inner_text()
+    fees = page.locator('#compare-funds [data-metric="commission"] td')
+    assert "compare-best" in fees.nth(0).get_attribute("class")
+    assert "compare-worst" in fees.nth(1).get_attribute("class")
+    dividend = page.locator("#compare-dividendHistory").evaluate(
+        "(c) => { const d = Chart.getChart(c).data; return [d.labels, d.datasets.map(({label, data}) => [label, data])]; }"
+    )
+    assert dividend == [["20.06.2025"], [["SBER", [20]], ["GOLD", [2]]]]
+    assert page.locator("#compare-couponHistory").evaluate(
+        "(c) => Chart.getChart(c).data.datasets[0].data"
+    ) == [35.4, 35.4]
+    assert not page.evaluate(_WIDE_JS)
     live.check_clean()
 
 

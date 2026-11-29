@@ -109,7 +109,7 @@ function htmlLegend(canvas, datasets) {
   el.replaceChildren(...datasets.map((d) => {
     const li = document.createElement("li");
     const sw = document.createElement("span");
-    sw.className = "lg-line" + (d.borderDash.length ? " dashed" : "");
+    sw.className = "lg-line" + (d.borderDash?.length ? " dashed" : "");
     sw.style.borderColor = d.borderColor;
     li.append(sw, d.label);
     return li;
@@ -219,20 +219,32 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
 // ---------------------------------------------------------------- столбцы
 
 /**
- * Столбчатая диаграмма одной сущности: labels — подписи по оси X (годы, даты),
- * values — числа; name — сущность (цвет закреплён за ней); highlight — индексы
- * столбцов, выделяемых приглушённым цветом (например, будущие купоны).
+ * labels — подписи оси X. Один ряд задаётся name и values, несколько — series с name, values и color.
+ * muted — индексы столбцов приглушённого цвета (например, будущие купоны).
  */
-export function barChart(canvas, { labels, values, name, yTitle, xTitle = "", yFormat = "num", muted = [] }) {
+export function barChart(canvas, { labels, values, name, series = null, yTitle, xTitle = "", yFormat = "num", muted = [] }) {
   const fmt = Y_FORMATS[yFormat];
   const mutedSet = new Set(muted);
   return renderChart(canvas, () => {
     const t = themeColors();
-    const color = colorOf(name);
-    const opts = baseOptions({ legend: false });
+    const datasets = (series || [{ name, values }]).map((s) => {
+      const color = s.color ?? colorOf(s.name);
+      return {
+        label: s.name,
+        data: s.values,
+        backgroundColor: mutedSet.size ? s.values.map((_, i) => (mutedSet.has(i) ? `${color}66` : color)) : color,
+        borderColor: color,
+        borderWidth: mutedSet.size ? s.values.map((_, i) => (mutedSet.has(i) ? 1 : 0)) : 0,
+        maxBarThickness: 36,
+        skipNull: true,
+      };
+    });
+    const narrow = window.innerWidth < 600;
+    if (series) htmlLegend(canvas, narrow ? datasets : []);
+    const opts = baseOptions({ legend: !!series && !narrow });
     opts.plugins.tooltip.callbacks = {
       title: (items) => String(items[0]?.label ?? ""),
-      label: (it) => ` ${name}: ${fmt.tip(it.parsed.y)}${mutedSet.has(it.dataIndex) ? " (ожидается)" : ""}`,
+      label: (it) => ` ${it.dataset.label}: ${fmt.tip(it.parsed.y)}${mutedSet.has(it.dataIndex) ? " (ожидается)" : ""}`,
     };
     opts.scales = {
       x: {
@@ -251,17 +263,7 @@ export function barChart(canvas, { labels, values, name, yTitle, xTitle = "", yF
     };
     return {
       type: "bar",
-      data: {
-        labels,
-        datasets: [{
-          label: name,
-          data: values,
-          backgroundColor: values.map((_, i) => (mutedSet.has(i) ? `${color}66` : color)),
-          borderColor: color,
-          borderWidth: values.map((_, i) => (mutedSet.has(i) ? 1 : 0)),
-          maxBarThickness: 36,
-        }],
-      },
+      data: { labels, datasets },
       options: opts,
     };
   });

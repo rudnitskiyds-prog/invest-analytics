@@ -1,8 +1,9 @@
-import { destroyChart, lineChart, palette } from "./charts.js";
+import { barChart, destroyChart, lineChart, palette } from "./charts.js";
 import { DATA_BASE } from "./config.js";
 import { $, $$, errorNotice, h, tableWrap, withBusy } from "./dom.js";
 import { requireEngine, UserError } from "./engine.js";
-import { fmtCoef, fmtDate, fmtNum, fmtPct } from "./format.js";
+import { fmtCoef, fmtDate, fmtNum } from "./format.js";
+import { colHint, fmtCell } from "./page-screener.js";
 import { riskFree } from "./riskfree.js";
 import { setQuery } from "./router.js";
 import { attachSearch } from "./search.js";
@@ -12,6 +13,28 @@ import { getMany } from "./source.js";
 const MIN_SECURITIES = 2;
 const MAX_SECURITIES = 10;
 const COLORS = [...palette(), "#334155", "#A16207"];
+const SCREENER_TITLES = { stocks: "Акции", bonds: "Облигации", funds: "Фонды" };
+const PREFERENCE = {
+  total_return: 1, ytd: 1, ytm: 1, cagr: 1, volatility: -1, max_drawdown: 1, sharpe: 1, sortino: 1,
+  score: 1, pe: -1, pb: -1, ev_ebitda: -1, roe: 1, dividend_yield: 1, commission: -1,
+  yield: 1, coupon_pct: 1, listing_level: -1, volume_rub: 1,
+};
+const POSITIVE_RANK = new Set(["pe", "pb", "ev_ebitda", "listing_level"]);
+const BOND_RATES = new Set(["yield", "coupon_pct"]);
+const RANK_LABELS = { best: "Лучшее значение", worst: "Худшее значение" };
+const HISTORY = [
+  { key: "total_return", label: "Доходность за период", type: "pct" },
+  { key: "ytd", label: "YTD · с начала года", type: "pct" },
+  { key: "ytm", label: "YTM · к погашению, % годовых", type: "pct2" },
+  { key: "dividends", label: "Дивиденды за период, на бумагу", type: "cash" },
+  { key: "coupons", label: "Купоны за период, на бумагу", type: "cash" },
+  { key: "amortizations", label: "Амортизация за период, на бумагу", type: "cash" },
+  { key: "cagr", label: "Среднегодовая доходность", type: "pct" },
+  { key: "volatility", label: "Годовая волатильность", type: "pct" },
+  { key: "max_drawdown", label: "Максимальная просадка", type: "pct" },
+  { key: "sharpe", label: "Коэффициент Шарпа", type: "ratio" },
+  { key: "sortino", label: "Коэффициент Сортино", type: "ratio" },
+];
 const fields = () => $$("#compare-tickers > .field");
 let nextField = 0;
 let calculation = 0;
@@ -124,20 +147,25 @@ async function run() {
       }
       setStatus("Загружаю дивиденды и купоны…", true);
       const demo = isDemo();
-      const { loadComparisonInstrument, buildComparison } = await import("../lib/compare.js");
+      const { loadComparisonInstrument, loadComparisonDetails, buildComparison, rankExtremes } = await import("../lib/compare.js");
       if (id !== calculation) return;
       const instruments = await E.data.mapLimit(keys, 4, (key) =>
         loadComparisonInstrument(key, series[key], loadFrom, till, { base: DATA_BASE, demo }));
       if (id !== calculation) return;
       const { dates, rows } = buildComparison(instruments, from, till);
       if (dates.length < 2) throw new UserError("Для сравнения нужны хотя бы две общие даты с котировками всех бумаг.");
-      const rf = await riskFree(dates[0], dates.at(-1));
+      setStatus("Загружаю показатели скринеров…", true);
+      const [rf, details] = await Promise.all([riskFree(dates[0], dates.at(-1)),
+        loadComparisonDetails(instruments, { base: DATA_BASE })]);
       if (id !== calculation) return;
       const freq = demo ? "M" : "D";
       const lines = rows.map(({ key, series }, i) => ({ name: key, color: COLORS[i], ...series }));
-      const reports = lines.map((row, i) => ({ ...E.metrics.computeAll(row, null, rf.rf, freq), ...rows[i] }));
+      const reports = lines.map((row, i) => {
+        const metrics = E.metrics.computeAll(row, null, rf.rf, freq);
+        return { ...metrics, ...rows[i], sharpe: rf.ok ? metrics.sharpe : null, sortino: rf.ok ? metrics.sortino : null };
+      });
       const drawdowns = lines.map((row) => ({ ...row, ...E.metrics.drawdownSeries(row) }));
-      render({ dates, lines, reports, drawdowns, rf });
+      render({ dates, lines, reports, drawdowns, rf, details, rankExtremes });
     } catch (error) {
       if (id === calculation) $("#compare-out").replaceChildren(errorNotice(error));
     } finally {
@@ -146,45 +174,94 @@ async function run() {
   });
 }
 
-function render({ dates, lines, reports, drawdowns, rf }) {
+function formatValue({ type, key }, value) {
+  if (type === "ratio") return fmtCoef(value, 2);
+  if (type === "cash" || key === "nkd") return Number.isFinite(value) ? `${fmtNum(value, 2)} ₽` : "—";
+  return fmtCell(type, value);
+}
+
+function comparisonTable(rows, columns, colors, scope, rankExtremes) {
+  const head = h("tr", {}, h("th", { scope: "col" }, "Показатель"),
+    rows.map(({ key }) => h("th", { scope: "col", class: "num" },
+      h("span", { class: "swatch", style: { borderColor: colors.get(key) }, "aria-hidden": "true" }), key)));
+  const body = columns.map((column) => {
+    const { key, type, label } = column;
+    const values = rows.map((row) => row[key]);
+    const comparable = values.map((value, i) => {
+      const incomplete = scope === "history" && rows[i].warning;
+      const invalid = POSITIVE_RANK.has(key) && value <= 0;
+      return incomplete || invalid ? null : value;
+    });
+    const currencies = scope === "bonds" && BOND_RATES.has(key)
+      ? new Set(rows.filter((_, i) => Number.isFinite(comparable[i])).map((row) => row.face_currency || null))
+      : null;
+    const mixedRates = currencies && (currencies.size !== 1 || currencies.has(null));
+    const ranks = rankExtremes(comparable, mixedRates ? null : PREFERENCE[key]);
+    return h("tr", { "data-metric": key },
+      h("th", { scope: "row", "aria-label": label }, label, colHint(key)),
+      values.map((value, i) => h("td", {
+        class: [type === "text" ? "" : "num", ranks[i] ? `compare-${ranks[i]}` : ""].filter(Boolean).join(" "),
+        title: RANK_LABELS[ranks[i]],
+      }, formatValue(column, value), ranks[i] ? h("span", { class: "sr-only" }, ` · ${RANK_LABELS[ranks[i]]}`) : null)));
+  });
+  return tableWrap(h("table", { class: "metrics-table" }, h("thead", {}, head), h("tbody", {}, body)));
+}
+
+function addChart(out, title, id, subtitle = "", short = false) {
+  const canvas = h("canvas", { id, role: "img", "aria-label": title });
+  out.append(h("section", { class: "card" }, h("h3", { class: "card-title" }, title),
+    subtitle ? h("p", { class: "card-sub" }, subtitle) : null,
+    h("div", { class: short ? "chart-box short" : "chart-box" }, canvas)));
+  return canvas;
+}
+
+function addPayoutChart(out, reports, colors, field, title, subtitle) {
+  const withPayments = reports.filter((r) => r[field].dates.length);
+  if (!withPayments.length) return;
+  const dates = [...new Set(withPayments.flatMap((r) => r[field].dates))].sort();
+  const series = withPayments.map((r) => {
+    const { dates: paidDates, values } = r[field];
+    const byDate = new Map(paidDates.map((date, i) => [date, values[i]]));
+    return { name: r.key, color: colors.get(r.key), values: dates.map((date) => byDate.get(date) ?? null) };
+  });
+  barChart(addChart(out, title, `compare-${field}`, subtitle, true), {
+    labels: dates.map(fmtDate), series, yTitle: "₽ на бумагу", yFormat: "money",
+  });
+}
+
+function render({ dates, lines, reports, drawdowns, rf, details, rankExtremes }) {
   const out = $("#compare-out");
-  const chart = (title) => {
-    const canvas = h("canvas", { role: "img", "aria-label": title });
-    out.append(h("section", { class: "card" }, h("h3", { class: "card-title" }, title),
-      h("div", { class: "chart-box" }, canvas)));
-    return canvas;
-  };
+  const colors = new Map(lines.map(({ name, color }) => [name, color]));
   out.append(h("p", { class: "hint" }, `Общий период по котировкам: ${fmtDate(dates[0])} — ${fmtDate(dates.at(-1))}. ` +
     (isDemo() ? "Демо-данные содержат готовые месячные ряды." :
       "Дивиденды учитываются по дате отсечки, купоны и амортизация — по датам выплат. Выплаты реинвестируются до налогов и комиссий. " +
       "Индексы используются в опубликованном виде.")));
   const warnings = reports.filter((r) => r.warning);
   if (warnings.length) out.append(h("ul", { class: "hint" }, warnings.map((r) => h("li", {}, `${r.key}: ${r.warning}`))));
-  if (window.Chart) {
-    lineChart(chart("Динамика доходности"), { series: lines, yTitle: "Начальное значение = 100" });
-    lineChart(chart("Просадки от предыдущего максимума"), { series: drawdowns, yTitle: "Просадка, %", yFormat: "pct" });
-  }
-  const rub = (v) => Number.isFinite(v) ? `${fmtNum(v, 2)} ₽` : "—";
-  const rows = [
-    ["Доходность за период", (r) => fmtPct(r.total_return)],
-    ["YTD · с начала года", (r) => fmtPct(r.ytd)],
-    ["YTM · к погашению, % годовых", (r) => fmtPct(r.ytm, 2)],
-    ["Дивиденды за период, на бумагу", (r) => rub(r.dividends)],
-    ["Купоны за период, на бумагу", (r) => rub(r.coupons)],
-    ["Амортизация за период, на бумагу", (r) => rub(r.amortizations)],
-    ["Среднегодовая доходность", (r) => fmtPct(r.cagr)],
-    ["Годовая волатильность", (r) => fmtPct(r.volatility)],
-    ["Максимальная просадка", (r) => fmtPct(r.max_drawdown)],
-    ["Коэффициент Шарпа", (r) => fmtCoef(rf.ok ? r.sharpe : null, 2)],
-  ];
-  const table = h("table", { class: "metrics-table" },
-    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"),
-      lines.map(({ name, color }) => h("th", { scope: "col", class: "num" },
-        h("span", { class: "swatch", style: { borderColor: color }, "aria-hidden": "true" }), name)))),
-    h("tbody", {}, rows.map(([label, format]) => h("tr", {},
-      h("th", { scope: "row" }, label), reports.map((r) => h("td", { class: "num" }, format(r)))))));
-  out.append(h("section", { class: "card" }, h("h3", { class: "card-title" }, "Доходность и риск"),
-    tableWrap(table),
+
+  out.append(h("section", { class: "card", id: "compare-history", "aria-labelledby": "compare-history-title" },
+    h("h3", { class: "card-title", id: "compare-history-title" }, "Доходность и риск за общий период"),
+    h("p", { class: "compare-legend hint" }, Object.entries(RANK_LABELS).map(([rank, label]) =>
+      h("span", { class: `compare-${rank}` }, label))),
+    comparisonTable(reports, HISTORY, colors, "history", rankExtremes),
     h("p", { class: "hint" }, "YTD считается от последнего закрытия в декабре. YTM учитывает цену с НКД, будущие купоны и возврат номинала."),
-    h("p", { class: "hint" }, rf.ok ? rf.note : "Для расчёта коэффициента Шарпа нужна безрисковая ставка по коротким ОФЗ.")));
+    h("p", { class: "hint" }, rf.ok ? rf.note : "Для расчёта коэффициентов Шарпа и Сортино нужна безрисковая ставка по коротким ОФЗ.")));
+
+  for (const { kind, rows, columns, updated, source } of details) {
+    const titleId = `compare-${kind}-title`;
+    const context = updated ? `Данные скринера, срез на ${fmtDate(updated)}. ${source}.` : `Данные скринера и карточек бумаг. ${source}.`;
+    out.append(h("section", { class: "card", id: `compare-${kind}`, "aria-labelledby": titleId },
+      h("h3", { class: "card-title", id: titleId }, SCREENER_TITLES[kind]),
+      h("p", { class: "card-sub" }, context),
+      comparisonTable(rows, columns, colors, kind, rankExtremes)));
+  }
+  if (window.Chart) {
+    lineChart(addChart(out, "Динамика доходности", "compare-performance"), { series: lines, yTitle: "Начальное значение = 100" });
+    lineChart(addChart(out, "Просадки от предыдущего максимума", "compare-drawdowns"), { series: drawdowns, yTitle: "Просадка, %", yFormat: "pct" });
+    addPayoutChart(out, reports, colors, "dividendHistory", "Выплаты дивидендов", "По дате выплаты или дате отсечки, если дата выплаты неизвестна.");
+    addPayoutChart(out, reports, colors, "couponHistory", "Выплаты купонов", "По датам выплат из графика Мосбиржи.");
+    if (details.length && !reports.some((r) => r.dividendHistory.dates.length || r.couponHistory.dates.length)) {
+      out.append(h("p", { class: "hint" }, "За общий период нет доступных данных о дивидендах и купонах для графиков."));
+    }
+  }
 }

@@ -300,6 +300,13 @@ tbody tr:hover td { background: var(--surface-2); }
 .metrics-table thead th .swatch { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 6px; }
 .metrics-table thead th { white-space: normal; min-width: 110px; vertical-align: bottom; }
 .metrics-table tbody tr:hover th[scope="row"] { background: var(--surface-2); }
+#compare-out .compare-best { background: #e7f6ec; color: var(--pos-text); font-weight: 650; }
+#compare-out .compare-worst { background: var(--rose-soft); color: var(--neg-text); font-weight: 650; }
+.compare-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+.compare-legend span { padding: 3px 8px; border-radius: var(--radius-sm); }
+@media (max-width: 480px) {
+  #compare-out .metrics-table th[scope="row"] { white-space: normal; min-width: 128px; max-width: 164px; }
+}
 
 .pf-table { min-width: 280px; }
 .pf-table td { border-bottom: 0; padding: 3px 4px; }
