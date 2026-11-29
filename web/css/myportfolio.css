@@ -30,7 +30,7 @@ input[type="file"] { font: inherit; font-size: 13px; max-width: 100%; }
 .my-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
 .my-tab { font: inherit; font-weight: 600; background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 10px 14px; min-height: 44px; color: var(--text-muted); cursor: pointer; }
 .my-tab:hover { color: var(--text); }
-.my-tab[aria-selected="true"] { color: var(--brand-strong); border-bottom-color: var(--brand); }
+.my-tab[aria-selected="true"] { color: var(--brand-strong); border-bottom-color: var(--brand-strong); }
 .my-pane { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .my-pane > .card, .my-pane > * { margin: 0; }
 .kpis { margin-top: 16px; }

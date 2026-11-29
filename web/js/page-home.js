@@ -1,31 +1,21 @@
-// Главная FinServ v2 (web/CONTRACT.md, «Главная v2»): герой, лента стратегий, бенто «от идеи до портфеля»,
-// корреляции тематических портфелей, сравнение двух бумаг, популярные бумаги, полоса-призыв.
+// Главная FinServ (web/CONTRACT.md, «Главная»): герой с окном продукта, лента котировок, факты, «От идеи до портфеля»,
+// ленты «Готовые стратегии» и «Индексы рынка», корреляции, сравнение двух бумаг, популярные бумаги, «Куда дальше».
 // Расчётов нет: готовые поля файлов сборщика; корреляции и ряд просадок — функции web/lib/metrics.js.
 
 import { DATA_BASE } from "./config.js";
+import { createCycle } from "./cycle.js";
 import { $, h, notice, put } from "./dom.js";
 import { engine } from "./engine.js";
-import { fmtDate, fmtNum, fmtPct, fmtRub } from "./format.js";
-import { assetBadge, IDX_SLUG, loadLogos, nameFor } from "./logo.js";
+import { fmtNum, fmtPct } from "./format.js";
+import { HERO, JOURNEY, linePaths, SCREENS, signedStr, V } from "./home-screens.js";
+import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
 import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indices.js";
 import { go, href, symbolHref } from "./router.js";
 import { attachSearch, classLabel, POPULAR } from "./search.js";
 import { isDemo } from "./state.js";
-import { loadScreener } from "../lib/screener.js";
-
-const STEPS = [
-  { path: "/portfolios/lazy", title: "Изучить", text: "Готовые портфели и их история." },
-  { path: "/screener/stocks", title: "Сравнить", text: "Рейтинг акций по CAGR и коэффициентам." },
-  { path: "/screener/funds", title: "Выбрать", text: "Фонды с наименьшей комиссией." },
-  { path: "/tools/backtest", title: "Проверить на истории", text: "Рост 100 000 ₽ и просадки портфеля 60/40." },
-  { path: "/tools/frontier", title: "Подобрать доли", text: "Доли активов во «Всепогодном портфеле»." },
-];
 
 const PAIRS = [["SBER", "GAZP"], ["TMOS", "EQMX"], ["LKOH", "ROSN"], ["YDEX", "T"], ["GOLD", "LQDT"]];
 const HERO_SLUG = "60-40";
-const EXPLORE = ["lazy-plus", "60-40", "permanent-browne"];
-const DONUT_SLUG = "all-weather-dalio";
-const DONUT_COLORS = ["#0ABAB5", "#E8837A", "#C9AE85", "#5B6676", "#7FD6D2", "#F2B8B2"];
 const CORR_MAX = 6;
 const NS = "http://www.w3.org/2000/svg";
 
@@ -33,24 +23,27 @@ let inited = false;
 let pfShown = false;
 let statsShown = false;
 let pricesShown = false;
-let fundsShown = false;
+let idxShown = false;
+let heroCycle = null;
+let jrCycle = null;
+const rails = {};   // id ленты → обновить состояние стрелок
+
+const reducedMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 export function init() {
   if (inited) return;
   inited = true;
   attachSearch($("#home-search"), { onPick: (t) => go(`/symbol/${encodeURIComponent(t)}`) });
-
-  $("#home-steps").replaceChildren(...STEPS.map((s, i) => h("li", { class: `bento-${i + 1}` },
-    h("a", { class: "tile card", href: href(s.path) },
-      h("span", { class: "tile-head" },
-        h("span", { class: "tile-n", "aria-hidden": "true" }, `//0${i + 1}`),
-        h("span", { class: "tile-arrow", "aria-hidden": "true" }, "→")),
-      h("span", { class: "tile-title" }, s.title),
-      h("span", { class: "tile-text" }, s.text),
-      h("span", { class: "tile-ui", id: `tile-${i + 1}` }, skel())))));
+  // необязательные картинки (фото героя, обложки «Куда дальше»): нет файла — убираем <img>, остаётся градиент
+  const panel = $("#panel-home");
+  panel.addEventListener("error", (e) => { if (e.target.matches?.("img[data-optional]")) e.target.remove(); }, true);
+  for (const img of panel.querySelectorAll("img[data-optional][src]")) if (img.complete && !img.naturalWidth) img.remove();
+  buildHero();
+  buildJourney();
+  for (const id of ["home-portfolios", "home-indices"]) rails[id] = setupRail(id);
 
   $("#home-popular").replaceChildren(...POPULAR.filter((p) => p.cls !== "index").map((p) => h("li", {},
-    h("a", { class: "pop-card card", href: symbolHref(p.secid) },
+    h("a", { class: "pop-card card", href: symbolHref(p.secid), title: `${p.secid} — ${p.name}` },
       h("span", { class: "pop-top" }, assetBadge(p.secid, 40, p.cls),
         h("span", { class: "chip-cls badge" }, classLabel(p.cls))),
       h("span", { class: "pop-key" }, p.secid),
@@ -59,38 +52,141 @@ export function init() {
         h("span", { class: "pop-price" }, "—"),
         h("small", { class: "muted" }, "6 мес.: —"))))));
 
-  initIndexStrip();
   initCompare();
 }
 
-// ---------------------------------------------------------------- полоса «Индексы рынка» (indices.json)
+// ---------------------------------------------------------------- герой: окно продукта с автосменой экранов
 
-const STRIP = ["MCFTR", "IMOEX", "RGBITR", "CORP_CHAIN", "GOLD_CBR", "RUONIA"];
+const urlOf = (path) => `finserv${path}`;
 
-function initIndexStrip() {
-  const list = h("ul", { class: "idx-strip", id: "home-indices" });
-  const sec = h("section", { class: "home-block", id: "home-idx", "aria-labelledby": "h-home-idx", hidden: true },
-    h("div", { class: "block-head" },
-      h("h3", { id: "h-home-idx", class: "block-title" }, "Индексы ", h("span", { class: "hl" }, "рынка")),
-      h("a", { class: "more", href: href("/screener/indices") }, "Все индексы →")),
-    list);
-  $("#home-popular").closest("section")?.after(sec);
-  loadIndices().then((d) => {
-    const by = new Map((d?.items || []).map((i) => [i.key, i]));
-    const items = STRIP.map((k) => by.get(k)).filter(Boolean);
-    if (!items.length) return;
-    list.replaceChildren(...items.map((it) => h("li", { "data-idx": IDX_SLUG[it.class] || "eq" },
-      h("a", { class: "idx-mini idx-card card", href: symbolHref(it.key) },
-        h("span", { class: "idx-top" }, assetBadge(it.key, 28, { kind: "index" }),
-          h("span", { class: "idx-names" }, h("span", { class: "idx-name", title: it.name || it.short || it.key }, it.short || it.name || it.key),
-            h("span", { class: "idx-sub muted" }, it.class || ""))),
-        idxSpark(it.series),
-        h("span", { class: "idx-ret" }, h("span", { class: "idx-ret-val" }, idxPct(it.ret_1y)), h("span", { class: "idx-ret-lbl muted" }, "за 1 год"))))));
-    sec.hidden = false;
-  });
+function paneOf(k, soon = false) {
+  const d = h("div", { role: "group" });
+  d.innerHTML = SCREENS[k]() + (soon ? '<span class="soon-flag">Скоро · пример экрана</span>' : "");
+  return d;
 }
 
-const skel = () => h("span", { class: "skeleton" }, h("span"), h("span"));
+function setChip(box, [v, l]) {
+  box.replaceChildren(h("b", {}, v), h("small", {}, l));
+}
+
+function buildHero() {
+  const root = $("#home-hero");
+  const buttons = HERO.map((s) => h("button", { type: "button", "aria-current": "false" }, s.n));
+  const panes = HERO.map((s) => paneOf(s.k));
+  panes.forEach((p, i) => p.setAttribute("aria-label", HERO[i].n));
+  $("#hero-side").replaceChildren(...buttons);
+  $("#hero-scr").replaceChildren(...panes);
+  const meta = (i) => {
+    const s = HERO[i];
+    $("#hero-url").textContent = urlOf(s.u);
+    $("#hero-cap").textContent = s.cap();
+    setChip($("#hero-c1"), s.c1());
+    setChip($("#hero-c2"), s.c2());
+  };
+  heroCycle = createCycle({ root, buttons, panes, toggle: $("#hero-toggle"), onSet: meta });
+  heroCycle.meta = () => meta(heroCycle.index());
+  heroCycle.panes = panes;
+}
+
+// ---------------------------------------------------------------- «От идеи до портфеля»: шаги и окно выбранного шага
+
+function buildJourney() {
+  const root = $("#home-journey");
+  const buttons = [];
+  const items = JOURNEY.map((s, i) => {
+    const btn = h("button", { type: "button", class: "lr", "aria-current": "false", "aria-controls": `jr-more-${i}` },
+      h("span", { class: "n" }, `0${i + 1}`),
+      h("span", { class: "tt" }, h("small", {}, s.verb),
+        h("b", {}, s.name, s.soon ? h("span", { class: "badge-soon" }, "Скоро") : null)),
+      h("span", { class: "arr", "aria-hidden": "true" }, "→"));
+    buttons.push(btn);
+    return h("li", { class: "step-li" }, btn,
+      h("div", { class: "jmore", id: `jr-more-${i}` }, h("div", {}, h("p", {}, s.text),
+        h("a", { href: href(s.href) }, `${s.open} →`))));
+  });
+  $("#home-steps").replaceChildren(...items);
+  const panes = JOURNEY.map((s) => { const p = paneOf(s.k, s.soon); p.classList.add("s"); return p; });
+  panes.forEach((p, i) => p.setAttribute("aria-label", JOURNEY[i].name));
+  $("#jr-stage").replaceChildren(...panes);
+  const meta = (i) => {
+    $("#jr-url").textContent = urlOf(JOURNEY[i].u);
+    setChip($("#jr-c1"), JOURNEY[i].c1());
+    setChip($("#jr-c2"), JOURNEY[i].c2());
+  };
+  jrCycle = createCycle({ root, buttons, panes, toggle: $("#jr-toggle"), onSet: meta });
+  jrCycle.meta = () => meta(jrCycle.index());
+  jrCycle.panes = panes;
+}
+
+/** Данные пришли (бэктест / скринер): перерисовать экраны и плашки. */
+function refreshScreens() {
+  for (const [cy, list] of [[heroCycle, HERO], [jrCycle, JOURNEY]]) {
+    cy.panes.forEach((p, i) => {
+      const soon = list[i].soon ? '<span class="soon-flag">Скоро · пример экрана</span>' : "";
+      p.innerHTML = SCREENS[list[i].k]() + soon;
+    });
+    cy.meta();
+  }
+}
+
+// ---------------------------------------------------------------- прокручиваемые ленты со стрелками
+
+function setupRail(id) {
+  const track = $(`#${id}`);
+  const box = track.closest(".rail");
+  // aria-disabled вместо disabled: кнопка не теряет фокус на краю ленты, клик в этом состоянии игнорируется
+  const btn = (label, dir, text) => h("button", { type: "button", class: "rail-btn", "aria-label": label, "aria-disabled": "false",
+    onclick: (e) => { if (e.currentTarget.getAttribute("aria-disabled") !== "true") move(dir); } }, text);
+  const prev = btn("Прокрутить назад", -1, "←");
+  const next = btn("Прокрутить вперёд", 1, "→");
+  $(`[data-rail="${id}"]`).append(prev, next);
+  const move = (dir) => track.scrollBy({ left: dir * Math.max(track.clientWidth * 0.8, 200), behavior: reducedMotion() ? "auto" : "smooth" });
+  const upd = () => {
+    const max = track.scrollWidth - track.clientWidth;
+    const atStart = track.scrollLeft <= 1;
+    const atEnd = track.scrollLeft >= max - 1;
+    prev.setAttribute("aria-disabled", String(atStart));
+    next.setAttribute("aria-disabled", String(atEnd));
+    box.classList.toggle("can-left", !atStart);
+    box.classList.toggle("can-right", !atEnd);
+  };
+  track.addEventListener("scroll", upd, { passive: true });
+  window.addEventListener("resize", upd);
+  upd();
+  return upd;
+}
+
+// ---------------------------------------------------------------- лента котировок и «Индексы рынка» (indices.json)
+
+function tapeItem(it) {
+  return h("a", { class: "hx-tape-item", href: symbolHref(it.key), tabindex: "-1" },   // лента — дубль блока «Индексы рынка», в Tab-порядок не входит
+    h("span", { class: "hx-tape-name" }, it.short || it.name || it.key), " ", idxPct(it.ret_1y), h("small", {}, " за год"));
+}
+
+function showIndices() {
+  idxShown = true;
+  loadIndices().then((d) => {
+    const items = d?.items || [];
+    if (!items.length) { idxShown = false; return; }
+    $("#fact-idx").textContent = String(items.length);
+    // лента: реальные значения из файла сборщика (уровни индексов в нём нормированы, поэтому — доходность за год)
+    const quoted = items.filter((i) => Number.isFinite(i.ret_1y));
+    if (quoted.length) {
+      const set = (dup) => h("div", { class: "hx-tape-set", "aria-hidden": dup ? "true" : null }, quoted.map((i) => tapeItem(i)));
+      $("#home-tape-track").replaceChildren(set(false), set(true));
+      $("#home-tape").hidden = false;
+    }
+    $("#home-indices").replaceChildren(...items.map((it) => h("li", { "data-idx": IDX_SLUG[it.class] || "eq" },
+      h("a", { class: "hx-idx", href: symbolHref(it.key), title: `${it.name || it.short || it.key}` },
+        h("span", { class: "idx-top" }, assetBadge(it.key, 28, { kind: "index" }),
+          h("span", { class: "idx-names" }, h("span", { class: "idx-name" }, it.short || it.name || it.key),
+            h("span", { class: "idx-sub muted" }, it.class || ""))),
+        h("span", { class: "idx-ret" }, h("span", { class: "idx-ret-val" }, idxPct(it.ret_1y)), h("span", { class: "idx-ret-lbl muted" }, "за 1 год")),
+        idxSpark(it.series)))));
+    $("#home-idx").hidden = false;
+    rails["home-indices"]();
+  });
+}
 
 function initCompare() {
   const form = $("#home-compare");
@@ -125,10 +221,31 @@ function initCompare() {
 
 export function onShow() {
   init();
+  loadHeroPhoto();
+  heroCycle.start();
+  jrCycle.start();
   if (!pfShown) showPortfolios();
   if (!statsShown) showLeaders();
   if (!pricesShown) showPrices();
-  if (!fundsShown) showFunds();
+  if (!idxShown) showIndices();
+  for (const upd of Object.values(rails)) upd();
+}
+
+/** Фото героя качается только при первом показе главной (на других маршрутах разметка без src). */
+function loadHeroPhoto() {
+  const img = $("#home-hero img.hx-photo[data-src]");
+  if (!img) return;
+  img.sizes = img.dataset.sizes;
+  img.srcset = img.dataset.srcset;
+  img.fetchPriority = "high";
+  img.src = img.dataset.src;
+  for (const k of ["src", "srcset", "sizes"]) img.removeAttribute(`data-${k}`);
+}
+
+/** Ушли с главной: остановить таймеры автосмены. */
+export function onHide() {
+  heroCycle?.stop();
+  jrCycle?.stop();
 }
 
 // ---------------------------------------------------------------- общие мелочи
@@ -191,16 +308,15 @@ async function showPrices() {
     if (Number.isFinite(r6)) box.querySelector("small").replaceChildren("6 мес.: ", signed(r6));
     const q = prices?.[p.secid];
     if (q) box.querySelector(".pop-price").textContent = fmtPrice(q.last ?? q.prevClose, p.cls);
-    else if (isDemo()) box.querySelector(".pop-price").textContent = "Цена — в живом режиме";
+    else if (isDemo()) box.querySelector(".pop-price").textContent = "—";   // в демо цен нет
   }
 }
 
-// ---------------------------------------------------------------- готовые портфели и всё, что из portfolios.json
+// ---------------------------------------------------------------- готовые стратегии (portfolios.json): вся лента + данные для экрана «Бэктест»
 
 async function showPortfolios() {
   pfShown = true;
   const strip = $("#home-portfolios");
-  const hero = $("#home-hero-card");
   put(strip, ...Array.from({ length: 4 }, () => h("div", { class: "pf-card card skeleton" }, h("span"), h("span"), h("span"))));
   let data;
   try {
@@ -209,17 +325,16 @@ async function showPortfolios() {
     data = await r.json();
   } catch {
     pfShown = false;
-    const msg = "Готовые портфели сейчас недоступны (файл portfolios.json не загрузился).";
-    put(strip, notice("warn", msg));
-    put(hero, h("p", { class: "muted" }, "Пример недоступен."));
-    for (const id of ["#tile-1", "#tile-4", "#tile-5", "#home-corr"]) put($(id), h("span", { class: "muted" }, "Нет данных."));
+    put(strip, notice("warn", "Готовые портфели сейчас недоступны (файл portfolios.json не загрузился)."));
+    for (const id of ["#home-corr"]) put($(id), h("span", { class: "muted" }, "Нет данных."));
+    rails["home-portfolios"]();
     return;
   }
   const items = Object.entries(data.items || {}).filter(([, it]) => it?.row);
   put(strip, ...items.map(([slug, it]) => {
     const row = it.row;
     const r = ret6(it);
-    return h("a", { class: "pf-card card", href: href(`/portfolio/${encodeURIComponent(slug)}`) },
+    return h("a", { class: "pf-card card", href: href(`/portfolio/${encodeURIComponent(slug)}`), title: row.name || slug },
       h("span", { class: "pf-top" },
         h("span", { class: "pf-group" }, row.group || ""),
         h("span", { class: "badge badge-sand" }, r.tag)),
@@ -229,96 +344,40 @@ async function showPortfolios() {
         h("span", {}, h("small", {}, r.tag === "6М" ? "За 6 месяцев" : "С начала года"), signed(r.v)),
         h("span", {}, h("small", {}, "CAGR, 10 лет"), signed(row.cagr_10y ?? row.cagr_all))));
   }));
-  heroCard(hero, data);
-  tileExplore(data);
-  tileHistory(data);
-  tileWeights(data);
+  rails["home-portfolios"]();
+  heroBacktest(data);
   showCorr(data);
 }
 
-function heroCard(box, data) {
-  const slug = data.items?.[HERO_SLUG] ? HERO_SLUG : Object.keys(data.items || {})[0];
-  const it = data.items?.[slug];
-  const series = data.series?.[slug] || [];
-  if (!it?.row || series.length < 2) {
-    put(box, h("p", { class: "muted" }, "Пример недоступен."));
-    return;
-  }
-  const row = it.row;
-  const [d0, v0] = series[0];
-  const [d1, v1] = series[series.length - 1];
-  put(box,
-    h("figcaption", { class: "hc-head" },
-      h("span", { class: "hc-label" }, row.name),
-      h("span", { class: "hc-sub" }, `${fmtRub(v0)} в ${d0.slice(0, 4)} году → на ${fmtDate(d1)}`)),
-    h("div", { class: "hc-value" }, fmtRub(v1)),
-    h("div", { class: "hc-meta" }, signed(row.cagr_all), h("span", { class: "muted" }, " CAGR за весь период")),
-    sparkline(vals(series), { w: 480, h: 120, cls: "spark spark-hero" }),
-    h("div", { class: "hc-foot" },
-      h("span", {}, h("small", {}, "Макс. просадка"), h("b", { class: "neg" }, fmtPct(row.max_drawdown, 1))),
-      h("span", {}, h("small", {}, "Комиссии фондов"), h("b", {}, row.fee != null ? fmtPct(row.fee, 2) : "—")),
-      h("a", { class: "btn btn-sm", href: href(`/portfolio/${encodeURIComponent(slug)}`) }, "Подробнее")));
-}
-
-function tileExplore(data) {
-  const rows = EXPLORE.filter((s) => data.items?.[s]?.row).map((s) => {
-    const it = data.items[s];
-    return h("span", { class: "mini-row" },
-      h("span", { class: "mini-name" }, it.row.name),
-      sparkline(vals(data.series?.[s]), { w: 120, h: 28, cls: "spark spark-mini", tone: it.row.cagr_all < 0 ? "neg" : "pos" }),
-      h("b", {}, signed(it.row.cagr_all)));
+/** Экран «Бэктест»: цифры и линия — из строки портфеля 60/40 (или первого в файле). */
+function heroBacktest(data) {
+  const slug = data.items?.[HERO_SLUG]?.row ? HERO_SLUG : Object.keys(data.items || {})[0];
+  const row = data.items?.[slug]?.row;
+  const series = vals(data.series?.[slug]);
+  if (!row || series.length < 2) return;
+  const dates = (data.series[slug] || []).map((p) => p[0]);
+  Object.assign(V, {
+    name: row.name || slug,
+    span: `${(dates[0] || "").slice(0, 4)}–${(dates[dates.length - 1] || "").slice(0, 4)}`,
+    cagr: signedStr(row.cagr_all),
+    dd: fmtPct(row.max_drawdown, 1),
+    sharpe: Number.isFinite(row.sharpe) ? fmtNum(row.sharpe, 2) : "—",
+    line: linePaths(data.series[slug], data.series_benchmark?.[slug] || []),
   });
-  put($("#tile-1"), rows.length ? h("span", { class: "mini-list" }, ...rows, h("small", { class: "muted" }, "CAGR за весь период"))
-    : h("span", { class: "muted" }, "Нет данных."));
-}
-
-function tileHistory(data) {
-  const box = $("#tile-4");
-  const series = data.series?.[HERO_SLUG] || [];
-  const dd = engine.metrics?.drawdownSeries;
-  if (series.length < 2) return put(box, h("span", { class: "muted" }, "Нет данных."));
-  const v = vals(series);
-  const ddv = typeof dd === "function" ? dd({ dates: series.map((p) => p[0]), values: v }).values : [];
-  const row = data.items[HERO_SLUG].row;
-  put(box,
-    h("span", { class: "mini-cap" }, h("span", {}, "Рост 100 000 ₽"), h("b", {}, fmtRub(v[v.length - 1]))),
-    sparkline(v, { w: 400, h: 70, cls: "spark spark-wide" }),
-    ddv.length ? sparkline(ddv, { w: 400, h: 40, cls: "spark spark-dd", tone: "neg" }) : "",
-    h("span", { class: "mini-cap" }, h("span", {}, "Просадки (график помесячный); макс. по дневным данным"), h("b", { class: "neg" }, fmtPct(row.max_drawdown, 1))));
-}
-
-function tileWeights(data) {
-  const box = $("#tile-5");
-  const rep = data.items?.[DONUT_SLUG]?.report;
-  const w = Object.entries(rep?.weights || {}).filter(([, x]) => x > 0);
-  if (!w.length) return put(box, h("span", { class: "muted" }, "Нет данных."));
-  // кольцо: доли из файла → дуги (stroke-dasharray), без расчётов показателей
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 42 42");
-  svg.setAttribute("class", "donut");
-  svg.setAttribute("aria-hidden", "true");
-  let off = 25;
-  w.forEach(([, x], i) => {
-    const c = document.createElementNS(NS, "circle");
-    Object.entries({ cx: 21, cy: 21, r: 15.915, fill: "none", stroke: DONUT_COLORS[i % DONUT_COLORS.length], "stroke-width": 6,
-      "stroke-dasharray": `${x * 100 - 0.6} ${100 - x * 100 + 0.6}`, "stroke-dashoffset": off }).forEach(([k, val]) => c.setAttribute(k, val));
-    svg.append(c);
-    off -= x * 100;
-  });
-  const short = rep.assets_short || {};
-  put(box, h("span", { class: "donut-wrap" }, svg,
-    h("span", { class: "legend" }, h("small", { class: "muted" }, rep.name || ""),
-      ...w.map(([k, x], i) => h("span", { class: "lg-row" },
-        h("i", { style: `background:${DONUT_COLORS[i % DONUT_COLORS.length]}` }),
-        h("span", {}, short[k] || k), h("b", {}, fmtPct(x, 0)))))));
+  V.real.bt = true;
+  refreshScreens();
 }
 
 // ---------------------------------------------------------------- корреляции тематических портфелей
 
+const CORR_WHITE = 0.68;   // с этого значения текст белый (фон ≥ 70 % тёмного конца шкалы)
+
+/** Цвет ячейки: 0 — нейтральный, +1 — тёмный конец шкалы (#29465E), отрицательные — коралловый. Шкала с «ступенькой» на
+ *  пороге белого текста: до него фон светлее 50 % (тёмный текст ≥ 4,4:1), после — от 70 % (белый текст ≥ 4,5:1). */
 function corrColor(c) {
-  // шкала: −1…0 — нежно-красный, 0…1 — тиффани; прозрачность по модулю
   const a = Math.min(1, Math.abs(c));
-  return c >= 0 ? `rgb(10 186 181 / ${(0.08 + a * 0.82).toFixed(2)})` : `rgb(232 131 122 / ${(0.08 + a * 0.82).toFixed(2)})`;
+  const pct = c < 0 ? a * 100 : a < CORR_WHITE ? a / CORR_WHITE * 50 : 70 + (a - CORR_WHITE) / (1 - CORR_WHITE) * 30;
+  return `color-mix(in srgb, var(${c >= 0 ? "--hx-acc-dd" : "--hx-coral"}) ${Math.round(pct)}%, var(--hx-n1))`;
 }
 
 function showCorr(data) {
@@ -342,7 +401,7 @@ function showCorr(data) {
     ...slugs.map((b, j) => {
       const c = i === j ? 1 : M.correlation(ret[a], ret[b]);
       if (j > i && Number.isFinite(c)) pairs.push({ a, b, c });
-      return h("td", { style: `background:${corrColor(c)}`, class: c > 0.65 ? "hm-dark" : null }, Number.isFinite(c) ? fmtNum(c, 2) : "—");
+      return h("td", { style: `background:${corrColor(c)}`, class: c >= CORR_WHITE ? "hm-dark" : null }, Number.isFinite(c) ? fmtNum(c, 2) : "—");
     })));
   const span = (data.series[slugs[0]][0]?.[0] || "").slice(0, 4);
   put(box,
@@ -363,44 +422,23 @@ function showCorr(data) {
       "Доли смеси подбирает граница Марковица, результат на истории показывает бэктест."));
 }
 
-// ---------------------------------------------------------------- рейтинг акций (плашка 02)
+// ---------------------------------------------------------------- рейтинг акций (symbol_stats.json): факты и экран «Скринеры»
 
 async function showLeaders() {
-  const box = $("#tile-2");
   if (typeof engine.symbol?.loadSymbolStats !== "function") return;   // повторим при следующем показе
   statsShown = true;
-  const [stats] = await Promise.all([loadStats(), loadLogos()]);
-  if (!stats?.items) {
-    put(box, h("span", { class: "muted" }, "Рейтинг недоступен (symbol_stats.json не загрузился)."));
-    return;
-  }
-  const top = Object.entries(stats.items).filter(([, v]) => v?.class === "share" && Number.isFinite(v.score))
+  const stats = await loadStats();
+  if (!stats?.items) return;
+  const all = Object.values(stats.items);
+  $("#fact-count").textContent = fmtNum(all.length, 0);
+  V.count = fmtNum(all.length, 0);
+  const top = Object.entries(stats.items).filter(([, v]) => v?.class === "share" && Number.isFinite(v.score) && Number.isFinite(v.cagr))
     .sort((a, b) => b[1].score - a[1].score).slice(0, 5);
-  put(box, h("span", { class: "mini-table", role: "table", "aria-label": "Топ-5 акций по баллу рейтинга" },
-    h("span", { class: "mt-row mt-head", role: "row" }, h("span", { role: "columnheader" }, "Акция"),
-      h("span", { role: "columnheader" }, "CAGR"), h("span", { role: "columnheader" }, "Шарп")),
-    ...top.map(([k, v]) => h("span", { class: "mt-row", role: "row" },
-      h("span", { class: "mt-key", role: "cell", title: v.name || nameFor(k) || k }, assetBadge(k, 22, "share"), h("span", {}, k)),
-      h("span", { role: "cell" }, signed(v.cagr)),
-      h("span", { role: "cell" }, fmtNum(v.sharpe, 2))))));
-}
-
-// ---------------------------------------------------------------- фонды с наименьшей комиссией (плашка 03)
-
-async function showFunds() {
-  fundsShown = true;
-  const box = $("#tile-3");
-  let rows = [];
-  try {
-    const [res] = await Promise.all([loadScreener("funds", { base: DATA_BASE }), loadLogos()]);
-    rows = res.rows.filter((r) => Number.isFinite(r.commission)).sort((a, b) => a.commission - b.commission).slice(0, 5);
-  } catch { /* ниже — пустое состояние */ }
-  if (!rows.length) return put(box, h("span", { class: "muted" }, "Данные о комиссиях фондов недоступны."));
-  put(box, h("span", { class: "mini-table", role: "table", "aria-label": "Фонды с наименьшей комиссией" },
-    h("span", { class: "mt-row mt-head mt-2", role: "row" }, h("span", { role: "columnheader" }, "Фонд"), h("span", { role: "columnheader" }, "Комиссия")),
-    ...rows.map((r) => h("span", { class: "mt-row mt-2", role: "row" },
-      h("span", { class: "mt-key", role: "cell", title: r.name || r.secid }, assetBadge(r.secid, 22, "fund"), h("span", {}, r.secid)),
-      h("span", { role: "cell" }, fmtPct(r.commission, 2))))));
+  if (top.length >= 3) {
+    V.stocks = top.map(([k, v]) => [k.slice(0, 2), k, signedStr(v.cagr), Number.isFinite(v.sharpe) ? fmtNum(v.sharpe, 2) : "—"]);
+    V.real.sc = true;
+  }
+  refreshScreens();
 }
 
 export function onGlobalChange() {}

@@ -25,6 +25,7 @@ export const ROUTES = [
   { re: /^\/indices$/, redirect: "/screener/indices", page: "indices", panel: "indices", nav: "screener", title: "Индексы" },
   { re: /^\/npf(?:\/([a-z]+))?(?:\/([^/]+))?$/, page: "npf", panel: "npf", nav: "screener", title: "НПФ" },
   { re: /^\/portfolios\/lazy$/, page: "portfolios", panel: "portfolios", nav: "portfolios", title: "Портфели" },
+  { re: /^\/(learn|simulator|budget)$/, page: "stub", panel: "stub", nav: null, title: (m) => ({ learn: "База знаний", simulator: "Симулятор инвестиций", budget: "Учёт расходов" })[m[1]] },
   { re: /^\/portfolio\/([^/]+)$/, page: "portfolios", panel: "portfolios", nav: "portfolios", title: "Портфель" },
 ];
 

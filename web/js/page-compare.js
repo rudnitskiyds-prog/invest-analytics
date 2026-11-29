@@ -12,7 +12,7 @@ import { getMany } from "./source.js";
 
 const MIN_SECURITIES = 2;
 const MAX_SECURITIES = 10;
-const COLORS = [...palette(), "#334155", "#A16207"];
+const COLORS = [...palette(), "#5A6872", "#A9904F"];
 const SCREENER_TITLES = { stocks: "Акции", bonds: "Облигации", funds: "Фонды" };
 const PREFERENCE = {
   total_return: 1, ytd: 1, ytm: 1, dividendYield: 1, cagr: 1, volatility: -1, max_drawdown: 1, sharpe: 1, sortino: 1,
