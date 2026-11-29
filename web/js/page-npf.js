@@ -11,7 +11,7 @@ import { csvNum, fmtNum } from "./format.js";
 const SECTIONS = [["market", "Рынок"], ["fund", "Фонд"], ["compare", "Сравнение фондов"], ["ranking", "Рейтинги"], ["securities", "Бумаги и эмитенты"], ["data", "Данные и методика"]];
 const KINDS = [[0, "Резервы · ПР"], [1, "Накопления · ПН"], ["all", "Вместе"]];
 const SRCS = [["struct", "Отчёты о структуре"], ["comp", "Расчёт по составу"]];
-const INK = "#0E1726";
+const INK = "#29333A";
 
 let N = null;             // web/lib/npf.js (подгружается динамически вместе с данными)
 let ix = null;            // индекс базы
@@ -384,7 +384,7 @@ function sMarket() {
   const heat = (v) => {
     if (v == null || Math.abs(v) < 0.005) return h("td", { class: "heat muted" }, "·");
     const a = (Math.min(1, Math.abs(v) / o.maxSh) * 0.62).toFixed(3);
-    return h("td", { class: "heat", style: { background: v < 0 ? `rgba(232,131,122,${a})` : `rgba(10,186,181,${a})` } }, f1(v, 1));
+    return h("td", { class: "heat", style: { background: v < 0 ? `rgba(227,154,146,${a})` : `rgba(125,183,155,${a})` } }, f1(v, 1));
   };
   const used = CL.map((_, k) => k).filter((k) => o.usedCols[k]);
   const table = h("table", { class: "npf-table npf-heat" },

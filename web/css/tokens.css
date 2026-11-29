@@ -24,35 +24,42 @@
 
 :root {
   --font: "Montserrat", system-ui, sans-serif;
-  /* палитра «Главная v2» (CONTRACT, раздел «Главная v2»): тиффани, нежно-красный, бежевый, серые */
-  --gray-1: #F4F5F7;
-  --gray-2: #E6E8EC;
-  --gray-3: #9AA1AC;
-  --gray-4: #5B6676;
-  --rose: #E8837A;
-  --rose-soft: #FBEAE8;
-  --sand: #EFE4D2;
-  --sand-strong: #6F5636;
-  --bg: #F7F8FA;
+  /* палитра «Серо-голубой + небесный + крем» (design-variants/final.html) */
+  --deep: #3F4F5A;        /* graphite-sky: заголовки, тёмные блоки, подвал */
+  --ribbon: #262F36;
+  --gray-1: #F4F6F8;
+  --gray-2: #E9ECEF;
+  --gray-3: #8C98A1;
+  --gray-4: #55646E;
+  --rose: #E39A92;
+  --rose-soft: #F8E6E3;
+  --sand: #EBD3A0;
+  --sand-soft: #F6EDD6;
+  --sand-strong: #6B5426;
+  --bg: #F4F6F8;
   --surface: #FFFFFF;
-  --surface-2: var(--gray-1);
-  --border: var(--gray-2);
-  --border-strong: #CDD2DA;
-  --text: #0E1726;
+  --surface-2: #EEF1F3;
+  --border: #E1E5E9;
+  --border-strong: #C3CAD0;
+  --input-border: #7A8791;      /* контур полей ввода: контраст с белым ≥ 3:1 (WCAG 1.4.11) */
+  --text: #29333A;
   --text-muted: var(--gray-4);
-  --brand: #0ABAB5;
-  --brand-strong: #067470;
-  --brand-soft: #E3F7F6;
-  --brand-fill: #B1E9E7;        /* заливка кнопок/кружков: тот же тон, что в тепловой карте корреляций при 0,29 */
-  --brand-fill-hover: #9BE3E1;  /* тот же ряд, что при корреляции 0,4 */
+  --brand: #95B7D0;             /* пастельный акцент: линии, рамки, заливки */
+  --brand-strong: #427194;      /* акцент для текста, ссылок, цифр (контраст ≥ 4,5) */
+  --brand-soft: #E8F0F6;
+  --brand-fill: #CFDFEA;        /* заливка кнопок/кружков */
+  --brand-fill-hover: #BDD3E3;
+  --on-brand: #29333A;
+  --focus: #427194;
   --accent: var(--rose);
-  --pos: #138A7A;   /* линии и заливки */
-  --neg: #D8574C;
-  --pos-text: #0F7A6C;   /* текст: контраст AA */
-  --neg-text: #B5443A;
-  --chart-grid: #ECEEF1;
+  --pos: #5E9C80;   /* линии и заливки */
+  --neg: #E39A92;
+  --pos-text: #2E7658;   /* текст: контраст AA */
+  --neg-text: #A5473D;
+  --chart-grid: #E4E8EB;
   --radius: 16px;
   --radius-sm: 10px;
-  --shadow: 0 1px 2px rgb(14 23 38 / .04), 0 8px 24px -8px rgb(14 23 38 / .08);
+  --shadow: none;
+  --shadow-hover: 0 8px 22px -10px rgb(41 51 58 / .22);
   color-scheme: light;
 }

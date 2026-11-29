@@ -3,7 +3,7 @@
 .scr-tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-top: 8px; }
 .scr-tab { padding: 8px 14px; color: var(--text-muted); text-decoration: none; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .scr-tab:hover { color: var(--text); }
-.scr-tab[aria-current="page"] { color: var(--brand); border-bottom-color: var(--brand); }
+.scr-tab[aria-current="page"] { color: var(--brand-strong); border-bottom-color: var(--brand-strong); }
 
 .scr-meta { font-size: 13px; margin: 8px 0 12px; }
 .scr-count { font-size: 13px; margin: 12px 0 6px; }
@@ -28,12 +28,12 @@
 .scr-table thead th:first-child { z-index: 3; }
 .scr-table .scr-first { box-shadow: 1px 0 0 var(--border); }
 .th-sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
-.th-sort:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
-.th-arrow { font-size: 10px; color: var(--brand); min-width: 8px; }
+.th-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.th-arrow { font-size: 10px; color: var(--brand-strong); min-width: 8px; }
 .row-link { cursor: pointer; }
 .row-link:hover > * { background: var(--brand-soft); }
 .scr-ticker { display: inline-flex; align-items: center; gap: 8px; color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; }
-.scr-ticker:hover { color: var(--brand); }
+.scr-ticker:hover { color: var(--brand-strong); }
 .scr-table .pos { color: var(--pos-text); }
 .scr-table .neg { color: var(--neg-text); }
 
@@ -43,7 +43,7 @@
 .pf-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; margin-top: 16px; }
 .pf-grid > .card { margin-top: 0; }
 .pf-bar { display: block; height: 6px; margin-top: 4px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
-.pf-bar > span { display: block; height: 100%; background: var(--brand); }
+.pf-bar > span { display: block; height: 100%; background: var(--brand-strong); }
 .pf-repl + .pf-repl { margin-top: 12px; }
 details.card > summary { cursor: pointer; }
 

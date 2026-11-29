@@ -156,18 +156,19 @@ def test_indices_item_with_nulls_renders_dashes(demo):
 
 # ================================================================ главная
 def test_home_indices_strip(demo):
+    """Лента «Индексы рынка» на главной: все индексы из файла, плашки-ссылки со спарклайном; ссылка «Все индексы»."""
     page = _open(demo, "")
     page.wait_for_selector("#home-indices li", timeout=TIMEOUT)
     n = page.locator("#home-indices li").count()
-    assert 5 <= n <= 6, n
-    hrefs = page.evaluate("() => [...document.querySelectorAll('#home-indices a.idx-card')].map((a) => a.getAttribute('href'))")
+    assert n == len(ITEMS), (n, len(ITEMS))
+    hrefs = page.evaluate("() => [...document.querySelectorAll('#home-indices a.hx-idx')].map((a) => a.getAttribute('href'))")
     keys = [unquote(h.removeprefix("#/symbol/")) for h in hrefs]
-    assert set(keys) <= {i["key"] for i in ITEMS} and len(set(keys)) == n
+    assert set(keys) == {i["key"] for i in ITEMS} and len(set(keys)) == n
     assert page.locator("#home-indices svg.idx-spark").count() == n
     assert page.locator("#home-indices .idx-top img").count() == 0
     more = page.locator("#home-idx a.more")
     assert more.inner_text().startswith("Все индексы") and more.get_attribute("href") == "#/screener/indices"
-    # полоса — после «Популярных бумаг»
+    # блок — после «Популярных бумаг»
     assert page.evaluate("() => document.querySelector('#home-popular').closest('section').nextElementSibling.id") == "home-idx"
     more.click()
     page.wait_for_function("() => location.hash === '#/screener/indices' && !document.querySelector('#panel-indices').hidden", timeout=TIMEOUT)
@@ -451,6 +452,9 @@ def test_home_popular_bond_issuer_logo(demo):
     page.wait_for_selector("#home-popular a.pop-card", timeout=TIMEOUT)
     src = f"{CDN}minfinx160.png"
     page.wait_for_function("(s) => !!document.querySelector(`#home-popular a[href*=SU26238RMFS4] img[src='${s}']`)", arg=src, timeout=TIMEOUT)
+    # логотипы грузятся лениво (loading=lazy): блок «Популярные» теперь ниже первого экрана — подвести его в поле зрения
+    page.locator("#home-popular a[href*=SU26238RMFS4]").scroll_into_view_if_needed()
+    page.wait_for_function("() => [...document.querySelectorAll('#home-popular a[href*=SU26238RMFS4] img')].every((i) => i.complete)", timeout=TIMEOUT)
     assert seen.count(src) >= 1
     demo.check_clean()
 

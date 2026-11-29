@@ -113,6 +113,10 @@ jobs:
             put "$d" "*.js"   "text/javascript; charset=utf-8" "$medium"
             put "$d" "*.mjs"  "text/javascript; charset=utf-8" "$medium"
             put "$d" "*.svg"  "image/svg+xml"                  "$medium"
+            put "$d" "*.jpg"  "image/jpeg"                     "$medium"
+            put "$d" "*.jpeg" "image/jpeg"                     "$medium"
+            put "$d" "*.png"  "image/png"                      "$medium"
+            put "$d" "*.webp" "image/webp"                     "$medium"
           done
           if [ -d web/vendor ]; then
             s3 cp web/vendor "s3://$YC_BUCKET/web/vendor" --recursive --exclude "*" --include "*.js" \

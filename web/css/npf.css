@@ -5,7 +5,7 @@
 .npf-head { margin-bottom: 16px; }
 #npf-root > .card, #npf-root > .npf-barwrap, #npf-root > .npf-pane, #npf-root > div { min-width: 0; }
 .npf-loading { display: grid; gap: 12px; }
-.npf-loading progress { width: 100%; height: 8px; accent-color: var(--brand); }
+.npf-loading progress { width: 100%; height: 8px; accent-color: var(--brand-strong); }
 
 .npf-bar, .npf-filters { margin: 0 0 16px; }
 .npf-bar-row { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
@@ -29,7 +29,7 @@
 .npf-opt { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; border-radius: 8px; cursor: pointer; min-height: 44px; justify-content: center; }
 .npf-opt small { color: var(--text-muted); font-size: 12px; }
 .npf-opt[aria-selected="true"], .npf-opt:hover { background: var(--brand-soft); }
-.npf-opt[aria-selected="true"] { outline: 2px solid var(--brand); outline-offset: -2px; }
+.npf-opt[aria-selected="true"] { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .npf-pane { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); margin-top: 16px; min-width: 0; }
 .npf-pane > *, .npf-fpane > * { margin: 0; min-width: 0; }
@@ -63,7 +63,7 @@
 .npf-bartxt a { color: var(--text); text-decoration: none; font-weight: 500; }
 .npf-bartxt a:hover { color: var(--brand-strong); text-decoration: underline; }
 .npf-bar-track { height: 6px; background: var(--surface-2); border-radius: 3px; margin-top: 5px; overflow: hidden; }
-.npf-bar-track i { display: block; height: 100%; background: var(--brand); border-radius: 3px; }
+.npf-bar-track i { display: block; height: 100%; background: var(--brand-strong); border-radius: 3px; }
 
 .npf-donutrow { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; align-items: center; }
 .npf-donutrow .chart-box { width: 190px; }
@@ -104,13 +104,13 @@
 .npf-diverge { position: relative; height: 8px; min-width: 140px; background: var(--surface-2); border-radius: 4px; }
 .npf-diverge::after { content: ""; position: absolute; left: 50%; top: -2px; width: 1px; height: 12px; background: var(--gray-3); }
 .npf-diverge i { position: absolute; top: 0; height: 8px; border-radius: 4px; }
-.npf-diverge i.up { background: var(--brand); } .npf-diverge i.down { background: var(--rose); }
+.npf-diverge i.up { background: var(--brand-strong); } .npf-diverge i.down { background: var(--rose); }
 .npf-more { margin-top: 10px; }
 
 .npf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .npf-chip { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px; color: var(--text); cursor: pointer; text-decoration: none; }
 .npf-chip:hover { border-color: var(--text-muted); }
-.npf-chip[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-strong); }
+.npf-chip[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand-strong); color: var(--brand-strong); }
 .npf-strip { display: grid; grid-template-columns: minmax(120px, 220px) minmax(0, 1fr); gap: 12px; align-items: center; margin: 10px 0; }
 .npf-stripname { display: flex; align-items: center; min-width: 0; font-size: 13.5px; }
 .npf-stripname a { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -130,7 +130,7 @@
 .npf-cov td.none, .npf-sw.none { background: var(--gray-1); }
 
 .npf-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; cursor: pointer; }
-.npf-check input { width: 20px; height: 20px; accent-color: var(--brand); }
+.npf-check input { width: 20px; height: 20px; accent-color: var(--brand-strong); }
 .npf-warn-note { font-weight: 600; margin: 0 0 8px; }
 .npf-meth { margin: 0; padding-left: 20px; font-size: 13.5px; line-height: 1.5; }
 .npf-rank { min-width: 760px; }
@@ -157,7 +157,7 @@
 .npf-heat thead .npf-dot { display: block; margin: 0 auto 3px; }
 
 /* фокус после смены раздела приходит на панель вкладки: тонкая рамка и только при работе с клавиатуры */
-.npf-pane:focus-visible { outline: 1px solid var(--brand); outline-offset: 6px; border-radius: var(--radius); }
+.npf-pane:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: var(--radius); }
 :root[data-input="mouse"] .npf-pane:focus { outline: none; }
 
 .kpis .kpi-value { white-space: normal; overflow-wrap: anywhere; font-size: clamp(16px, 1.5vw + 8px, 22px); line-height: 1.2; }

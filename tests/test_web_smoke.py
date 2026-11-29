@@ -72,16 +72,19 @@ def browser():
 class Session:
     """Страница с журналами: ошибки консоли, внешние запросы, незнакомые запросы к ISS."""
 
-    def __init__(self, browser, server, *, live: bool, stats: bool = True, width: int | None = None):
+    def __init__(self, browser, server, *, live: bool, stats: bool = True, width: int | None = None, touch: bool = False):
         self.server = server
         kw = {"viewport": {"width": width, "height": 812}} if width else {}
+        if touch:   # тач-устройство: page.tap() вместо мыши
+            kw["has_touch"] = True
         self.page = browser.new_page(**kw)
         self.errors: list[str] = []
         self.external: list[str] = []
         self.unknown_iss: list[str] = []
         self.iss_calls: list[str] = []
+        # web/img/promo/*.jpg — необязательные картинки «Куда дальше» (нет файла → остаётся градиент): только их 404 не ошибка
         self.page.on("console", lambda m: self.errors.append(f"console: {m.text} @ {m.location.get('url', '')}")
-                     if m.type == "error" else None)
+                     if m.type == "error" and not ("/web/img/promo/" in m.location.get("url", "") and "404" in m.text) else None)
         self.page.on("pageerror", lambda e: self.errors.append(f"pageerror: {e}"))
 
         def route(r):
@@ -178,7 +181,7 @@ def _current(page, attr: str) -> list[str]:
 
 # ================================================================ демо: главная и инструменты
 def test_demo_home(demo):
-    """Главная v2 (CONTRACT «Главная v2»): 8 блоков по порядку и их ссылки; кнопка ассистента видна."""
+    """Главная (CONTRACT «Главная»): блоки по порядку и их ссылки; кнопка ассистента видна."""
     demo.goto("?demo=1")
     page = demo.page
     assert demo.hash() == "#/", "?demo=1 без маршрута открывает главную"
@@ -186,24 +189,24 @@ def test_demo_home(demo):
     assert demo.visible_panel() == ["panel-home"]
     assert _current(page, "data-nav") == [], "пункта «Главная» в меню нет"
     assert page.locator("a[data-nav=home]").count() == 0
-    # 1 герой
+    # 1 герой: кнопки, поиск, заголовок с выделенной частью
     assert page.locator("#nav-search").is_visible() and page.locator("#home-search").is_visible()
-    assert page.locator("#panel-home .hero a[href='#/tools/backtest']").is_visible(), "кнопка «Проверить портфель»"
-    assert page.locator("#panel-home .hero a[href='#/portfolios/lazy']").is_visible(), "кнопка «Готовые портфели»"
+    assert page.locator("#home-hero a[href='#/tools/backtest']").is_visible(), "кнопка «Проверить стратегию»"
+    assert page.locator("#home-hero a[href='#/tools']").is_visible(), "кнопка «Все инструменты»"
     assert page.locator("#h-home .hl").count() == 1, "выделенное слово в заголовке героя"
-    # 2–7 блоки по порядку (8 — подвал)
-    order = page.evaluate("""() => [...document.querySelectorAll('#panel-home > .hero, #panel-home > .home-block')]
-        .map((e) => e.classList.contains('hero') ? 'hero' : (e.querySelector('[id^=home-], .cta-links') || e).id || 'cta')""")
-    assert order == ["hero", "home-portfolios", "home-steps", "home-corr", "home-compare", "home-popular", "home-indices", "cta"], order
+    # 2–10 блоки по порядку (подвал — после main)
+    order = page.evaluate("() => [...document.querySelectorAll('#panel-home > *')].map((e) => e.id || (e.querySelector('[id^=home-]') || e).id)")
+    assert order == ["home-hero", "home-tape", "home-facts", "home-journey", "home-strategies", "home-corr-block", "home-compare-block",
+                     "home-pop-block", "home-idx", "home-next"], order
     assert page.locator("footer").count() >= 1, "нет подвала"
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
-    assert page.locator("#home-steps > li > a.tile").count() == 5
+    assert page.locator("#home-steps > li").count() == 6
     assert page.locator("#panel-home .divers a[href='#/tools/frontier']").count() == 1
     assert page.locator("#panel-home .divers a[href='#/tools/backtest']").count() == 1
     assert page.locator("#home-compare #cmp-a").is_visible() and page.locator("#home-pairs button.pair").count() >= 3
     assert page.locator("#home-popular li").count() >= 10
-    cta = page.evaluate("() => [...document.querySelectorAll('.cta-strip a')].map((a) => a.getAttribute('href'))")
-    assert cta == ["#/portfolios/lazy", "#/screener/stocks", "#/docs"], cta
+    cta = page.evaluate("() => [...document.querySelectorAll('#home-next a.nx')].map((a) => a.getAttribute('href'))")
+    assert cta == ["#/portfolios/lazy", "#/screener/stocks", "#/my"], cta
     assert page.locator("#tool-nav").is_hidden()
     assert page.locator(".ai-fab").is_visible(), "кнопка «Спросить ИИ» видна и на главной"
     assert page.locator("#engine-banner .notice-error").count() == 0, page.locator("#engine-banner").inner_text()
@@ -213,36 +216,30 @@ def test_demo_home(demo):
 
 
 def test_demo_home_strategies_strip(demo):
-    """Лента стратегий: ≥ 10 карточек, у каждой SVG-спарклайн и бейдж 6М/YTD."""
+    """Лента стратегий: все стратегии из portfolios.json, у каждой SVG-спарклайн и бейдж 6М/YTD."""
     demo.goto("?demo=1")
     page = demo.page
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
     cards = page.evaluate("""() => [...document.querySelectorAll('#home-portfolios a.pf-card')].map((c) => ({
         spark: !!c.querySelector('svg.spark'), badge: (c.querySelector('.badge') || {}).textContent || ''}))""")
-    assert len(cards) >= 10, len(cards)
+    n_items = len(json.loads((ROOT / "public" / "data" / "portfolios.json").read_text(encoding="utf-8"))["items"])
+    assert len(cards) >= 10 and len(cards) == n_items, (len(cards), n_items)
     assert all(c["spark"] for c in cards), "у карточки нет спарклайна"
     assert all(c["badge"].strip() in ("6М", "YTD") for c in cards), [c["badge"] for c in cards]
     demo.check_clean()
 
 
-def test_demo_home_bento(demo):
-    """Бенто 01–05: каждая плашка — ссылка в свой раздел; в 02 строки с тикерами; в 05 кольцевая диаграмма."""
+def test_demo_home_journey(demo):
+    """«От идеи до портфеля»: 6 шагов с номерами; реальные разделы ведут в свои маршруты, три условных — «Скоро» и в заглушки."""
     demo.goto("?demo=1")
     page = demo.page
-    page.wait_for_selector("#tile-5 svg.donut circle", timeout=TIMEOUT)
-    page.wait_for_selector("#tile-2 .mt-row:not(.mt-head)", timeout=TIMEOUT)
-    tiles = page.evaluate("""() => [...document.querySelectorAll('#home-steps > li > a.tile')].map((a) => [
-        a.querySelector('.tile-n').textContent, a.getAttribute('href')])""")
-    assert [t[0][-2:] for t in tiles] == ["01", "02", "03", "04", "05"], tiles
-    # содержимое плашки определяет раздел: 01 портфели, 02 рейтинг акций, 03 фонды, 04 бэктест, 05 доли
-    assert [t[1] for t in tiles] == ["#/portfolios/lazy", "#/screener/stocks", "#/screener/funds",
-                                     "#/tools/backtest", "#/tools/frontier"], tiles
-    keys = page.evaluate("() => [...document.querySelectorAll('#tile-2 .mt-row:not(.mt-head) .mt-key')].map((e) => e.textContent.trim())")
-    # тест подменяет symbol_stats.json синтетикой iss_fake (в ней 3 акции): топ — min(5, число акций)
-    n_shares = sum(1 for v in iss_fake.symbol_stats()["items"].values() if v.get("class") == "share")
-    assert len(keys) == min(5, n_shares) and all(re.fullmatch(r"[A-Z0-9]{1,6}", k) for k in keys), keys
-    assert page.locator("#tile-5 svg.donut circle").count() >= 2
-    assert page.locator("#tile-5 .lg-row").count() == page.locator("#tile-5 svg.donut circle").count()
+    page.wait_for_selector("#home-steps > li", timeout=TIMEOUT)
+    steps = page.evaluate("""() => [...document.querySelectorAll('#home-steps > li')].map((li) => ({
+        n: li.querySelector('.n').textContent, name: li.querySelector('.tt b').childNodes[0].textContent,
+        soon: !!li.querySelector('.badge-soon'), href: li.querySelector('.jmore a').getAttribute('href')}))""")
+    assert [x["n"] for x in steps] == ["01", "02", "03", "04", "05", "06"], steps
+    assert [x["href"] for x in steps] == ["#/learn", "#/simulator", "#/tools/backtest", "#/screener/stocks", "#/my", "#/budget"], steps
+    assert [x["soon"] for x in steps] == [True, True, False, False, False, True], steps
     demo.check_clean()
 
 
@@ -598,9 +595,10 @@ def test_live_home_leaders_and_search(live):
     page = live.page
     assert live.hash() == "#/"
     assert page.locator("#demo-banner").is_hidden()
-    # «Лидеры рейтинга» в v2 — плашка 02 бенто (топ-5 по symbol_stats)
-    page.wait_for_selector("#tile-2 .mt-row:not(.mt-head)", timeout=TIMEOUT)
-    assert "LKOH" in page.locator("#tile-2").inner_text(), page.locator("#tile-2").inner_text()[:500]
+    # «Лидеры рейтинга» — экран «Скринеры» в окне героя (топ-5 акций по symbol_stats)
+    page.wait_for_function("() => document.querySelector('#hero-cap')?.isConnected && "
+                           "[...document.querySelectorAll('#hero-scr .tb tbody tr')].some((r) => r.textContent.includes('LKOH'))", timeout=TIMEOUT)
+    assert "LKOH" in page.locator("#hero-scr > div").nth(1).text_content(), page.locator("#hero-scr").text_content()[:500]
     # поиск в шапке: подсказки ISS, выбор стрелкой и Enter -> страница бумаги
     page.locator("#nav-search").fill("сбер")
     page.wait_for_selector(".search-list:not([hidden]) .search-opt", timeout=TIMEOUT)
@@ -750,7 +748,7 @@ _WIDE_JS = ("() => [...document.querySelectorAll('body *')].filter((e) => { cons
     (False, "#/compare?a=MCFTR&b=GOLD_CBR", "#compare-out table"),
     (False, "#/docs", None), (False, "#/screener/stocks", "#screener-root table"),
     (False, "#/portfolios/lazy", "#portfolios-root table"), (False, "#/portfolio/lazy-plus", "#portfolios-root canvas"),
-    (True, "#/", "#tile-2 .mt-row"), (True, "#/screener/stocks", "#screener-root table"),
+    (True, "#/", "#hero-scr .tb tbody tr"), (True, "#/screener/stocks", "#screener-root table"),
     (True, "#/symbol/SBER", None), (True, "#/symbol/SU26238RMFS4", None),
 ])
 def test_mobile_375_no_horizontal_scroll(browser, server, live_mode, hash_, ready):

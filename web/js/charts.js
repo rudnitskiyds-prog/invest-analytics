@@ -3,14 +3,14 @@
 
 import { fmtDate, fmtMonth, fmtNum, fmtPct, fmtRub } from "./format.js";
 
-// Светлая тема FinServ: первый цвет — фирменный (--brand), дальше — различимые по тону и яркости.
-const PALETTE = ["#0ABAB5", "#2563EB", "#F59E0B", "#DB2777", "#7C3AED", "#EA580C", "#0891B2", "#65A30D"];
-const BENCH = "#9AA1AC";   // --gray-3: бенчмарк — серый пунктир
+// Палитра «Серо-голубой + небесный + крем»: первый цвет — графитовый (--deep), дальше — различимые по тону и яркости.
+const PALETTE = ["#3F4F5A", "#427194", "#95B7D0", "#EBD3A0", "#E39A92", "#8FA39C", "#B7A9C9", "#7D8B96"];
+const BENCH = "#8C98A1";   // --gray-3: бенчмарк — серый пунктир
 // на узких экранах подписи оси X не должны налезать: не больше 4
 const xTickLimit = (n) => (window.innerWidth < 600 ? 4 : n);
 
 // Последовательная шкала (облако портфелей по Шарпу): от светлого к фирменному тёмному
-const SEQ = ["#CCEBE7", "#99D5CE", "#5EB8AE", "#2A9A8E", "#0F766E", "#0B5D57", "#073F3B"];
+const SEQ = ["#E8F0F6", "#CFDFEA", "#95B7D0", "#6F9AB8", "#427194", "#355B78", "#29465E"];
 
 export const palette = () => PALETTE;
 export const benchColor = () => BENCH;
@@ -279,11 +279,11 @@ function mix(c1, c2, t) {
   return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
 }
 
-/** Цвет ячейки тепловой карты доходностей: бирюзовый — рост, красный — снижение; lim — модуль крайнего значения. */
+/** Цвет ячейки тепловой карты доходностей: зелёный — рост, красный — снижение; lim — модуль крайнего значения. */
 export function heatStyle(v, lim) {
-  const NEG = "#D8574C";
-  const POS = "#0ABAB5";
+  const NEG = "#E39A92";   // приглушённый коралловый
+  const POS = "#7DB79B";   // приглушённый зелёный; тёмный текст на обоих — контраст ≥ 4,5
   const MID = "#F1F3F6";
   const t = Math.min(1, Math.abs(v) / (lim || 1));
-  return { background: mix(MID, v < 0 ? NEG : POS, t), color: t > 0.55 ? "#ffffff" : "var(--text)" };
+  return { background: mix(MID, v < 0 ? NEG : POS, t), color: "var(--text)" };
 }

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="theme-color" content="#0ABAB5">
+  <meta name="theme-color" content="#3F4F5A">
   <meta name="description" content="FinServ — оценка эффективности инвестиций на российском рынке: бэктест пассивных стратегий, граница Марковица, коэффициенты эффективности.">
   <title>FinServ — анализ инвестиций на российском рынке</title>
   <link rel="icon" href="img/finserv-logo.svg" type="image/svg+xml">
@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/indices.css">
   <link rel="stylesheet" href="css/myportfolio.css">
   <link rel="stylesheet" href="css/npf.css">
+  <link rel="stylesheet" href="css/home.css">
   <script src="vendor/chart.umd.min.js" defer></script>
   <script type="module" src="js/main.js"></script>
 </head>
@@ -112,61 +113,94 @@
 
 <!-- ============================================================ ГЛАВНАЯ -->
 <section class="panel home" id="panel-home" aria-labelledby="h-home" hidden>
-  <div class="hero">
-    <svg class="hero-geo" viewBox="0 0 640 520" aria-hidden="true" focusable="false">
-      <defs>
-        <pattern id="geo-dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3"/></pattern>
-        <linearGradient id="geo-fade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-        <mask id="geo-mask"><rect width="640" height="520" fill="url(#geo-fade)"/></mask>
-      </defs>
-      <g mask="url(#geo-mask)">
-        <rect class="geo-dots" width="640" height="520" fill="url(#geo-dots)"/>
-        <g class="geo-arcs"><circle cx="420" cy="270" r="90"/><circle cx="420" cy="270" r="150"/><circle cx="420" cy="270" r="210"/><circle cx="420" cy="270" r="270"/></g>
-        <g class="geo-iso"><path d="M120 470 420 297 720 470M420 297V-40M220 412 520 239M320 470 620 297M170 155 420 297M520 240 420 182"/></g>
-        <path class="geo-curve" d="M70 410C170 400 210 330 290 330S380 260 450 230 560 150 620 120"/>
-        <g class="geo-nodes"><circle cx="290" cy="330" r="5"/><circle cx="450" cy="230" r="5"/><circle cx="620" cy="120" r="5"/></g>
-      </g>
-    </svg>
-    <!-- 3D-иллюстрация: когда появится web/img/hero-3d.webp, заменить data-src на src и убрать hidden (без файла запрос даёт 404 в консоли) -->
-    <img class="hero-3d" data-src="img/hero-3d.webp" alt="" hidden onerror="this.remove()">
-    <div class="hero-copy">
-      <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>Решения для долгосрочных инвесторов</p>
-      <h1 id="h-home">Любая стратегия <span class="hl">проверена на истории рынка</span></h1>
-      <p class="hero-lead">Проверьте инвестиционную стратегию на исторических данных российского рынка и сравните её с другими портфелями и индексами.</p>
-      <div class="hero-actions">
-        <a class="btn btn-primary btn-lg" href="#/tools/backtest">Проверить портфель</a>
-        <a class="btn btn-lg" href="#/portfolios/lazy">Готовые портфели</a>
+  <div class="hx-hero hx-bleed" id="home-hero" data-interval="5000">
+    <!-- src/srcset подставляет page-home.js при первом показе главной: на других маршрутах фото не качается -->
+    <img class="hx-photo" alt="" decoding="async" data-optional data-src="img/photos/hero.jpg"
+      data-srcset="img/photos/hero-800.jpg 800w, img/photos/hero-1400.jpg 1400w, img/photos/hero.jpg 2000w" data-sizes="100vw">
+    <div class="hx-in hx-hero-grid">
+      <div class="hx-copy">
+        <p class="hx-eyebrow">Инструменты для долгосрочных инвесторов</p>
+        <h1 id="h-home">Любая стратегия <span class="hl">проверена на истории рынка</span></h1>
+        <p class="hx-lead">Проверьте стратегию на данных российского рынка, сравните с другими портфелями и ведите свой портфель — бесплатно и без регистрации.</p>
+        <div class="hx-actions">
+          <a class="btn btn-primary btn-lg" href="#/tools/backtest">Проверить стратегию</a>
+          <a class="btn btn-lg hx-btn-light" href="#/tools">Все инструменты</a>
+        </div>
+        <div class="hx-search">
+          <label for="home-search" class="sr-only">Найти акцию, фонд или облигацию</label>
+          <svg class="search-ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <input id="home-search" type="search" placeholder="Тикер или название: SBER, TMOS, ОФЗ 26238" enterkeyhint="go">
+        </div>
+        <ul class="ticks">
+          <li>Бэктест, скринеры, рейтинг НПФ в одном месте</li>
+          <li>Расчёты в вашем браузере, данные хранятся у вас</li>
+          <li>Данные Мосбиржи, Банка России и раскрытия НПФ</li>
+        </ul>
       </div>
-      <div class="hero-search">
-        <label for="home-search" class="sr-only">Найти акцию, фонд или облигацию</label>
-        <svg class="search-ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        <input id="home-search" type="search" placeholder="Тикер или название: SBER, TMOS, ОФЗ 26238" enterkeyhint="go">
+      <div class="show" id="hero-show">
+        <div class="fchip c1" id="hero-c1" aria-hidden="true"></div>
+        <div class="fchip c2" id="hero-c2" aria-hidden="true"></div>
+        <div class="win">
+          <div class="wbar" aria-hidden="true"><i></i><i></i><i></i><div class="u" id="hero-url"></div></div>
+          <div class="app">
+            <div class="side" id="hero-side" role="group" aria-label="Экраны продукта"></div>
+            <div class="scr" id="hero-scr"></div>
+          </div>
+        </div>
+        <div class="phone" aria-hidden="true"><div class="in"><div class="muted">Мой портфель</div><b class="v">1 057 000 ₽</b><div class="pos" style="margin-bottom:8px">+5,7 % · XIRR 10,7 %</div>
+          <svg viewBox="0 0 120 50" width="100%"><polyline points="0,42 20,38 40,40 60,26 80,28 100,14 120,8" fill="none" style="stroke:var(--hx-deep)" stroke-width="2"/></svg>
+          <div class="ph-rows"><div><span>SBER</span><b>32 %</b></div><div><span>LQDT</span><b>28 %</b></div><div><span>OFZ 26238</span><b>25 %</b></div></div></div></div>
+        <div class="cap2"><span id="hero-cap"></span><span>Экраны меняются сами · наведите, чтобы остановить</span><button type="button" class="cy-toggle" id="hero-toggle" aria-pressed="false">Пауза</button></div>
       </div>
     </div>
-    <figure class="hero-card card" id="home-hero-card" aria-label="Пример: рост портфеля на истории">
-      <div class="skeleton"><span></span><span></span><span></span></div>
-    </figure>
   </div>
 
-  <section class="home-block" aria-labelledby="h-home-pf">
+  <div class="hx-bleed home-band hx-tape" id="home-tape" aria-hidden="true" hidden>
+    <div class="hx-tape-track" id="home-tape-track"></div>
+  </div>
+
+  <div class="hx-bleed home-band hx-facts" id="home-facts">
+    <ul class="hx-in hx-facts-grid">
+      <li><b>20+ лет</b><span>истории рынка в расчётах</span></li>
+      <li><b id="fact-count">—</b><span>бумаг и фондов с коэффициентами</span></li>
+      <li><b id="fact-npf">33</b><span>негосударственных пенсионных фонда</span></li>
+      <li><b id="fact-idx">—</b><span>индексов рынка в одном месте</span></li>
+    </ul>
+  </div>
+
+  <section class="hx-bleed home-band jr" id="home-journey" data-interval="5000" aria-labelledby="h-home-steps">
+    <div class="hx-in">
+      <p class="jk">Весь путь инвестора</p>
+      <h2 id="h-home-steps" class="jr-h">От идеи до портфеля <span>—&nbsp;в&nbsp;одном&nbsp;месте</span></h2>
+      <p class="js2">Шесть шагов, каждый — отдельный раздел. Начните с любого: разделы связаны между собой.</p>
+      <div class="jgrid">
+        <ol class="lm" id="home-steps"></ol>
+        <div class="dk">
+          <div class="jpw">
+            <div class="jc j1" id="jr-c1" aria-hidden="true"></div>
+            <div class="jc j2" id="jr-c2" aria-hidden="true"></div>
+            <div class="jwin">
+              <div class="wbar" aria-hidden="true"><i></i><i></i><i></i><div class="u" id="jr-url"></div></div>
+              <div class="stage" id="jr-stage"></div>
+            </div>
+          </div>
+          <div class="jr-ctl"><button type="button" class="cy-toggle" id="jr-toggle" aria-pressed="false">Пауза</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="home-block" id="home-strategies" aria-labelledby="h-home-pf">
     <div class="block-head">
-      <h3 id="h-home-pf" class="block-title">Готовые <span class="hl">стратегии</span></h3>
-      <a class="more" href="#/portfolios/lazy">Все портфели →</a>
+      <h2 id="h-home-pf" class="block-title">Готовые <span class="hl">стратегии</span></h2>
+      <div class="block-tools"><div class="rail-arrows" data-rail="home-portfolios"></div><a class="more" href="#/portfolios/lazy">Все портфели →</a></div>
     </div>
-    <div class="pf-strip" id="home-portfolios" tabindex="0" aria-label="Карточки готовых портфелей"></div>
+    <div class="rail" role="region" aria-label="Готовые стратегии: прокручиваемая лента"><div class="rail-track" id="home-portfolios" tabindex="0"></div></div>
   </section>
 
-  <section class="home-block" aria-labelledby="h-home-steps">
+  <section class="home-block divers" id="home-corr-block" aria-labelledby="h-home-div">
     <div class="block-head block-head-c">
-      <h3 id="h-home-steps" class="block-title">От идеи до портфеля — <span class="hl">в одном месте</span></h3>
-      <p class="block-sub">Пять шагов, каждый — отдельный раздел. Плашки показывают текущие данные этих разделов.</p>
-    </div>
-    <ol class="bento" id="home-steps"></ol>
-  </section>
-
-  <section class="home-block divers" aria-labelledby="h-home-div">
-    <div class="block-head block-head-c">
-      <h3 id="h-home-div" class="block-title"><span class="hl">Корреляции</span></h3>
+      <h2 id="h-home-div" class="block-title"><span class="hl">Корреляции</span></h2>
       <p class="block-sub">Корреляция месячных доходностей тематических портфелей: 1 — движутся вместе, 0 — независимо.</p>
     </div>
     <div class="corr-grid">
@@ -183,8 +217,8 @@
     </div>
   </section>
 
-  <section class="home-block" aria-labelledby="h-home-cmp">
-    <div class="block-head"><h3 id="h-home-cmp" class="block-title">Сравнить <span class="hl">бумаги</span></h3></div>
+  <section class="home-block" id="home-compare-block" aria-labelledby="h-home-cmp">
+    <div class="block-head"><h2 id="h-home-cmp" class="block-title">Сравнить две <span class="hl">бумаги</span></h2></div>
     <form class="card cmp-card" id="home-compare" novalidate>
       <p class="muted cmp-lead">Выберите пару для начала. На странице сравнения можно добавить другие бумаги.</p>
       <div class="cmp-row">
@@ -198,21 +232,47 @@
     </form>
   </section>
 
-  <section class="home-block" aria-labelledby="h-home-pop">
+  <section class="home-block" id="home-pop-block" aria-labelledby="h-home-pop">
     <div class="block-head">
-      <h3 id="h-home-pop" class="block-title">Популярные <span class="hl">бумаги</span></h3>
+      <h2 id="h-home-pop" class="block-title">Популярные <span class="hl">бумаги</span></h2>
       <a class="more" href="#/screener/stocks">Скринер акций →</a>
     </div>
     <ul class="pop-grid" id="home-popular"></ul>
   </section>
 
-  <section class="home-block cta-strip" aria-labelledby="h-home-cta">
-    <h3 id="h-home-cta" class="cta-title">Куда дальше</h3>
-    <nav class="cta-links" aria-labelledby="h-home-cta">
-      <a href="#/portfolios/lazy"><b>Готовые портфели</b><span>Состав, доходность и просадки стратегий</span></a>
-      <a href="#/screener/stocks"><b>Скринеры</b><span>Акции, фонды и облигации с фильтрами</span></a>
-      <a href="#/docs"><b>Методика</b><span>Формулы, источники и допущения расчётов</span></a>
-    </nav>
+  <section class="home-block" id="home-idx" aria-labelledby="h-home-idx" hidden>
+    <div class="block-head">
+      <h2 id="h-home-idx" class="block-title">Индексы <span class="hl">рынка</span></h2>
+      <div class="block-tools"><div class="rail-arrows" data-rail="home-indices"></div><a class="more" href="#/screener/indices">Все индексы →</a></div>
+    </div>
+    <div class="rail" role="region" aria-label="Индексы рынка: прокручиваемая лента"><ul class="rail-track" id="home-indices" tabindex="0"></ul></div>
+  </section>
+
+  <section class="home-block" id="home-next" aria-labelledby="h-home-cta">
+    <div class="block-head"><h2 id="h-home-cta" class="block-title">Куда <span class="hl">дальше</span></h2></div>
+    <div class="nx-grid">
+      <a class="nx" href="#/portfolios/lazy" data-cover="a">
+        <span class="nx-cover" aria-hidden="true">
+          <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"><circle cx="250" cy="40" r="70"/><circle cx="250" cy="40" r="46"/><path d="M0 120h320M0 96h320M0 72h320" stroke-opacity=".18"/><path d="M20 118 80 92l50 12 60-44 60 14 50-34" stroke-width="2.5" stroke-opacity=".9"/></g><g fill="#EBD3A0"><circle cx="80" cy="92" r="4"/><circle cx="190" cy="60" r="4"/><circle cx="300" cy="40" r="4"/></g></svg>
+          <img src="img/promo/nx-portfolios.jpg" alt="" loading="lazy" data-optional>
+        </span>
+        <span class="nx-body"><b>Готовые портфели</b><span>Состав, доходность и просадки стратегий</span></span>
+      </a>
+      <a class="nx" href="#/screener/stocks" data-cover="b">
+        <span class="nx-cover" aria-hidden="true">
+          <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"><rect x="190" y="26" width="100" height="100" rx="14"/><rect x="214" y="50" width="52" height="52" rx="8"/><path d="M0 40h150M0 75h130M0 110h150" stroke-opacity=".25"/><path d="M30 40h60M30 75h40M30 110h80" stroke-width="3" stroke-opacity=".85"/></g><g fill="#EBD3A0"><circle cx="240" cy="76" r="5"/></g></svg>
+          <img src="img/promo/nx-screeners.jpg" alt="" loading="lazy" data-optional>
+        </span>
+        <span class="nx-body"><b>Скринеры</b><span>Акции, облигации, фонды, индексы, НПФ</span></span>
+      </a>
+      <a class="nx" href="#/my" data-cover="c">
+        <span class="nx-cover" aria-hidden="true">
+          <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"><circle cx="230" cy="76" r="48"/><circle cx="230" cy="76" r="48" stroke="#EBD3A0" stroke-width="10" stroke-opacity=".85" stroke-dasharray="110 300" transform="rotate(-90 230 76)"/><path d="M30 38h110M30 70h80M30 102h110" stroke-opacity=".3"/><path d="M30 38h70M30 70h40M30 102h90" stroke-width="3" stroke-opacity=".85"/></g></svg>
+          <img src="img/promo/nx-my.jpg" alt="" loading="lazy" data-optional>
+        </span>
+        <span class="nx-body"><b>Мой портфель</b><span>Учёт операций и ребалансировки</span></span>
+      </a>
+    </div>
   </section>
 </section>
 

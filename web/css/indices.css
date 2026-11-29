@@ -1,10 +1,10 @@
 /* Раздел «Индексы» (web/js/page-indices.js, web/CONTRACT.md). Цвета классов — токены --idx-*. */
 :root {
-  --idx-eq: #0ABAB5;     /* Акции — тиффани */
-  --idx-gov: #6B7F99;    /* Облигации гос. — серо-синий */
-  --idx-corp: #8E86B5;   /* Облигации корп. — лавандовый-серый */
-  --idx-gold: #E0A63A;   /* Золото — янтарь */
-  --idx-cash: #9AA1AC;   /* Денежный рынок — серый */
+  --idx-eq: #427194;     /* Акции — серо-голубой */
+  --idx-gov: #7D8B96;    /* Облигации гос. — серо-синий */
+  --idx-corp: #B7A9C9;   /* Облигации корп. — лавандовый-серый */
+  --idx-gold: #D6B567;   /* Золото — янтарь */
+  --idx-cash: #8FA39C;   /* Денежный рынок — серый */
 }
 [data-idx="eq"] { --c: var(--idx-eq); }
 [data-idx="gov"] { --c: var(--idx-gov); }
@@ -13,7 +13,7 @@
 [data-idx="cash"] { --c: var(--idx-cash); }
 
 /* значок-корзина индекса (logo.js): цвет класса вместо логотипа */
-.asset-badge.is-basket { background: color-mix(in srgb, var(--c, var(--brand)) 18%, #fff); color: color-mix(in srgb, var(--c, var(--brand)) 70%, #0E1726); }
+.asset-badge.is-basket { background: color-mix(in srgb, var(--c, var(--brand)) 18%, #fff); color: color-mix(in srgb, var(--c, var(--brand)) 20%, #29333A); }
 .so-idx { justify-self: start; background: var(--brand-soft); color: var(--brand-strong); font-weight: 600; padding: 1px 9px; border-radius: 999px; }
 
 
@@ -36,7 +36,7 @@
 .idx-name { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.25; }
 .idx-link { color: var(--text); text-decoration: none; }
 .idx-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }   /* вся карточка — ссылка */
-.idx-link:focus-visible::after { outline: 2px solid var(--brand); outline-offset: 2px; }
+.idx-link:focus-visible::after { outline: 2px solid var(--focus); outline-offset: 2px; }
 .idx-sub { font-size: 12px; }
 .idx-spark { width: 100%; height: 56px; display: block; }
 .idx-spark path { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }

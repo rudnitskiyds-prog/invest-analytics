@@ -14,6 +14,7 @@ export const POPULAR = [
   { secid: "YDEX", name: "Яндекс", cls: "share" },
   { secid: "T", name: "Т-Технологии", cls: "share" },
   { secid: "MOEX", name: "Московская биржа", cls: "share" },
+  { secid: "ROSN", name: "Роснефть", cls: "share" },
   { secid: "LQDT", name: "Фонд денежного рынка", cls: "fund" },
   { secid: "TMOS", name: "Фонд на индекс Мосбиржи", cls: "fund" },
   { secid: "EQMX", name: "Фонд на индекс Мосбиржи", cls: "fund" },

@@ -10,3 +10,5 @@ public/data/*.tmp
 yc-sa-key.json
 *.sa-key.json
 functions/assistant/*.pem
+
+.DS_Store
