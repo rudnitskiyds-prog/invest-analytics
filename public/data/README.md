@@ -18,7 +18,8 @@
 | `portfolios.json` | Портфели и стратегии: строка листинга и отчёт по каждому портфелю, месячная стоимость 100 000 ₽ (расчёт по индексам полной доходности ISS и рядам ЦБ), точки «риск — доходность»; доли — в долях |
 | `npf/` | «НПФ»: составы портфелей и отчёты о структуре 33 НПФ. Не от сборщика: `python -m scripts.import_npf <html владельца>`; `manifest.json` + куски ≤ 3 МБ, формат — `web/CONTRACT.md`. Отдельно `yields.json` (доходность и активы по годам, Банк России): `python -m scripts.import_npf_yields <xlsx владельца>`, раздел `yields` в `manifest.json` |
 | `macro.json` | Бегущая строка главной: ключевая ставка, RUONIA, USD/EUR/CNY (ЦБ), IMOEX (ISS), золото, инфляция г/г; у позиции `value`, `prev`, `change`, `as_of`, `stale` (устарела — не показывать); формат — `web/CONTRACT.md` |
-| `bond_quotes.json` | Лёгкий файл котировок ОФЗ (TQOB) из `screener_bonds.json`: `items{SECID:{price_pct, yield, maturity_date}}` |
+| `bond_quotes.json` | Лёгкий файл котировок ОФЗ (TQOB) из `screener_bonds.json`: `items{SECID:{price_pct, price_rub, facevalue, yield, maturity_date}}` (`price_rub` = цена в ₽ = `price_pct × facevalue / 100`) |
+| `blog.json` | Блог: `{updated, source:"FinServ", topics[{id,label}], posts[{slug,title,topic,topic_label,description,date_label,featured,cover{file,sheet,x,y},lead,figures[{label,value}],body_html,sources[{title,url}],read_min}]}`. Не от сборщика: `python -m scripts.import_blog <html владельца>`; обложки — `web/img/blog/`; формат — `web/CONTRACT.md` |
 | `status.json` | Результат последнего сбора по каждому источнику |
 
 Файлы T-Invest собираются только при заданном секрете `TINVEST_TOKEN` (токен только на чтение);

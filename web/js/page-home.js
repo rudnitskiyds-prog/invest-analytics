@@ -9,6 +9,7 @@ import { engine } from "./engine.js";
 import { fmtNum, fmtPct, fmtRub } from "./format.js";
 import { btGeom, JOURNEY, overview, SCREENS, signedStr, TILES, V } from "./home-screens.js";
 import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
+import { coverEl, loadBlog } from "./page-blog.js";
 import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indices.js";
 import { go, href, symbolHref } from "./router.js";
 import { attachSearch, classLabel, POPULAR } from "./search.js";
@@ -23,6 +24,7 @@ let pfShown = false;
 let statsShown = false;
 let pricesShown = false;
 let idxShown = false;
+let blogShown = false;
 let heroCycle = null;
 let jrCycle = null;
 const rails = {};   // id ленты → обновить состояние стрелок
@@ -68,6 +70,10 @@ function paneOf(k, soon = false) {
 /** Заглушки [data-logo] → круглые значки бумаг (logo.js: логотип, а если нет — монограмма). */
 function hydrate(pane) {
   for (const el of pane.querySelectorAll("[data-logo]")) el.replaceWith(assetBadge(el.dataset.logo, Number(el.dataset.size) || 24, el.dataset.kind));
+  for (const el of pane.querySelectorAll("[data-cover]")) {   // обложки блога (первые посты blog.json): тот же файл/спрайт, что в каталоге
+    const post = V.blog[Number(el.dataset.cover)];
+    if (post) el.replaceWith(coverEl(post, { cls: el.className }));
+  }
 }
 
 /** Крупная цифра стоимости набирается от нуля; при reduced-motion — сразу итог. */
@@ -158,6 +164,16 @@ function refreshScreens() {
   });
   heroCycle.meta();
   jrCycle.meta();
+}
+
+/** Первые три поста блога — на плитку героя и экран шага «Блог» (нет blog.json — запасной экран без фото). */
+async function showBlog() {
+  blogShown = true;
+  const d = await loadBlog();
+  const posts = (d?.posts || []).filter((p) => p?.cover && p.title).slice(0, 3);
+  if (posts.length < 3) return;
+  V.blog = posts;
+  refreshScreens();
 }
 
 // ---------------------------------------------------------------- прокручиваемые ленты со стрелками
@@ -296,6 +312,7 @@ export function onShow() {
   if (!statsShown) showLeaders();
   if (!pricesShown) showPrices();
   if (!idxShown) showIndices();
+  if (!blogShown) showBlog();
   for (const upd of Object.values(rails)) upd();
 }
 
@@ -358,7 +375,7 @@ const loadStats = () => (statsP ||= (engine.symbol?.loadSymbolStats?.({ base: DA
 const NODATA = () => h("span", { class: "nodata" }, "нет данных");
 const withVal = (label, x) => [`${label} `, signed(x)];
 
-/** Облигация: цена (% номинала) и доходность к погашению из лёгкого bond_quotes.json (items[SECID].{price_pct, yield}); файла нет — null. */
+/** Облигация: цена (price_rub — чистая цена в ₽ от сборщика; нет её — price_pct, % номинала) и доходность из лёгкого bond_quotes.json; файла нет — null. */
 async function bondRow(secid) {
   const b = (await getJson("bond_quotes"))?.items?.[secid];
   return Number.isFinite(b?.price_pct) && Number.isFinite(b?.yield) ? b : null;
@@ -377,7 +394,7 @@ async function showPrices() {
     if (p.cls === "bond") {
       const b = bond[p.secid];
       if (b) {
-        top.replaceChildren(`Цена ${fmtNum(b.price_pct, 2)} %`);
+        top.replaceChildren(Number.isFinite(b.price_rub) ? `Цена ${fmtNum(b.price_rub, 2)}\u00a0₽` : `Цена ${fmtNum(b.price_pct, 2)}\u00a0% ном.`);
         bot.replaceChildren(`Доходность ${fmtPct(b.yield, 1)}`);
         continue;
       }

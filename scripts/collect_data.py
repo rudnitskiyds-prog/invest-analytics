@@ -654,8 +654,13 @@ def _iss_date(v):
 
 def write_bond_quotes(data: list, updated: str) -> None:
     """Лёгкий bond_quotes.json для плашек «Популярных»: только ОФЗ (TQOB) с ценой и доходностью;
-    {secid: {price_pct, yield, maturity_date}}. updated — как у screener_bonds.json."""
-    items = {r["secid"]: {"price_pct": r["price_pct"], "yield": r["yield"], "maturity_date": r["maturity_date"]}
+    {secid: {price_pct, price_rub, facevalue, yield, maturity_date}}. updated — как у screener_bonds.json.
+    price_rub — чистая цена в рублях = price_pct × текущий номинал / 100 (копейки); нет номинала — None."""
+    def rub(r):
+        fv = r.get("facevalue")
+        return round(r["price_pct"] * fv / 100 + 1e-9, 2) if fv else None
+    items = {r["secid"]: {"price_pct": r["price_pct"], "price_rub": rub(r), "facevalue": r.get("facevalue"),
+                          "yield": r["yield"], "maturity_date": r["maturity_date"]}
              for r in data if r.get("board") == "TQOB" and r.get("price_pct") and r.get("yield")}
     _write("bond_quotes", {"updated": updated, "source": SCREENER_BONDS_SOURCE, "items": items})
 
@@ -666,6 +671,7 @@ def screener_bonds(spec: dict) -> tuple:
     сбор идёт ночью, и оборот «за сегодня» не годится как критерий состава — фильтрует пользователь.
     Единицы: yield и coupon_pct — доли (ISS отдаёт проценты); price_pct — % от номинала, как в ISS;
     nkd — в валюте расчётов (в TQOB/TQCB — рубли); volume_rub — VALTODAY_RUR на момент сбора;
+    facevalue — FACEVALUE ISS (текущий номинал, у амортизируемых/индексируемых ≠ 1000);
     yield — EFFECTIVEYIELD (marketdata_yields), иначе YIELD; к погашению или к оферте, как считает биржа;
     0 у доходности и дюрации — нет данных (null). coupon_freq — round(365 / COUPONPERIOD)."""
     from core.data import iss
@@ -695,6 +701,7 @@ def screener_bonds(spec: dict) -> tuple:
                 "listing_level": int(r["LISTLEVEL"]) if _num(r.get("LISTLEVEL"), 0) is not None else None,
                 "volume_rub": int(vol) if vol is not None else None,
                 "price_pct": price, "nkd": _num(r.get("ACCRUEDINT"), 2),
+                "facevalue": _num(r.get("FACEVALUE"), 2, zero_none=True),   # текущий номинал в валюте номинала
                 "face_currency": r.get("FACE_CURRENCY") or "RUB",
             })
             n += 1

@@ -5,6 +5,7 @@
 // aria-pressed=true — на паузе; у кнопки-иконки с постоянным aria-label текст и подпись не меняются) ставит и снимает паузу вручную.
 // root.dataset.cycle: "on" — идёт, "paused" — временная пауза (наведение/фокус/скрыто), "stopped" — остановлена пользователем,
 // "static" — выключена (reduced motion).
+// Автосмена идёт, только пока root виден в окне (IntersectionObserver): до первого появления шаг 01, отсчёт — с момента появления.
 // Интервал — root.dataset.interval (мс, по умолчанию 5000): читается на каждом тике, тесты могут его сократить.
 
 const TICK = 100;
@@ -24,8 +25,10 @@ export function createCycle({ root, buttons: initial, panes, toggle, onSet }) {
   let hover = false;
   let focus = false;
   let stopped = false;   // остановлена пользователем
+  let seenOnce = false;
+  let onScreen = typeof IntersectionObserver === "undefined";
   const interval = () => Number(root.dataset.interval) || 5000;
-  const frozen = () => stopped || hover || focus || document.hidden || !root.offsetParent;
+  const frozen = () => stopped || hover || focus || document.hidden || !root.offsetParent || !onScreen;
 
   function paint() {
     root.dataset.cycle = reduced() ? "static" : stopped ? "stopped" : frozen() ? "paused" : "on";
@@ -78,6 +81,16 @@ export function createCycle({ root, buttons: initial, panes, toggle, onSet }) {
   // пауза только при клавиатурном фокусе на кнопке/ссылке: клик мышью и программный фокус на заголовке (main.js при переходе) смену не останавливают
   root.addEventListener("focusin", (e) => { focus = e.target.matches(":is(a, button, input):focus-visible"); paint(); });
   root.addEventListener("focusout", (e) => { if (!root.contains(e.relatedTarget)) { focus = false; paint(); } });
+
+  // автосмена идёт только пока блок виден: пока его не доскроллили, шаги не меняются; при первом появлении отсчёт идёт с первого шага
+  if (!onScreen) {
+    new IntersectionObserver(([e]) => {
+      const first = !seenOnce && e.isIntersecting;
+      onScreen = e.isIntersecting;
+      if (first) { seenOnce = true; elapsed = 0; last = performance.now(); }
+      paint();
+    }).observe(root);
+  }
 
   return {
     set,

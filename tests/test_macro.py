@@ -172,15 +172,24 @@ def test_macro_stale_flag_and_inflation_not_recomputed(env, monkeypatch):
 
 def test_bond_quotes_light_file(tmp_path, monkeypatch):
     monkeypatch.setattr(cd, "OUT", tmp_path)
-    data = [{"secid": "SU1", "board": "TQOB", "price_pct": 95.5, "yield": 0.14, "maturity_date": "2030-01-01", "name": "x"},
+    data = [{"secid": "SU1", "board": "TQOB", "price_pct": 95.5, "yield": 0.14, "maturity_date": "2030-01-01", "name": "x",
+             "facevalue": 1000.0},
+            {"secid": "SU4", "board": "TQOB", "price_pct": 50.843, "yield": 0.15, "maturity_date": "2041-05-15", "facevalue": 1000.0},
+            {"secid": "RU5", "board": "TQOB", "price_pct": 97.0, "yield": 0.08, "maturity_date": "2033-06-01", "facevalue": 10000.0},
+            {"secid": "SU6", "board": "TQOB", "price_pct": 90.0, "yield": 0.1, "maturity_date": "2031-01-01"},  # номинала нет
             {"secid": "SU2", "board": "TQOB", "price_pct": 90.0, "yield": None, "maturity_date": "2031-01-01"},
             {"secid": "RU3", "board": "TQCB", "price_pct": 99.0, "yield": 0.2, "maturity_date": "2027-01-01"}]
     cd.write_bond_quotes(data, "2026-11-27T00:00:00Z")
     d = json.loads((tmp_path / "bond_quotes.json").read_text())
     assert set(d) == {"updated", "source", "items"} and d["updated"] == "2026-11-27T00:00:00Z"
-    assert d["items"] == {"SU1": {"price_pct": 95.5, "yield": 0.14, "maturity_date": "2030-01-01"}}
+    it = d["items"]
+    assert it["SU1"] == {"price_pct": 95.5, "price_rub": 955.0, "facevalue": 1000.0, "yield": 0.14, "maturity_date": "2030-01-01"}
+    assert it["SU4"]["price_rub"] == 508.43 and it["RU5"]["price_rub"] == 9700.0   # price_pct × номинал / 100
+    assert it["SU6"]["price_rub"] is None and it["SU6"]["facevalue"] is None and "SU2" not in it
 
 
 def test_committed_bond_quotes_consistent():
     q = json.loads((ROOT / "public" / "data" / "bond_quotes.json").read_text())["items"]
-    assert 40 <= len(q) and all(set(v) == {"price_pct", "yield", "maturity_date"} for v in q.values())
+    assert 40 <= len(q) and all(set(v) == {"price_pct", "price_rub", "facevalue", "yield", "maturity_date"} for v in q.values())
+    assert all(abs(v["price_rub"] - v["price_pct"] * v["facevalue"] / 100) < 0.006 for v in q.values())
+    assert q["SU26238RMFS4"]["price_rub"] == pytest.approx(508.43, abs=0.5)

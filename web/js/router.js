@@ -25,7 +25,9 @@ export const ROUTES = [
   { re: /^\/indices$/, redirect: "/screener/indices", page: "indices", panel: "indices", nav: "screener", title: "Индексы" },
   { re: /^\/npf(?:\/([a-z]+))?(?:\/([^/]+))?$/, page: "npf", panel: "npf", nav: "screener", title: "НПФ" },
   { re: /^\/portfolios\/lazy$/, page: "portfolios", panel: "portfolios", nav: "portfolios", title: "Портфели" },
-  { re: /^\/(learn|simulator|budget)$/, page: "stub", panel: "stub", nav: null, title: (m) => ({ learn: "База знаний", simulator: "Симулятор инвестиций", budget: "Учёт расходов" })[m[1]] },
+  { re: /^\/blog(?:\/([^/]+))?$/, page: "blog", panel: "blog", nav: "blog", title: (m) => (m[1] ? "Статья" : "Блог") },
+  { re: /^\/learn$/, redirect: "/blog", page: "blog", panel: "blog", nav: "blog", title: "Блог" },
+  { re: /^\/(simulator|budget)$/, page: "stub", panel: "stub", nav: null, title: (m) => ({ simulator: "Симулятор инвестиций", budget: "Учёт расходов" })[m[1]] },
   { re: /^\/portfolio\/([^/]+)$/, page: "portfolios", panel: "portfolios", nav: "portfolios", title: "Портфель" },
 ];
 
@@ -63,7 +65,7 @@ export function match(path) {
       if (r.page === "stub") params.kind = path.slice(1);
       if (r.page === "screener") params.kind = m[1];
       if (r.page === "npf") { params.section = m[1] || null; params.id = m[2] || null; }
-      if (r.page === "portfolios") params.slug = m[1] || null;
+      if (r.page === "portfolios" || r.page === "blog") params.slug = m[1] || null;
       return { ...r, params, title: typeof r.title === "function" ? r.title(m) : r.title };
     }
   }

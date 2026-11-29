@@ -26,6 +26,11 @@ def _open(s: Session):
     return s.page
 
 
+def _show_journey(page):
+    page.evaluate("() => window.scrollTo(0, document.querySelector('#home-journey').getBoundingClientRect().top + scrollY - 80)")
+    page.wait_for_function("() => document.querySelector('#home-journey').dataset.cycle !== 'paused' || matchMedia('(prefers-reduced-motion: reduce)').matches", timeout=5000)
+
+
 def _fast(page, root: str, ms: int = 400):
     page.evaluate(f"() => {{ document.querySelector('{root}').dataset.interval = '{ms}'; }}")
 
@@ -39,14 +44,15 @@ def test_hero_photo_and_window(demo):
                 bleed: document.querySelector('#home-hero').getBoundingClientRect().left}; }""")
     assert ph["ok"] and ph["fit"] == "cover", ph
     assert abs(ph["bleed"]) < 1 and ph["hw"] >= 1270, ph   # полоса на всю ширину окна (viewport 1280)
-    # затемнение слева слабое, как в dawn.html: .94 → .7 → .12 → 0 (читаемость держат text-shadow и локальные подложки)
+    # затемнение — как при редизайне (final.html): линейный слева направо .97 → .9 → .66 → .2 → 0, без радиального слоя
     bg = page.evaluate("() => getComputedStyle(document.querySelector('#home-hero'), '::before').backgroundImage").replace(" ", "")
-    assert "linear-gradient" in bg and "0.94)0%" in bg and "0.7)34%" in bg and "0.12)72%" in bg and "0.97" not in bg, bg
+    assert bg.startswith("linear-gradient(90deg") and "0.97)0%" in bg and "0.9)30%" in bg and "0.66)50%" in bg and "0.2)74%" in bg and "0)100%" in bg, bg
+    assert "radial" not in bg
     # окно героя — обзор платформы: плитки всех разделов в одной сцене, отдельных экранов и боковой навигации нет
     assert page.locator("#hero-side").count() == 0 and page.locator("#hero-scr .ov-t").count() == 7
     assert page.locator("#hero-scr .ov-t").evaluate_all("(es) => es.map((e) => e.dataset.name)") == \
-        ["Бэктест", "Скринеры", "Мой портфель", "НПФ", "База знаний", "Симулятор", "Учёт расходов"]
-    assert page.locator("#hero-scr .ov-t.is-soon").count() == 3 and page.locator("#hero-scr .ov-cur").is_visible()
+        ["Бэктест", "Скринеры", "Мой портфель", "НПФ", "Блог", "Симулятор", "Учёт расходов"]
+    assert page.locator("#hero-scr .ov-t.is-soon").count() == 2 and page.locator("#hero-scr .ov-cur").is_visible()
     assert page.locator("#hero-url").inner_text().startswith("finserv/")
     assert page.locator("#home-search").is_visible()
     # число на плитке «Бэктест» — из portfolios.json (60/40), а не из макета
@@ -333,10 +339,13 @@ def test_home_requests_light_bond_quotes_not_screener(demo):
 def test_journey_cycle_and_steps(demo):
     page = _open(demo)
     assert page.locator("#home-steps > li").count() == 6
-    assert page.locator("#home-steps .badge-soon").count() == 3
-    assert [t.strip() for t in page.locator("#home-steps .badge-soon").all_text_contents()] == ["Скоро"] * 3
+    assert page.locator("#home-steps .badge-soon").count() == 2   # «Блог» — готовый раздел, без бейджа
+    assert [t.strip() for t in page.locator("#home-steps .badge-soon").all_text_contents()] == ["Скоро"] * 2
+    assert page.locator("#home-steps > li").nth(0).locator("b").inner_text().strip() == "Блог"
+    assert page.locator("#home-steps > li").nth(0).locator("a").get_attribute("href") == "#/blog"
     assert page.locator("#home-steps > li > button[aria-current=true]").count() == 1
     assert page.locator("#jr-stage > div.on").count() == 1
+    _show_journey(page)
     _fast(page, "#home-journey", 400)
     i0 = page.evaluate(JR_IDX)
     page.wait_for_function(f"(i) => ({JR_IDX})() !== i", arg=i0, timeout=5000)
@@ -375,7 +384,7 @@ def test_journey_stays_off_after_leaving_home(demo):
     demo.check_clean()
 
 
-@pytest.mark.parametrize("route,button_text", [("learn", "База знаний"), ("simulator", "Симулятор инвестиций"), ("budget", "Учёт расходов")])
+@pytest.mark.parametrize("route,button_text", [("simulator", "Симулятор инвестиций"), ("budget", "Учёт расходов")])
 def test_soon_routes_open(demo, route, button_text):
     demo.goto("?demo=1", f"#/{route}")
     page = demo.page
@@ -392,7 +401,7 @@ def test_soon_routes_open(demo, route, button_text):
 
 def test_soon_cards_lead_to_stubs_from_home(demo):
     page = _open(demo)
-    for idx, route in [(0, "learn"), (1, "simulator"), (5, "budget")]:
+    for idx, route in [(1, "simulator"), (5, "budget")]:
         page.locator("#home-steps > li").nth(idx).locator("button").click()
         page.locator("#home-steps > li").nth(idx).locator("a").click()
         page.wait_for_function(f"() => location.hash === '#/{route}'", timeout=TIMEOUT)
@@ -560,11 +569,11 @@ def test_corr_heatmap_contrast(demo):
 
 
 NX = [("nx-portfolios.jpg", "#/portfolios/lazy", False), ("nx-screeners.jpg", "#/screener/stocks", False), ("nx-my.jpg", "#/my", False),
-      ("nx-learn.jpg", "#/learn", True), ("nx-simulator.jpg", "#/simulator", True), ("nx-budget.jpg", "#/budget", True)]
+      ("nx-learn.jpg", "#/blog", False), ("nx-simulator.jpg", "#/simulator", True), ("nx-budget.jpg", "#/budget", True)]
 
 
 def test_next_block_six_cards_with_loaded_images(demo):
-    """«Куда дальше»: шесть карточек в заданном порядке, все картинки web/img/promo реально загрузились, три раздела с бейджем «Скоро»."""
+    """«Куда дальше»: шесть карточек в заданном порядке, все картинки web/img/promo реально загрузились, два раздела с бейджем «Скоро» (блог — готовый)."""
     page = _open(demo)
     page.locator("#home-next").scroll_into_view_if_needed()
     page.evaluate("() => document.querySelectorAll('#home-next img').forEach((i) => i.scrollIntoView())")
@@ -584,6 +593,9 @@ def test_next_block_six_cards_with_loaded_images(demo):
         assert img.evaluate("(i) => getComputedStyle(i).objectFit") == "cover"
         assert (c.locator(".badge-soon").count() == 1) is soon
         assert c.locator(".nx-arr").inner_text() == "\u2197"
+    assert page.locator("#home-next a[href='#/blog']").inner_text().replace("\n", " ").startswith("Блог")
+    assert "Обзоры рынков и разборы по финансовой грамотности" in page.locator("#home-next a[href='#/blog']").inner_text()
+    assert "База знаний" not in page.locator("#panel-home").inner_text()
     assert page.locator("#home-next svg").count() == 0, "старые SVG-иллюстрации убраны"
     demo.check_clean()
 
@@ -716,7 +728,7 @@ def test_phone_screen_is_light_mobile_feed(demo):
     assert not bad, bad
     assert "linear-gradient" in page.evaluate("() => getComputedStyle(document.querySelector('.phone .screen')).backgroundImage")
     assert page.locator(".phone .ph-nav span").all_inner_texts() == ["Обзор", "Разделы", "Ещё"] and page.locator(".phone .ph-nav .on").count() == 1
-    assert page.locator(".phone .ph-card").count() >= 4 and page.locator(".phone .ph-ex").inner_text().lower() == "пример"
+    assert page.locator(".phone .ph-card").count() >= 4 and "Скоро" not in page.locator(".phone").inner_text() and "Блог" in page.locator(".phone").inner_text() and page.locator(".phone .ph-ex").inner_text().lower() == "пример"
     assert "Мой портфель" not in page.locator(".phone").inner_text() and page.locator(".phone .ph-badge, .phone b.v").count() == 0
 
 
@@ -762,7 +774,7 @@ def test_npf_overview_tile_bars(demo):
     demo.check_clean()
 
 
-@pytest.mark.parametrize("idx,sel", [(0, ".road .d"), (1, ".sl .tr i"), (5, ".stack i")])
+@pytest.mark.parametrize("idx,sel", [(1, ".sl .tr i"), (5, ".stack i")])
 def test_journey_soon_screens_are_colorful(demo, idx, sel):
     page = _open(demo)
     pane = _pane(page, idx)
@@ -773,8 +785,6 @@ def test_journey_soon_screens_are_colorful(demo, idx, sel):
         assert cols == 5 and page.locator(f"{pane} .legend li").count() == 5
         assert "142 300" in page.locator(f"{pane} .kp3").inner_text().replace("\xa0", " ") and "38 %" in page.locator(f"{pane} .kp3").inner_text()
         assert "Откладывать 38 %" in page.locator(f"{pane} .chips").inner_text()
-    if idx == 0:
-        assert "rgb(66, 113, 148)" == page.evaluate(f"() => getComputedStyle(document.querySelector('{pane} .pbar i')).backgroundColor")
     demo.check_clean()
 
 
@@ -832,7 +842,7 @@ def test_popular_grid_has_no_orphans(browser, server, width, cols):  # noqa: F81
         s.close()
 
 
-BOND_QUOTES = {"updated": "x", "source": "t", "items": {"SU26238RMFS4": {"price_pct": 50.843, "yield": 0.164874, "maturity_date": "2041-05-15"}}}
+BOND_QUOTES = {"updated": "x", "source": "t", "items": {"SU26238RMFS4": {"price_pct": 50.843, "price_rub": 508.43, "facevalue": 1000.0, "yield": 0.164874, "maturity_date": "2041-05-15"}}}
 
 
 def test_popular_has_no_dashes_and_bond_shows_price_and_yield(demo):
@@ -842,9 +852,21 @@ def test_popular_has_no_dashes_and_bond_shows_price_and_yield(demo):
     text = page.locator("#home-popular").inner_text()
     assert "—" not in text and "-:" not in text, text
     bond = page.locator("#home-popular a[href*=SU26238RMFS4] .pop-side").inner_text().replace("\xa0", " ")
-    assert "Цена 50,84 %" in bond and "Доходность 16,5 %" in bond and "6 мес." not in bond, bond
+    assert "Цена 508,43 ₽" in bond and "Доходность 16,5 %" in bond and "6 мес." not in bond and "50,84" not in bond, bond
     sber = page.locator("#home-popular a[href*=SBER] .pop-side").inner_text()
     assert (sber.startswith("6 мес.") or "нет данных" in sber) and "Цена" not in sber, sber   # в демо symbol_stats синтетический
+    demo.check_clean()
+
+
+def test_popular_bond_without_price_rub_falls_back_to_percent(demo):
+    q = {"items": {"SU26238RMFS4": {"price_pct": 50.843, "price_rub": None, "facevalue": None, "yield": 0.164874, "maturity_date": "2041-05-15"}}}
+    demo.page.route("**/public/data/bond_quotes.json", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(q)))
+    page = _open(demo)
+    page.wait_for_function("() => [...document.querySelectorAll('#home-popular .pop-price')].every((e) => e.textContent.trim())", timeout=TIMEOUT)
+    bond = page.locator("#home-popular a[href*=SU26238RMFS4] .pop-side").inner_text().replace("\xa0", " ")
+    assert "Цена 50,84 % ном." in bond and "₽" not in bond, bond
+    cut = page.evaluate("() => [...document.querySelectorAll('#home-popular .pop-price')].filter((e) => e.scrollWidth > e.clientWidth + 1).length")
+    assert cut == 0
     demo.check_clean()
 
 
@@ -878,3 +900,176 @@ def test_index_cards_have_no_badges(demo):
     page = _open(demo)
     assert page.locator("#home-indices li").count() >= 10 and page.locator("#home-indices .asset-badge").count() == 0
     demo.check_clean()
+
+
+# ================================================================ v5: блог на главной, первый шаг, плашки, телефон, затемнение
+def _rect_js():
+    return """(sel) => [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(); return {l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height}; })"""
+
+
+def _hit(a, b):
+    return a["l"] < b["r"] - 0.5 and b["l"] < a["r"] - 0.5 and a["t"] < b["b"] - 0.5 and b["t"] < a["b"] - 0.5
+
+
+def test_blog_replaces_knowledge_base_on_home(demo):
+    """Шаг 01 «Блог» (без «Скоро», ссылка #/blog), плитка героя с 3 фото-обложками, экран шага — мини-каталог с фото из blog.json."""
+    page = _open(demo)
+    page.wait_for_function("() => document.querySelectorAll('#hero-scr .ov-kb img').length === 3 && document.querySelectorAll('#jr-stage > div')[0].querySelectorAll('img').length === 3", timeout=TIMEOUT)
+    posts = json.loads((DATA / "blog.json").read_text(encoding="utf-8"))["posts"][:3]
+    tile = page.locator("#hero-scr .ov-kb")
+    assert tile.locator(".ov-h").inner_text() == "Блог" and tile.locator(".ov-soon").count() == 0 and "is-soon" not in (tile.get_attribute("class") or "")
+    srcs = tile.locator("img").evaluate_all("(es) => es.map((e) => e.getAttribute('src'))")
+    assert srcs == [p["cover"]["file"] for p in posts], srcs
+    pane = page.locator("#jr-stage > div").nth(0)
+    assert pane.locator(".kb-f").count() == 1 and pane.locator(".kb-m").count() == 2 and pane.locator("img").count() == 3
+    assert pane.locator(".soon-flag").count() == 0 and "Блог" in pane.inner_text()
+    assert pane.locator(".kb-f b").inner_text() == posts[0]["title"]
+    assert page.evaluate("() => [...document.querySelectorAll('#hero-scr .ov-kb img, #jr-stage > div:first-child img')].every((i) => i.complete && i.naturalWidth > 0)")
+    assert "База знаний" not in page.locator("#panel-home").inner_text() and "База знаний" not in page.locator("#panel-home").evaluate("(e) => e.innerHTML")
+    demo.check_clean()
+
+
+def test_blog_mock_has_fallback_without_data(demo):
+    demo.page.route("**/public/data/blog.json", lambda r: r.fulfill(status=404, body=""))
+    page = _open(demo)
+    pane = page.locator("#jr-stage > div").nth(0)
+    assert pane.locator(".kb-f").count() == 1 and pane.locator(".kb-m").count() == 2 and pane.locator("img").count() == 0
+    assert page.locator("#hero-scr .ov-kb .ov-cv").count() == 3 and page.locator("#hero-scr .ov-kb img").count() == 0
+    demo.check_clean(allow=(r"404.*blog",))
+
+
+def test_first_step_is_open_on_entry_and_cycle_starts_from_it(demo):
+    """При входе шаг 01 развёрнут; пока блок не доскроллили, шаги не меняются; после появления отсчёт идёт с шага 01."""
+    page = _open(demo)
+    _fast(page, "#home-journey", 500)
+    page.wait_for_timeout(1800)   # блок за пределами экрана: смены нет
+    assert page.evaluate(JR_IDX) == 0 and page.locator("#jr-stage > div.on").count() == 1
+    assert page.locator("#jr-stage > div").nth(0).get_attribute("class").split().count("on") == 1
+    assert page.locator("#home-steps > li").nth(0).locator("a").is_visible() and page.locator("#jr-url").inner_text() == "finserv/blog"
+    assert page.get_attribute("#home-journey", "data-cycle") == "paused"
+    _show_journey(page)
+    assert page.evaluate(JR_IDX) == 0, "при первом показе блока — шаг 01"
+    page.wait_for_function(f"() => ({JR_IDX})() === 1", timeout=5000)
+    demo.check_clean()
+
+
+def test_first_step_open_when_loaded_with_anchor_and_scroll(browser, server):  # noqa: F811
+    s = Session(browser, server, live=False, width=1440)
+    try:
+        s.goto("?demo=1", "#/")
+        s.page.wait_for_selector("#home-steps > li button", timeout=TIMEOUT)
+        s.page.wait_for_timeout(1500)
+        assert s.page.evaluate(JR_IDX) == 0
+        s.page.evaluate("() => document.querySelector('#home-journey').scrollIntoView()")
+        s.page.wait_for_timeout(300)
+        assert s.page.evaluate(JR_IDX) == 0 and s.page.locator("#home-steps > li").nth(0).locator("a").is_visible()
+        s.check_clean()
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("width,height", [(1440, 900), (1280, 800), (1024, 768), (768, 1024), (375, 812)])
+def test_journey_chips_do_not_overlap_window_content(browser, server, width, height):  # noqa: F811
+    """Плашки «итог / CAGR / просадка» лежат вне окна: bounding-box не пересекает окно и ни один значимый элемент экрана, у плашек один размер."""
+    s = Session(browser, server, live=False, width=width)
+    try:
+        page = _open(s)
+        page.evaluate("() => window.scrollTo(0, document.querySelector('#home-journey').getBoundingClientRect().top + scrollY)")
+        js = _rect_js()
+        sig = "#jr-stage .kpi, #jr-stage table, #jr-stage .chart, #jr-stage .plot, #jr-stage .end, #jr-stage .tip, #jr-stage .dd-cap, #jr-stage .sct, #jr-stage .big, #jr-stage .pill, #jr-stage .kb-f, #jr-stage .kb-m, #jr-stage li, #jr-stage .params, #jr-stage .filters"
+        for i in range(6):
+            page.evaluate(f"() => {{ document.querySelectorAll('#home-steps > li > button')[{i}].click(); }}")
+            page.wait_for_timeout(150)
+            chips = page.evaluate(js, "#jr-c1, #jr-c2")
+            win = page.evaluate(js, "#home-journey .jwin")[0]
+            dk = page.evaluate(js, "#home-journey .dk")[0]
+            assert len(chips) == 2 and abs(chips[0]["w"] - chips[1]["w"]) <= 1 and abs(chips[0]["h"] - chips[1]["h"]) <= 1, chips
+            for c in chips:
+                assert not _hit(c, win), (i, c, win)
+                assert c["l"] >= dk["l"] - 0.5 and c["r"] <= dk["r"] + 0.5 and c["b"] <= dk["b"] + 0.5, (i, c, dk)   # внутри тёмной карточки
+                assert not any(_hit(c, r) for r in page.evaluate(js, sig)), i
+            txt = page.evaluate("() => [...document.querySelectorAll('#jr-c1, #jr-c2')].every((e) => [...e.children].every((c) => c.scrollWidth <= c.clientWidth + 1))")
+            assert txt, (i, "текст плашки обрезан")
+        s.check_clean()
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("width", [1440, 1280])
+def test_phone_overlaps_window_corner_but_not_content(browser, server, width):  # noqa: F811
+    s = Session(browser, server, live=False, width=width)
+    try:
+        page = _open(s)
+        js = _rect_js()
+        ph = page.evaluate(js, ".phone")[0]
+        win = page.evaluate(js, "#hero-show .win")[0]
+        ox = min(ph["r"], win["r"]) - max(ph["l"], win["l"])
+        oy = min(ph["b"], win["b"]) - max(ph["t"], win["t"])
+        assert 40 <= ox <= 70 and 20 <= oy <= 80, (ox, oy)   # заходит на правый нижний угол окна
+        for _ in range(7):   # во всех положениях курсора: плитки, шапка окна и курсор телефон не закрывает
+            for r in page.evaluate(js, "#hero-scr .ov-t, #hero-show .wbar, #hero-scr .ov-cur"):
+                assert not _hit(ph, r), (ph, r)
+            page.wait_for_timeout(1000)
+        for sel in ("#hero-show .win", ".phone"):
+            r = page.evaluate(js, sel)[0]
+            assert r["l"] >= 0 and r["r"] <= width and r["b"] <= page.evaluate("() => document.querySelector('#home-hero').getBoundingClientRect().bottom"), (sel, r)
+        s.check_clean()
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("width", [1280, 1024, 768, 375])
+def test_hero_has_no_floating_chips_over_window(browser, server, width):  # noqa: F811
+    """В герое поверх окна и плиток нет плавающих плашек: единственный элемент поверх — телефон (виден от 1280), курсор лежит внутри окна."""
+    s = Session(browser, server, live=False, width=width)
+    try:
+        page = _open(s)
+        assert page.locator("#home-hero .jc, #home-hero .fchip").count() == 0
+        win = page.evaluate(_rect_js(), "#hero-show .win")[0]
+        over = page.evaluate("""() => [...document.querySelectorAll('#hero-show *')].filter((e) => !e.closest('.win') && !e.closest('.phone') && e.closest('#hero-show') !== e
+            && getComputedStyle(e).position === 'absolute').length""")
+        assert over == 0
+        phone_vis = page.evaluate("() => getComputedStyle(document.querySelector('.phone')).display !== 'none'")
+        assert phone_vis == (width >= 1280)
+        s.check_clean()
+    finally:
+        s.close()
+
+
+def _lum(c):
+    f = lambda v: (v / 255 / 12.92) if v / 255 <= 0.03928 else (((v / 255) + 0.055) / 1.055) ** 2.4  # noqa: E731
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+
+
+@pytest.mark.parametrize("width", [1024, 1440, 1920])
+def test_hero_text_contrast_with_original_gradient(browser, server, width):  # noqa: F811
+    """Контраст текста героя по пикселям (фон под текстом при скрытом тексте) ≥ 4,5; город справа остаётся виден (правый край фото почти не затемнён)."""
+    s = Session(browser, server, live=False, width=width)
+    try:
+        page = _open(s)
+        page.wait_for_function("() => document.querySelector('#home-hero img.hx-photo')?.complete", timeout=TIMEOUT)
+        page.evaluate("() => document.querySelector('#home-hero').style.setProperty('--probe', '1')")
+        boxes = page.evaluate("""() => [...document.querySelectorAll('#home-hero .hx-copy h1, #home-hero .hx-lead, #home-hero .ticks li, #home-hero .hx-eyebrow')].map((e) => {
+            const r = e.getBoundingClientRect(); const rg = document.createRange(); rg.selectNodeContents(e); const rr = rg.getBoundingClientRect();
+            return {l: rr.left, t: rr.top - scrollY, r: rr.right, b: rr.bottom - scrollY, color: getComputedStyle(e).color}; })""")
+        page.add_style_tag(content="#home-hero .hx-copy, #home-hero .hx-show, #hero-show, .hx-hero-grid { visibility: hidden !important; }")
+        page.evaluate("() => window.scrollTo(0, 0)")
+        from PIL import Image
+        import io
+        img = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+        worst = 99.0
+        for b in boxes:
+            if b["t"] < 0 or b["b"] > page.viewport_size["height"]:
+                continue
+            fg = [int(x) for x in b["color"][b["color"].index("(") + 1:-1].split(",")[:3]]
+            for x in range(int(b["l"]), int(b["r"]), 8):
+                for y in range(int(b["t"]), int(b["b"]), 6):
+                    bg = img.getpixel((x, y))
+                    l1, l2 = _lum(fg), _lum(bg)
+                    worst = min(worst, (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05))
+        assert worst >= 4.5, worst
+        px = img.getpixel((width - 20, 380))
+        assert max(px) > 40, px   # справа город не залит тёмным
+        s.check_clean()
+    finally:
+        s.close()
