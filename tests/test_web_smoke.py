@@ -206,7 +206,7 @@ def test_demo_home(demo):
     assert page.locator("#home-compare #cmp-a").is_visible() and page.locator("#home-pairs button.pair").count() >= 3
     assert page.locator("#home-popular li").count() >= 10
     cta = page.evaluate("() => [...document.querySelectorAll('#home-next a.nx')].map((a) => a.getAttribute('href'))")
-    assert cta == ["#/portfolios/lazy", "#/screener/stocks", "#/my"], cta
+    assert cta == ["#/portfolios/lazy", "#/screener/stocks", "#/my", "#/learn", "#/simulator", "#/budget"], cta
     assert page.locator("#tool-nav").is_hidden()
     assert page.locator(".ai-fab").is_visible(), "кнопка «Спросить ИИ» видна и на главной"
     assert page.locator("#engine-banner .notice-error").count() == 0, page.locator("#engine-banner").inner_text()
