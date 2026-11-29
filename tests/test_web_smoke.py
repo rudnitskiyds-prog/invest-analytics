@@ -197,16 +197,15 @@ def test_demo_home(demo):
     # 2–10 блоки по порядку (подвал — после main)
     order = page.evaluate("() => [...document.querySelectorAll('#panel-home > *')].map((e) => e.id || (e.querySelector('[id^=home-]') || e).id)")
     assert order == ["home-hero", "home-tape", "home-facts", "home-journey", "home-strategies", "home-corr-block", "home-compare-block",
-                     "home-pop-block", "home-idx", "home-next"], order
+                     "home-pop-block", "home-idx"], order
     assert page.locator("footer").count() >= 1, "нет подвала"
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
-    assert page.locator("#home-steps > li").count() == 6
+    assert page.locator("#home-covers a.cv").count() == 6 and page.locator("#home-hero #hero-fit > div").count() == 6
     assert page.locator("#panel-home .divers a[href='#/tools/frontier']").count() == 1
     assert page.locator("#panel-home .divers a[href='#/tools/backtest']").count() == 1
     assert page.locator("#home-compare #cmp-a").is_visible() and page.locator("#home-pairs button.pair").count() >= 3
     assert page.locator("#home-popular li").count() >= 10
-    cta = page.evaluate("() => [...document.querySelectorAll('#home-next a.nx')].map((a) => a.getAttribute('href'))")
-    assert cta == ["#/portfolios/lazy", "#/screener/stocks", "#/my", "#/blog", "#/simulator", "#/budget"], cta
+    assert page.locator("#home-next").count() == 0, "«Куда дальше» удалён"
     assert page.locator("#tool-nav").is_hidden()
     assert page.locator(".ai-fab").is_visible(), "кнопка «Спросить ИИ» видна и на главной"
     assert page.locator("#engine-banner .notice-error").count() == 0, page.locator("#engine-banner").inner_text()
@@ -230,16 +229,15 @@ def test_demo_home_strategies_strip(demo):
 
 
 def test_demo_home_journey(demo):
-    """«От идеи до портфеля»: 6 шагов с номерами; реальные разделы ведут в свои маршруты, два условных — «Скоро» и в заглушки, «Блог» — настоящий раздел."""
+    """«От идеи до портфеля»: шесть плиток-обложек по порядку шагов; реальные разделы ведут в свои маршруты, два условных — «Скоро» и в заглушки, «Блог» — готовый раздел."""
     demo.goto("?demo=1")
     page = demo.page
-    page.wait_for_selector("#home-steps > li", timeout=TIMEOUT)
-    steps = page.evaluate("""() => [...document.querySelectorAll('#home-steps > li')].map((li) => ({
-        n: li.querySelector('.n').textContent, name: li.querySelector('.tt b').childNodes[0].textContent,
-        soon: !!li.querySelector('.badge-soon'), href: li.querySelector('.jmore a').getAttribute('href')}))""")
-    assert [x["n"] for x in steps] == ["01", "02", "03", "04", "05", "06"], steps
-    assert [x["href"] for x in steps] == ["#/blog", "#/simulator", "#/tools/backtest", "#/screener/stocks", "#/my", "#/budget"], steps
-    assert [x["soon"] for x in steps] == [False, True, False, False, False, True], steps
+    page.wait_for_selector("#home-covers a.cv", timeout=TIMEOUT)
+    tiles = page.evaluate("""() => [...document.querySelectorAll('#home-covers a.cv')].map((a) => ({
+        name: a.querySelector('.cv-t b').textContent, soon: !!a.querySelector('.badge-soon'), href: a.getAttribute('href')}))""")
+    assert [x["name"] for x in tiles] == ["Блог", "Симулятор инвестиций", "Бэктест", "Скринеры", "Мой портфель", "Учёт расходов"], tiles
+    assert [x["href"] for x in tiles] == ["#/blog", "#/simulator", "#/tools/backtest", "#/screener/stocks", "#/my", "#/budget"], tiles
+    assert [x["soon"] for x in tiles] == [False, True, False, False, False, True], tiles
     demo.check_clean()
 
 
@@ -595,9 +593,8 @@ def test_live_home_leaders_and_search(live):
     page = live.page
     assert live.hash() == "#/"
     assert page.locator("#demo-banner").is_hidden()
-    # «Лидеры рейтинга» — экран «Скринеры» в окне героя (топ-5 акций по symbol_stats)
-    page.wait_for_function("() => [...document.querySelectorAll('#hero-scr .ov-rank li')].some((r) => r.textContent.includes('LKOH'))", timeout=TIMEOUT)
-    assert "LKOH" in page.locator("#hero-scr .ov-sc").text_content(), page.locator("#hero-scr").text_content()[:500]
+    # «Лидеры рейтинга» — экран «Скринеры» в слайдшоу героя (топ-5 акций по symbol_stats)
+    page.wait_for_function("() => document.querySelector('#hero-fit > div:nth-child(4)')?.textContent.includes('LKOH')", timeout=TIMEOUT)
     # поиск в шапке: подсказки ISS, выбор стрелкой и Enter -> страница бумаги
     page.locator("#nav-search").fill("сбер")
     page.wait_for_selector(".search-list:not([hidden]) .search-opt", timeout=TIMEOUT)
@@ -747,7 +744,7 @@ _WIDE_JS = ("() => [...document.querySelectorAll('body *')].filter((e) => { cons
     (False, "#/compare?a=MCFTR&b=GOLD_CBR", "#compare-out table"),
     (False, "#/docs", None), (False, "#/screener/stocks", "#screener-root table"),
     (False, "#/portfolios/lazy", "#portfolios-root table"), (False, "#/portfolio/lazy-plus", "#portfolios-root canvas"),
-    (True, "#/", "#hero-scr .ov-rank li"), (True, "#/screener/stocks", "#screener-root table"),
+    (True, "#/", "#hero-fit .kb-f"), (True, "#/screener/stocks", "#screener-root table"),
     (True, "#/symbol/SBER", None), (True, "#/symbol/SU26238RMFS4", None),
 ])
 def test_mobile_375_no_horizontal_scroll(browser, server, live_mode, hash_, ready):
