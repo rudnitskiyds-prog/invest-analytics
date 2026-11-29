@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildComparison, yieldToMaturity, loadComparisonInstrument } from '../../web/lib/compare.js';
+import { buildComparison, yieldToMaturity, loadComparisonInstrument, rankExtremes } from '../../web/lib/compare.js';
 import { close, routeFetch } from './_helpers.mjs';
 
 test('три бумаги: выплаты реинвестируются, YTD использует декабрь даже при позднем начале графика', () => {
@@ -16,9 +16,18 @@ test('три бумаги: выплаты реинвестируются, YTD и
   assert.deepEqual(common, dates.slice(1));
   assert.deepEqual(rows.map((r) => r.series.values[0]), [100, 100, 100]);
   assert.deepEqual(rows.map((r) => [r.dividends, r.coupons]), [[1, null], [null, 5], [null, null]]);
+  assert.deepEqual(rows[0].dividendHistory, { dates: [february], values: [1] });
+  assert.deepEqual(rows[1].couponHistory, { dates: [february], values: [5] });
   close(rows[0].ytd, 100 / 90 - 1, 1e-12, 'полный YTD с дивидендами');
   close(rows[1].ytd, 995 / 980 - 1, 1e-12, 'полный YTD с купонами');
   close(rows[2].ytd, 0.10, 1e-12, 'готовый ряд индекса');
+});
+
+test('подсветка учитывает направление, ничьи и отсутствие данных', () => {
+  assert.deepEqual(rankExtremes([-0.42, -0.20, -0.20, null], 1), ['worst', 'best', 'best', null]);
+  assert.deepEqual(rankExtremes([0.2, 0, NaN, 0.5], -1), [null, 'best', null, 'worst']);
+  assert.deepEqual(rankExtremes([0, 0, null], -1), [null, null, null]);
+  assert.deepEqual(rankExtremes([null, 10], 1), [null, null]);
 });
 
 test('без базы прошлого года или при неизвестной выплате YTD не подставляется', () => {

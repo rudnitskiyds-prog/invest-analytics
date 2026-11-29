@@ -5,12 +5,14 @@ import { comparePriceSeries, periodStart, totalReturn, totalReturnSeries } from 
 import { fetchSecurityInfo, loadCoupons, loadDividends } from './symbol.js';
 import { normalizeCurrency } from './quotes.js';
 import { xirr } from './backtest.js';
+import { BOND_TYPES, COLUMNS, loadScreener } from './screener.js';
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 const positive = (x) => finite(x) && x > 0;
 const within = (items, start, end) => items.filter(({ date }) => date > start && date <= end);
 const amountsKnown = (items) => items.every(({ value }) => finite(value) && value >= 0);
 const sum = (items) => items.reduce((total, item) => total + item.value, 0);
+const SCREENER_KIND = { share: 'stocks', fund: 'funds', bond: 'bonds' };
 
 async function dividendHistory(key, base, fetchImpl) {
   const registered = await loadDividends(key, { base, fetchImpl });
@@ -46,10 +48,13 @@ async function bondValuations(key, info, amortizations, from, till, fetchImpl) {
 
 /** ISS и T-Invest загружаются отдельно от цен: отсутствие выплат не скрывает ценовую историю. */
 export async function loadComparisonInstrument(key, close, from, till, { base, fetchImpl, demo = false } = {}) {
-  const instrument = { key, price: close, kind: 'series', flows: [], warning: null };
+  const instrument = { key, price: close, kind: 'series', flows: [], warning: null, screenerKind: null };
   if (demo || INDEX_KEYS.has(key) || key in CBR_FILES || key in CHAIN_SWITCH) return instrument;
+  instrument.screenerKind = undefined;
   try {
     const info = await fetchSecurityInfo(key, { fetchImpl, includeIssuer: false });
+    instrument.info = info;
+    instrument.screenerKind = SCREENER_KIND[info.cls] ?? (info.cls ? null : undefined);
     if (info.cls === 'bond') {
       instrument.kind = 'bond';
       instrument.flows = null;
@@ -72,7 +77,7 @@ export async function loadComparisonInstrument(key, close, from, till, { base, f
       instrument.kind = 'share';
       instrument.flows = null;
       const dividends = await dividendHistory(key, base, fetchImpl);
-      instrument.flows = dividends.map((p) => ({ date: p.exDate, value:
+      instrument.flows = dividends.map((p) => ({ date: p.exDate, paymentDate: p.paymentDate, value:
         normalizeCurrency(p.currency) === 'RUB' && normalizeCurrency(info.currency) === 'RUB' ? p.value : null }));
     }
   } catch {
@@ -80,6 +85,46 @@ export async function loadComparisonInstrument(key, close, from, till, { base, f
     instrument.warning = 'Данные о выплатах или НКД недоступны. Показана ценовая динамика.';
   }
   return instrument;
+}
+
+function screenerFallback(instrument) {
+  const { info, key } = instrument;
+  const name = info?.name && info.name !== key ? info.name : null;
+  if (instrument.screenerKind !== 'bonds') return { name };
+  return {
+    name, type: BOND_TYPES[info?.board], face_currency: info?.currency ? normalizeCurrency(info.currency) : null,
+    coupon_pct: finite(info?.couponPercent) ? info.couponPercent / 100 : null,
+    maturity_date: info?.matDate, offer_date: info?.offerDate, listing_level: info?.listLevel,
+  };
+}
+
+/** Срезы скринеров для выбранных бумаг. Нераспознанный тикер ищем по имеющимся справочникам. */
+export async function loadComparisonDetails(instruments, options = {}) {
+  const kinds = Object.keys(COLUMNS).filter((kind) => instruments.some((i) => i.screenerKind === kind || i.screenerKind === undefined));
+  const data = await Promise.all(kinds.map((kind) => loadScreener(kind, options)));
+  const discovered = new Set();
+  return data.flatMap(({ columns, rows, updated, source }, index) => {
+    const kind = kinds[index], byKey = new Map(rows.map((r) => [r.secid.toUpperCase(), r]));
+    const selected = instruments.flatMap((i) => {
+      const snapshot = byKey.get(i.key);
+      if (i.screenerKind !== kind && (i.screenerKind !== undefined || !snapshot || discovered.has(i.key))) return [];
+      discovered.add(i.key);
+      const available = Object.entries(snapshot ?? {}).filter(([, value]) => value != null && value !== '');
+      return [{ key: i.key, ...screenerFallback(i), ...Object.fromEntries(available) }];
+    });
+    const metrics = columns.filter(({ key }) => key !== 'secid' && selected.some((row) => row[key] != null && row[key] !== ''));
+    return selected.length && metrics.length ? [{ kind, rows: selected, columns: metrics, updated, source }] : [];
+  });
+}
+
+/** Отметки крайних сопоставимых значений. Совпадающие крайние значения имеют одинаковую отметку. */
+export function rankExtremes(values, direction) {
+  const comparable = values.filter(finite);
+  const min = Math.min(...comparable), max = Math.max(...comparable);
+  if (!direction || comparable.length < 2 || min === max) return values.map(() => null);
+  const best = direction > 0 ? max : min;
+  const worst = direction > 0 ? min : max;
+  return values.map((v) => v === best ? 'best' : v === worst ? 'worst' : null);
 }
 
 /** XIRR покупки по грязной цене, будущих купонов и возврата номинала. */
@@ -114,6 +159,17 @@ function payoutTotal(schedule, start, end) {
   return amountsKnown(events) ? sum(events) : null;
 }
 
+function payoutCalendar(schedule, start, end) {
+  const byDate = new Map();
+  for (const event of within(schedule ?? [], start, end)) {
+    const date = event.paymentDate ?? event.date;
+    if (date <= start || date > end || !positive(event.value)) continue;
+    byDate.set(date, (byDate.get(date) ?? 0) + event.value);
+  }
+  const dates = [...byDate.keys()].sort();
+  return { dates, values: dates.map((date) => byDate.get(date)) };
+}
+
 /** График общего периода и показатели выплат. YTD использует закрытие в декабре прошлого года. */
 export function buildComparison(instruments, from, till) {
   const aligned = comparePriceSeries(...instruments.map((i) => sliceSeries(i.price, from, till)));
@@ -132,6 +188,8 @@ export function buildComparison(instruments, from, till) {
       dividends: i.kind === 'share' ? payoutTotal(i.flows, start, end) : null,
       coupons: payoutTotal(i.schedule?.coupons, start, end),
       amortizations: payoutTotal(i.schedule?.amortizations, start, end),
+      dividendHistory: payoutCalendar(i.kind === 'share' ? i.flows : null, start, end),
+      couponHistory: payoutCalendar(i.schedule?.coupons, start, end),
       warning: i.warning || (!complete ? 'Часть выплат недоступна в валюте расчёта. Показана ценовая динамика.' : null),
     };
   });
