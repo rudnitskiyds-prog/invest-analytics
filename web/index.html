@@ -39,6 +39,7 @@
           </button>
           <ul class="nav-sub" id="nav-tools">
             <li><a href="#/tools/backtest">Бэктест</a></li>
+            <li><a href="#/compare">Сравнение бумаг</a></li>
             <li><a href="#/tools/frontier">Граница Марковица</a></li>
             <li><a href="#/tools/metrics">Коэффициенты бумаги</a></li>
             <li><a href="#/tools">Все инструменты</a></li>
@@ -79,6 +80,7 @@
 
 <nav class="wrap tool-nav" id="tool-nav" aria-label="Инструменты" hidden>
   <a href="#/tools/backtest" data-tool="backtest">Бэктест</a>
+  <a href="#/compare" data-tool="compare">Сравнение бумаг</a>
   <a href="#/tools/frontier" data-tool="frontier">Граница Марковица</a>
   <a href="#/tools/metrics" data-tool="metrics">Коэффициенты бумаги</a>
   <a href="#/tools" class="tool-nav-all">Все инструменты</a>
@@ -184,12 +186,12 @@
   <section class="home-block" aria-labelledby="h-home-cmp">
     <div class="block-head"><h3 id="h-home-cmp" class="block-title">Сравнить <span class="hl">две бумаги</span></h3></div>
     <form class="card cmp-card" id="home-compare" novalidate>
-      <p class="muted cmp-lead">Откроется бэктест «Свой портфель» 50 / 50 с выбранными бумагами: доходность, риск и просадки каждой и смеси.</p>
+      <p class="muted cmp-lead">Сравните доходность, риск и просадки двух бумаг за один и тот же период.</p>
       <div class="cmp-row">
         <div class="field"><label for="cmp-a">Первая бумага</label><input id="cmp-a" type="search" placeholder="Например, SBER" enterkeyhint="next"></div>
         <span class="cmp-vs" aria-hidden="true">vs</span>
         <div class="field"><label for="cmp-b">Вторая бумага</label><input id="cmp-b" type="search" placeholder="Например, GAZP" enterkeyhint="go"></div>
-        <button type="submit" class="btn btn-primary btn-lg">Сравнить</button>
+        <button type="submit" class="btn btn-primary btn-lg" disabled>Сравнить</button>
       </div>
       <p class="status" id="cmp-status" role="status" aria-live="polite"></p>
       <div class="pairs" id="home-pairs"><span class="muted">Популярные пары:</span></div>
@@ -304,6 +306,27 @@
     </div>
   </form>
   <div id="bt-out" class="out"></div>
+</section>
+
+<section class="panel" id="panel-compare" aria-labelledby="h-compare" hidden>
+  <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/tools">Инструменты</a> <span aria-hidden="true">›</span> <span aria-current="page">Сравнение бумаг</span></nav>
+  <div class="panel-head">
+    <h2 id="h-compare">Сравнение двух бумаг</h2>
+    <p class="lead">Историческая динамика каждой бумаги при покупке в начале периода и удержании до его конца.</p>
+  </div>
+  <form id="compare-form" class="card form-card">
+    <div class="form-grid">
+      <div class="field"><label for="compare-a">Первая бумага</label><input id="compare-a" type="search" placeholder="Например, SBER" enterkeyhint="next" required></div>
+      <div class="field"><label for="compare-b">Вторая бумага</label><input id="compare-b" type="search" placeholder="Например, GAZP" enterkeyhint="go" required></div>
+      <div class="field"><label for="compare-from">Начало</label><input id="compare-from" type="date" required></div>
+      <div class="field"><label for="compare-till">Конец</label><input id="compare-till" type="date" required></div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary" id="compare-run" disabled>Сравнить</button>
+      <span class="status" id="compare-status" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+  <div id="compare-out" class="out"></div>
 </section>
 
 <!-- ============================================================ ГРАНИЦА -->

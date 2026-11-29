@@ -908,6 +908,12 @@ export function rebase(series, base = 100) {
   return { dates: series.dates.slice(), cols: Object.fromEntries(Object.entries(series.cols).map(([k, v]) => [k, one(v)])) };
 }
 
+/** Два ряда с одинаковыми датами и базой 100 на первом общем закрытии. */
+export function comparePriceSeries(first, second) {
+  const { dates, x, y } = joinInner(first, second);
+  return [rebase({ dates, values: x }), rebase({ dates, values: y })];
+}
+
 /**
  * Сводная таблица показателей (metrics_table): {rows: ключи по порядку LABELS_RU,
  * cols: имена рядов, data: {имя: MetricsReport}}.

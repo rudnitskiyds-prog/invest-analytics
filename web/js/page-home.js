@@ -11,7 +11,6 @@ import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indi
 import { go, href, symbolHref } from "./router.js";
 import { attachSearch, classLabel, POPULAR } from "./search.js";
 import { isDemo } from "./state.js";
-import { setCustomPortfolio } from "./tab-backtest.js";
 import { loadScreener } from "../lib/screener.js";
 
 const STEPS = [
@@ -115,10 +114,9 @@ function initCompare() {
       return;
     }
     status.textContent = "";
-    setCustomPortfolio({ [x]: 0.5, [y]: 0.5 },
-      `В «Свой портфель» добавлены ${x} и ${y} по 50 %. Нажмите «Посчитать» — в таблице будут доходность, риск и просадки.`);
-    go("/tools/backtest");
+    go("/compare", { a: x, b: y });
   });
+  form.querySelector("button[type=submit]").disabled = false;
   loadLogos().then(() => $("#home-pairs").append(...PAIRS.map(([x, y]) => h("button", {
     type: "button", class: "pair",
     onclick: () => { a.value = x; b.value = y; form.requestSubmit(); },

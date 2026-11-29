@@ -281,17 +281,29 @@ def test_demo_home_popular_with_logos(demo):
     demo.check_clean()
 
 
-def test_demo_home_compare_opens_backtest_5050(demo):
-    demo.goto("?demo=1")
+def test_demo_home_compare_opens_independent_backtest(demo):
+    demo.goto("?demo=1&pfon=1&pf=MCFTR%3A100", "#/")
     page = demo.page
     page.locator("#home-compare button[type=submit]").click()
     assert "обе" in page.locator("#cmp-status").inner_text()
-    page.locator("#home-pairs button.pair", has_text="SBER и GAZP").click()
-    page.wait_for_function("() => location.hash === '#/tools/backtest' && !document.querySelector('#panel-backtest').hidden",
-                           timeout=TIMEOUT)
-    rows = page.evaluate("() => [...document.querySelectorAll('#bt-pf-table tbody tr')].map((tr) =>"
-                         " [...tr.querySelectorAll('input')].map((i) => i.value))")
-    assert [r[:2] for r in rows] == [["SBER", "50"], ["GAZP", "50"]], rows
+    page.locator("#cmp-a").fill("mcftr")
+    page.locator("#cmp-b").fill("gold_cbr")
+    page.locator("#home-compare button[type=submit]").click()
+    page.wait_for_selector("#compare-out table.metrics-table", timeout=TIMEOUT)
+    assert demo.visible_panel() == ["panel-compare"]
+    assert demo.hash().startswith("#/compare?a=MCFTR&b=GOLD_CBR&")
+    assert page.locator("#compare-out thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR"]
+    assert page.locator("#compare-out canvas").count() == 2
+    lines = page.locator("#compare-out canvas").first.evaluate(
+        "(canvas) => Chart.getChart(canvas).data.datasets.map(({label, data}) => [label, data[0]])"
+    )
+    assert lines == [["MCFTR", 100], ["GOLD_CBR", 100]]
+    page.reload()
+    page.wait_for_selector("#compare-out table.metrics-table", timeout=TIMEOUT)
+    assert page.locator("#compare-b").input_value() == "GOLD_CBR"
+    page.locator("#tool-nav a[data-tool=backtest]").click()
+    page.wait_for_selector("#panel-backtest", timeout=TIMEOUT)
+    assert page.locator("#bt-pf-table tbody input").evaluate_all("(inputs) => inputs.map((i) => i.value)") == ["MCFTR", "100"]
     assert page.locator("#bt-pf-on").is_checked()
     demo.check_clean()
 
@@ -300,13 +312,15 @@ def test_live_home_compare_funds_before_board_migration(live):
     live.goto()
     page = live.page
     page.locator("#home-pairs button.pair", has_text="GOLD и LQDT").click()
-    for checkbox in page.locator("#bt-strategies input[type=checkbox]").all():
-        checkbox.uncheck()
-    page.locator("#bt-from").fill("2022-01-31")
-    page.locator("#bt-till").fill("2025-12-31")
-    _rerun(page, "Посчитать", "#bt-out")
-    _assert_table_and_chart(page, "#bt-out", "table.metrics-table")
-    assert "Свой портфель" in page.locator("#bt-out table.metrics-table").inner_text()
+    page.wait_for_selector("#compare-out table.metrics-table", timeout=TIMEOUT)
+    live.iss_calls.clear()
+    page.locator("#compare-from").fill("2022-01-31")
+    page.locator("#compare-till").fill("2025-12-31")
+    _rerun(page, "Сравнить", "#compare-out")
+    _assert_table_and_chart(page, "#compare-out", "table.metrics-table")
+    assert page.locator("#compare-out thead th").all_inner_texts() == ["Показатель", "GOLD", "LQDT"]
+    labels = page.locator("#compare-out canvas").first.evaluate("(canvas) => Chart.getChart(canvas).data.labels")
+    assert labels[0] == "2022-01-31" and labels[-1] == "2025-12-31"
     for ticker in ("GOLD", "LQDT"):
         assert any(f"/boards/TQTF/securities/{ticker}/candles.json" in url for url in live.iss_calls)
         assert not any(f"/boards/TQBR/securities/{ticker}/candles.json" in url for url in live.iss_calls)
@@ -423,7 +437,7 @@ def test_demo_tools_catalog_and_stubs(demo):
     assert demo.visible_panel() == ["panel-tools"]
     assert page.locator("#nav-tools-btn").get_attribute("aria-current") == "page"
     hrefs = page.evaluate("() => [...document.querySelectorAll('#tools-groups a')].map((a) => a.getAttribute('href'))")
-    for h in ("#/tools/backtest", "#/tools/frontier", "#/tools/metrics"):
+    for h in ("#/tools/backtest", "#/tools/frontier", "#/tools/metrics", "#/compare"):
         assert any(x and x.startswith(h) for x in hrefs), f"в каталоге нет ссылки {h}"
 
     for route, panel, nav in (("#/screener/stocks", "screener", "screener"), ("#/screener/funds", "screener", "screener"),
@@ -667,6 +681,7 @@ _WIDE_JS = ("() => [...document.querySelectorAll('body *')].filter((e) => { cons
 
 @pytest.mark.parametrize("live_mode, hash_, ready", [
     (False, "#/", "#home-corr table.heatmap"), (False, "#/tools", None), (False, "#/tools/backtest", "#bt-out table"),
+    (False, "#/compare?a=MCFTR&b=GOLD_CBR", "#compare-out table"),
     (False, "#/docs", None), (False, "#/screener/stocks", "#screener-root table"),
     (False, "#/portfolios/lazy", "#portfolios-root table"), (False, "#/portfolio/lazy-plus", "#portfolios-root canvas"),
     (True, "#/", "#tile-2 .mt-row"), (True, "#/screener/stocks", "#screener-root table"),

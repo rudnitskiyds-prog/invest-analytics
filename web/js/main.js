@@ -4,6 +4,7 @@ import { initAssistant } from "./assistant.js";
 import { applyChartDefaults, registerEntities } from "./charts.js";
 import { $, $$, h, notice } from "./dom.js";
 import { catalogList, engine, entries, loadEngine } from "./engine.js";
+import * as compare from "./page-compare.js";
 import * as home from "./page-home.js";
 import * as indices from "./page-indices.js";
 import * as npf from "./page-npf.js";
@@ -23,7 +24,7 @@ import * as frontier from "./tab-frontier.js";
 import * as method from "./tab-method.js";
 import * as security from "./tab-security.js";
 
-const PAGES = { home, tools, backtest, frontier, security, method, symbol, stub, screener, portfolios, indices, npf, myportfolio, rebalance };
+const PAGES = { home, tools, compare, backtest, frontier, security, method, symbol, stub, screener, portfolios, indices, npf, myportfolio, rebalance };
 const BENCH_KEYS = ["MCFTR", "IMOEX", "MEBCTR", "RGBITR", "RUONIA", "GOLD_CBR"];
 let ready = false;
 let active = null;     // текущий маршрут
@@ -87,7 +88,7 @@ function setupGlobals() {
   bench.value = S.get("bench");
   bench.addEventListener("change", () => {
     S.set({ bench: bench.value });
-    activePage().onGlobalChange();
+    activePage().onGlobalChange?.();
   });
   const freq = $("#g-freq");
   freq.value = S.get("freq");
@@ -97,7 +98,7 @@ function setupGlobals() {
   }
   freq.addEventListener("change", () => {
     S.set({ freq: freq.value });
-    activePage().onGlobalChange();
+    activePage().onGlobalChange?.();
   });
 }
 
