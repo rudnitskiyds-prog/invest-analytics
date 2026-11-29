@@ -1,5 +1,5 @@
-// Мокапы главной. Герой — «обзор платформы»: одна сцена-витрина с плитками всех разделов (overview, TILES) и курсором;
-// блок «От идеи до портфеля» — подробные экраны разделов (SCREENS, JOURNEY), отличающиеся от героя и друг от друга раскладкой.
+// Мокапы главной. Герой — слайдшоу: окно «MacBook» листает экраны шести разделов (SCREENS, JOURNEY: Блог, Симулятор, Бэктест,
+// Скринеры, Мой портфель, Учёт расходов); плитки-обложки блока «От идеи до портфеля» — статичная разметка в index.html.
 // Расчётов нет. Числа бэктеста и скринера — из данных сайта (portfolios.json, symbol_stats.json), как только загружены
 // (V.real.*); остальное — пример (бейдж «пример» в шапке окна). Иконок в мокапах нет: у показателей только подпись и значение. Линии рисуются по готовым рядам из JSON
 // (ряд просадок даёт web/lib/metrics.js); форма масштабируется только для отрисовки.
@@ -194,39 +194,7 @@ const ex = () => `<p class="sr-only">Учёт расходов за месяц: 
 
 export const SCREENS = { bt, sc, pf, kb, sim, ex };
 
-// ---------------------------------------------------------------- герой: обзор платформы (плитки разделов и курсор)
-
-/** Плитки героя по порядку обхода курсором. u — адрес в строке окна; soon — раздел ещё не готов. */
-export const TILES = [
-  { k: "bt", n: "Бэктест", u: "/tools/backtest" }, { k: "sc", n: "Скринеры", u: "/screener/stocks" }, { k: "pf", n: "Мой портфель", u: "/my" },
-  { k: "np", n: "НПФ", u: "/npf" }, { k: "kb", n: "Блог", u: "/blog" }, { k: "sim", n: "Симулятор", u: "/simulator", soon: true },
-  { k: "ex", n: "Учёт расходов", h: "Расходы", u: "/budget", soon: true },
-];
-
-const tile = (t, body) => `<div class="ov-t ov-${t.k}${t.soon ? " is-soon" : ""}" data-name="${t.n}"><span class="ov-h">${t.h || t.n}${t.soon ? '<em class="ov-soon">Скоро</em>' : ""}</span>${body}</div>`;
-const SEG = [[34, 0], [26, -34], [18, -60], [12, -78], [10, -90]].map(([d, o], i) => `<circle cx="21" cy="21" r="15.9" pathLength="100" style="--d:${d};stroke:${DONUT[i]};stroke-dashoffset:${o}"/>`);
-const NPF_ROWS = [["НПФ 1", 100], ["НПФ 2", 89], ["НПФ 3", 88], ["НПФ 4", 85]];   // обезличенный пример: ширина полосы в %
-const BODY = {
-  bt: () => {
-    const g = V.geom || (V.geom = sampleGeom());
-    return `<svg class="ov-ln" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><path d="${g.area}" fill="${P.acc}" fill-opacity=".25"/>
-<path d="${g.main}" fill="none" stroke="${P.blue}" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="${g.ddArea}" fill="${P.coral}" fill-opacity=".55"/></svg>
-<b class="ov-v pos">${esc(V.cagr)}</b>`;
-  },
-  sc: () => `<ul class="ov-rank">${V.stocks.slice(0, 4).map((r) => `<li><span data-logo="${esc(r.t)}" data-kind="share" data-size="16"></span><span class="ov-tk">${esc(r.t)}</span><span class="pill ${r.cagr >= 0 ? "pos" : "neg"}">${esc(signedStr(r.cagr))}</span></li>`).join("")}</ul>`,
-  pf: () => `<svg class="ov-don" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#EEF1F3" stroke-width="7"/><g fill="none" stroke-width="7" transform="rotate(-90 21 21)">${SEG.join("")}</g></svg>`,
-  np: () => `<div class="ov-bars">${NPF_ROWS.map((r) => `<div><span>${r[0]}</span><div class="ov-bar"><i style="--w:${r[1]}%"></i></div></div>`).join("")}</div>`,
-  kb: () => `<div class="ov-covers" aria-hidden="true">${V.blog.length >= 2 ? V.blog.slice(0, 3).map((_, i) => `<span class="ov-cv" data-cover="${i}"></span>`).join("")
-    : '<span class="ov-cv"></span><span class="ov-cv"></span><span class="ov-cv"></span>'}</div>`,
-  sim: () => `<svg class="ov-ln ov-ln-s" viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120 C60 114 90 108 130 96 S200 70 240 56 S330 28 400 8" fill="none" stroke="${P.blue}" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>`,
-  ex: () => `<div class="ov-stack" aria-hidden="true">${EXP.map((r) => `<i style="flex:${r[3]};background:${r[2]}"></i>`).join("")}</div>`,
-};
-
-/** Сцена героя: витрина разделов + курсор с меткой. Курсор двигает page-home.js (по плиткам, в процентах сцены). */
-export const overview = () => `<p class="sr-only">Обзор платформы FinServ, пример: бэктест портфелей, скринеры акций, облигаций и фондов, учёт портфеля, рейтинг НПФ; блог с обзорами рынков и разборами; разделы «Симулятор» и «Учёт расходов» скоро появятся.</p>
-<div class="ov" aria-hidden="true">${TILES.map((t) => tile(t, BODY[t.k]())).join("")}<span class="ov-cur"><svg viewBox="0 0 16 20" width="16" height="20"><path d="M1 1l13 8.5-5.6 1.2L6 17z" fill="#29333A" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="ov-tag"></span></span></div>`;
-
-/** Шесть шагов «От идеи до портфеля». soon — раздел ещё не готов (экран условный). */
+/** Шесть разделов по порядку «пути инвестора»: экраны слайдшоу героя и плитки-обложки. soon — раздел ещё не готов (экран условный). */
 export const JOURNEY = [
   { k: "kb", verb: "Узнать", name: "Блог", open: "Открыть блог", href: "/blog", u: "/blog",
     text: "Обзоры рынков и разборы по финансовой грамотности: коротко, с первичными источниками." },

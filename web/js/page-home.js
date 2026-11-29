@@ -1,5 +1,6 @@
-// Главная FinServ (web/CONTRACT.md, «Главная»): герой с окном продукта, лента котировок, факты, «От идеи до портфеля»,
-// ленты «Готовые стратегии» и «Индексы рынка», корреляции, сравнение двух бумаг, популярные бумаги, «Куда дальше».
+// Главная FinServ (web/CONTRACT.md, «Главная»): герой с окном-слайдшоу экранов шести разделов, лента котировок, факты,
+// «От идеи до портфеля» (плитки-обложки — статичная разметка), ленты «Готовые стратегии» и «Индексы рынка», корреляции,
+// сравнение двух бумаг, популярные бумаги.
 // Расчётов нет: готовые поля файлов сборщика; корреляции и ряд просадок — функции web/lib/metrics.js.
 
 import { DATA_BASE } from "./config.js";
@@ -7,7 +8,7 @@ import { createCycle } from "./cycle.js";
 import { $, h, notice, put } from "./dom.js";
 import { engine } from "./engine.js";
 import { fmtNum, fmtPct, fmtRub } from "./format.js";
-import { btGeom, JOURNEY, overview, SCREENS, signedStr, TILES, V } from "./home-screens.js";
+import { btGeom, JOURNEY, SCREENS, signedStr, V } from "./home-screens.js";
 import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
 import { coverEl, loadBlog } from "./page-blog.js";
 import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indices.js";
@@ -26,7 +27,7 @@ let pricesShown = false;
 let idxShown = false;
 let blogShown = false;
 let heroCycle = null;
-let jrCycle = null;
+let heroPanes = [];
 const rails = {};   // id ленты → обновить состояние стрелок
 
 const reducedMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
@@ -35,12 +36,11 @@ export function init() {
   if (inited) return;
   inited = true;
   attachSearch($("#home-search"), { onPick: (t) => go(`/symbol/${encodeURIComponent(t)}`) });
-  // необязательные картинки (фото героя, обложки «Куда дальше»): нет файла — убираем <img>, остаётся градиент
+  // необязательные картинки (фото героя, обложки плиток): нет файла — убираем <img>, остаётся градиент
   const panel = $("#panel-home");
   panel.addEventListener("error", (e) => { if (e.target.matches?.("img[data-optional]")) e.target.remove(); }, true);
   for (const img of panel.querySelectorAll("img[data-optional][src]")) if (img.complete && !img.naturalWidth) img.remove();
   buildHero();
-  buildJourney();
   $("#home-tape").addEventListener("click", (e) => e.currentTarget.classList.toggle("is-paused"));   // касание: пауза/продолжить
   for (const id of ["home-portfolios", "home-indices"]) rails[id] = setupRail(id);
 
@@ -91,76 +91,42 @@ function countUp(pane) {
   el.raf = requestAnimationFrame(step);
 }
 
-/** Герой — «обзор платформы»: одна сцена с плитками разделов, курсор обходит плитки (в процентах сцены, поэтому не зависит от ширины). */
-function drawHero() {
-  const scr = $("#hero-scr");
-  scr.innerHTML = overview();
-  hydrate(scr);
-  return [...scr.querySelectorAll(".ov-t")];
-}
+/** Ширина, в которой верстаются экраны слайдшоу; в окне героя они масштабируются под его ширину (текст не переносится и не режется). */
+const DESIGN_W = 580;
 
 function buildHero() {
   const root = $("#home-hero");
-  const tiles = drawHero();
-  const meta = (i) => {
-    const ov = $("#hero-scr .ov");
-    const t = ov?.querySelectorAll(".ov-t")[i];
-    if (!ov?.offsetWidth || !t) return;
-    $("#hero-url").textContent = urlOf(TILES[i].u);
-    const cur = ov.querySelector(".ov-cur");
-    const x = (t.offsetLeft + t.offsetWidth * 0.55) / ov.offsetWidth * 100;
-    cur.style.left = `${x.toFixed(1)}%`;
-    cur.style.top = `${((t.offsetTop + t.offsetHeight * 0.55) / ov.offsetHeight * 100).toFixed(1)}%`;
-    cur.classList.toggle("flip", x > 62);   // метка слева от курсора у правого края
-    cur.querySelector(".ov-tag").textContent = TILES[i].n;
+  const fit = $("#hero-fit");
+  const stage = $("#hero-scr");
+  const panes = JOURNEY.map((s) => { const p = paneOf(s.k, s.soon); p.classList.add("s"); p.setAttribute("aria-label", s.name); return p; });
+  fit.replaceChildren(...panes);
+  heroPanes = panes;
+  const buttons = JOURNEY.map((s, i) => h("button", { type: "button", class: "hs-b", "aria-current": "false", "aria-label": `${i + 1}. ${s.name}` }, h("i")));
+  $("#hero-seg").replaceChildren(...buttons);
+  const scale = () => {   // экраны верстаются в DESIGN_W × 322 px (размер и пропорции экрана — в CSS) и вписываются в окно по ширине
+    const k = stage.clientWidth / DESIGN_W;
+    if (k) fit.style.transform = `scale(${k.toFixed(4)})`;
   };
-  heroCycle = createCycle({ root, buttons: tiles, panes: [], toggle: $("#hero-toggle"), onSet: meta });
-  heroCycle.meta = () => meta(heroCycle.index());
-  heroCycle.redraw = () => heroCycle.setButtons(drawHero());
-}
-
-// ---------------------------------------------------------------- «От идеи до портфеля»: шаги и окно выбранного шага
-
-function buildJourney() {
-  const root = $("#home-journey");
-  const buttons = [];
-  const items = JOURNEY.map((s, i) => {
-    const btn = h("button", { type: "button", class: "lr", "aria-current": "false", "aria-controls": `jr-more-${i}` },
-      h("span", { class: "n" }, `0${i + 1}`),
-      h("span", { class: "tt" }, h("small", {}, s.verb),
-        h("b", {}, s.name, s.soon ? h("span", { class: "badge-soon" }, "Скоро") : null)),
-      h("span", { class: "arr", "aria-hidden": "true" }, "→"));
-    buttons.push(btn);
-    return h("li", { class: "step-li" }, btn,
-      h("div", { class: "jmore", id: `jr-more-${i}` }, h("div", {}, h("p", {}, s.text),
-        h("a", { href: href(s.href) }, `${s.open} →`))));
-  });
-  $("#home-steps").replaceChildren(...items);
-  const panes = JOURNEY.map((s) => { const p = paneOf(s.k, s.soon); p.classList.add("s"); return p; });
-  panes.forEach((p, i) => p.setAttribute("aria-label", JOURNEY[i].name));
-  $("#jr-stage").replaceChildren(...panes);
+  new ResizeObserver(scale).observe(stage);
+  scale();
   const meta = (i) => {
-    $("#jr-url").textContent = urlOf(JOURNEY[i].u);
+    $("#hero-url").textContent = urlOf(JOURNEY[i].u);
     countUp(panes[i]);
   };
-  jrCycle = createCycle({ root, buttons, panes, toggle: $("#jr-toggle"), onSet: meta });
-  jrCycle.meta = () => meta(jrCycle.index());
-  jrCycle.panes = panes;
+  heroCycle = createCycle({ root, buttons, panes, toggle: $("#hero-toggle"), onSet: meta });
 }
 
-/** Данные пришли (бэктест / скринер): перерисовать экраны и плитки. */
+/** Данные пришли (бэктест / скринер / блог): перерисовать экраны слайдшоу. */
 function refreshScreens() {
-  heroCycle.redraw();
-  jrCycle.panes.forEach((p, i) => {
+  heroPanes.forEach((p, i) => {
     const soon = JOURNEY[i].soon ? '<span class="soon-flag">Скоро · пример экрана</span>' : "";
     p.innerHTML = SCREENS[JOURNEY[i].k]() + soon;
     hydrate(p);
   });
-  heroCycle.meta();
-  jrCycle.meta();
+  countUp(heroPanes[heroCycle.index()]);
 }
 
-/** Первые три поста блога — на плитку героя и экран шага «Блог» (нет blog.json — запасной экран без фото). */
+/** Первые три поста блога — на экран «Блог» слайдшоу героя (нет blog.json — запасной экран без фото). */
 async function showBlog() {
   blogShown = true;
   const d = await loadBlog();
@@ -294,14 +260,13 @@ function initCompare() {
   }, assetBadge(x, 20), assetBadge(y, 20), h("span", {}, `${x} и ${y}`)))));
 }
 
-const onResize = () => { heroCycle?.meta(); fillTape(); };
+const onResize = () => fillTape();
 
 export function onShow() {
   init();
   window.addEventListener("resize", onResize);
   loadHeroPhoto();
   heroCycle.start();
-  jrCycle.start();
   if (!pfShown) showPortfolios();
   if (!statsShown) showLeaders();
   if (!pricesShown) showPrices();
@@ -325,7 +290,6 @@ function loadHeroPhoto() {
 export function onHide() {
   window.removeEventListener("resize", onResize);
   heroCycle?.stop();
-  jrCycle?.stop();
 }
 
 // ---------------------------------------------------------------- общие мелочи
