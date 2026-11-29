@@ -291,7 +291,7 @@ def test_demo_home_compare_opens_independent_backtest(demo):
     page.locator("#home-compare button[type=submit]").click()
     page.wait_for_selector("#compare-out table.metrics-table", timeout=TIMEOUT)
     assert demo.visible_panel() == ["panel-compare"]
-    assert demo.hash().startswith("#/compare?a=MCFTR&b=GOLD_CBR&")
+    assert demo.hash().startswith("#/compare?s=MCFTR%2CGOLD_CBR&")
     assert page.locator("#compare-out thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR"]
     assert page.locator("#compare-out canvas").count() == 2
     lines = page.locator("#compare-out canvas").first.evaluate(
@@ -300,7 +300,17 @@ def test_demo_home_compare_opens_independent_backtest(demo):
     assert lines == [["MCFTR", 100], ["GOLD_CBR", 100]]
     page.reload()
     page.wait_for_selector("#compare-out table.metrics-table", timeout=TIMEOUT)
-    assert page.locator("#compare-b").input_value() == "GOLD_CBR"
+    assert page.locator("#compare-tickers input").nth(1).input_value() == "GOLD_CBR"
+    page.get_by_role("button", name="+ Добавить бумагу").click()
+    page.locator("#compare-tickers input").nth(2).fill("RGBITR")
+    _rerun(page, "Сравнить", "#compare-out")
+    assert page.locator("#compare-out thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR", "RGBITR"]
+    page.reload()
+    page.wait_for_selector("#compare-out table.metrics-table", timeout=TIMEOUT)
+    assert page.locator("#compare-tickers input").nth(2).input_value() == "RGBITR"
+    page.get_by_role("button", name="Удалить бумагу 3").click()
+    _rerun(page, "Сравнить", "#compare-out")
+    assert page.locator("#compare-out thead th").all_inner_texts() == ["Показатель", "MCFTR", "GOLD_CBR"]
     page.locator("#tool-nav a[data-tool=backtest]").click()
     page.wait_for_selector("#panel-backtest", timeout=TIMEOUT)
     assert page.locator("#bt-pf-table tbody input").evaluate_all("(inputs) => inputs.map((i) => i.value)") == ["MCFTR", "100"]
@@ -324,6 +334,25 @@ def test_live_home_compare_funds_before_board_migration(live):
     for ticker in ("GOLD", "LQDT"):
         assert any(f"/boards/TQTF/securities/{ticker}/candles.json" in url for url in live.iss_calls)
         assert not any(f"/boards/TQBR/securities/{ticker}/candles.json" in url for url in live.iss_calls)
+    live.check_clean()
+
+
+def test_live_compare_income_and_yields(live):
+    page = live.page
+    page.route("**/public/data/dividends.json", lambda r: r.fulfill(json={"data": {"SBER": [
+        {"record_date": "2025-06-10", "value": 20, "currency": "RUB"},
+        {"record_date": "2025-07-10", "value": 30, "currency": "RUB", "cancelled": True},
+    ]}}))
+    live.goto("", "#/compare?s=SBER%2CSU26238RMFS4%2CLQDT&from=2025-02-03&till=2025-12-31")
+    table = page.locator("#compare-out table.metrics-table")
+    table.wait_for()
+    assert table.locator("thead th").all_inner_texts() == ["Показатель", "SBER", "SU26238RMFS4", "LQDT"]
+    cells = lambda label: table.get_by_role("row", name=re.compile(label)).locator("td").all_inner_texts()
+    assert cells("Дивиденды за период") == ["20,00 ₽", "—", "0,00 ₽"]
+    assert cells("Купоны за период")[1] == "70,80 ₽"
+    assert all("%" in value for value in cells("YTD"))
+    ytm = cells("YTM")
+    assert ytm[0] == ytm[2] == "—" and "%" in ytm[1]
     live.check_clean()
 
 

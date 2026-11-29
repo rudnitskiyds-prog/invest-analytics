@@ -115,7 +115,7 @@ async function issuerOf(secid, fetchImpl) {
  * couponPercent — % годовых (как в ISS), couponPeriod — дней, faceValue — в валюте номинала.
  * firstTradeDate — самая ранняя history_from среди режимов того же рынка, что основной.
  */
-export async function fetchSecurityInfo(secid, { fetchImpl } = {}) {
+export async function fetchSecurityInfo(secid, { fetchImpl, includeIssuer = true } = {}) {
   const id = String(secid || '').trim().toUpperCase();
   const url = `${ISS_BASE}/securities/${encodeURIComponent(id)}.json?` + qs({ 'iss.meta': 'off', 'iss.only': 'description,boards' });
   const data = await getCached(url, fetchImpl);
@@ -132,7 +132,7 @@ export async function fetchSecurityInfo(secid, { fetchImpl } = {}) {
     if (h && (!firstTrade || h < firstTrade)) firstTrade = h;
   }
   const freq = pos(d.COUPONFREQUENCY);
-  const issuer = await issuerOf(id, fetchImpl);
+  const issuer = includeIssuer ? await issuerOf(id, fetchImpl) : null;
   return {
     secid: id,
     name: d.NAME || d.SHORTNAME || id,

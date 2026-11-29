@@ -114,7 +114,7 @@ function initCompare() {
       return;
     }
     status.textContent = "";
-    go("/compare", { a: x, b: y });
+    go("/compare", { s: [x, y].join(",") });
   });
   form.querySelector("button[type=submit]").disabled = false;
   loadLogos().then(() => $("#home-pairs").append(...PAIRS.map(([x, y]) => h("button", {

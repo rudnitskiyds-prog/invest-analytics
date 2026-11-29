@@ -12,7 +12,7 @@ import * as S from "./state.js";
 export const ROUTES = [
   { re: /^\/$/, page: "home", panel: "home", nav: "home", title: "Главная" },
   { re: /^\/tools$/, page: "tools", panel: "tools", nav: "tools", title: "Инструменты" },
-  { re: /^\/compare$/, page: "compare", panel: "compare", nav: "tools", tool: "compare", title: "Сравнение двух бумаг" },
+  { re: /^\/compare$/, page: "compare", panel: "compare", nav: "tools", tool: "compare", title: "Сравнение бумаг" },
   { re: /^\/tools\/backtest$/, page: "backtest", panel: "backtest", nav: "tools", tool: "backtest", paramsScope: "all", title: "Бэктест портфелей" },
   { re: /^\/tools\/frontier$/, page: "frontier", panel: "frontier", nav: "tools", tool: "frontier", paramsScope: "all", title: "Граница Марковица" },
   { re: /^\/tools\/metrics$/, page: "security", panel: "security", nav: "tools", tool: "metrics", paramsScope: "all", title: "Коэффициенты бумаги" },

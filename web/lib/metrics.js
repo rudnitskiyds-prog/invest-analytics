@@ -908,10 +908,13 @@ export function rebase(series, base = 100) {
   return { dates: series.dates.slice(), cols: Object.fromEntries(Object.entries(series.cols).map(([k, v]) => [k, one(v)])) };
 }
 
-/** Два ряда с одинаковыми датами и базой 100 на первом общем закрытии. */
-export function comparePriceSeries(first, second) {
-  const { dates, x, y } = joinInner(first, second);
-  return [rebase({ dates, values: x }), rebase({ dates, values: y })];
+/** Ряды сравнения на пересечении дат, начало каждого приведено к 100. */
+export function comparePriceSeries(...series) {
+  if (!series.length) return [];
+  const byDate = series.map((s) => new Map(s.dates.flatMap((date, i) =>
+    Number.isFinite(s.values[i]) ? [[date, s.values[i]]] : [])));
+  const dates = series[0].dates.filter((date) => byDate.every((m) => m.has(date)));
+  return byDate.map((m) => rebase({ dates, values: dates.map((date) => m.get(date)) }));
 }
 
 /**

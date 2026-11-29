@@ -199,12 +199,16 @@ def _history(secid: str, q: dict) -> dict:
     start = int(q.get("start") or 0)
     part = df.iloc[start:start + PAGE_HISTORY]
     rows = [(secid, d.date().isoformat(), r.open, r.high, r.low, r.close) for d, r in part.iterrows()]
-    return {"history": block(["SECID", "TRADEDATE", "OPEN", "HIGH", "LOW", "CLOSE"], rows),
+    cols = ["SECID", "TRADEDATE", "OPEN", "HIGH", "LOW", "CLOSE"]
+    if SECURITIES[secid]["cls"] == "bond":
+        cols += ["FACEVALUE", "ACCINT", "FACEUNIT", "CURRENCYID"]
+        rows = [(*r, 1000, d.day / 2, "SUR", "SUR") for r, d in zip(rows, part.index)]
+    return {"history": block(cols, rows),
             "history.cursor": block(["INDEX", "TOTAL", "PAGESIZE"], [(start, len(df), PAGE_HISTORY)])}
 
 
 def _bondization(secid: str, q: dict) -> dict:
-    dates = pd.date_range("2021-11-17", "2041-05-15", freq="182D")
+    dates = pd.date_range("2021-11-17", "2041-05-15", freq="182D").union(pd.DatetimeIndex(["2041-05-15"]))
     rows = [(secid, d.date().isoformat(), 35.4, 35.4, 7.1) for d in dates]
     start = int(q.get("start") or 0)
     lim = int(q.get("limit") or 100)
@@ -255,6 +259,12 @@ def respond(url: str):
     m = re.fullmatch(r"/iss/history/engines/stock/markets/index/securities/([^/]+)\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, _history(m.group(1), q)
+    m = re.fullmatch(r"/iss/history/engines/stock/markets/bonds/boards/[^/]+/securities/([^/]+)\.json", path)
+    if m and m.group(1) in SECURITIES:
+        return 200, _history(m.group(1), q)
+    m = re.fullmatch(r"/iss/securities/([^/]+)/dividends\.json", path)
+    if m and m.group(1) in SECURITIES:
+        return 200, {"dividends": block(["secid", "registryclosedate", "value", "currencyid"], [])}
     m = re.fullmatch(r"/iss/statistics/engines/stock/markets/bonds/bondization/([^/]+)\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, _bondization(m.group(1), q)
