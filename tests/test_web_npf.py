@@ -1,6 +1,5 @@
 """Смоук-тесты страницы «НПФ» (#/npf, web/CONTRACT.md). Живая сессия harness (tests/test_web_smoke.py),
-данные — настоящие public/data/npf/ через статический сервер; сети нет. Эталон «активы под наблюдением» — из исходного
-приложения (то же число проверяет tests/web/npf.test.mjs: резервы, отчёты о структуре, март 2026)."""
+данные — настоящие public/data/npf/ через статический сервер; сети нет."""
 from __future__ import annotations
 
 import json
@@ -9,7 +8,7 @@ import re
 from tests.test_web_smoke import IDLE, TIMEOUT, Session, browser, live, server  # noqa: F401  (фикстуры)
 
 BAD = re.compile(r"\b(NaN|undefined|null|Infinity)\b")
-AUM_REF = "2 222 238 482 760,82"   # ₽, резервы · отчёты о структуре · мар 2026
+RESERVES_REF = "3 166 787 773 734,94"   # ₽, итог отчётности Банка России на 31.03.2026
 
 
 def _norm(s: str) -> str:
@@ -51,12 +50,13 @@ def test_npf_market_default_and_reference_kpi(live):
     assert page.locator("#npf-src-struct").get_attribute("aria-pressed") == "true"
     assert page.locator("#npf-tab-market").get_attribute("aria-selected") == "true"
     assert page.locator("#npf-pane").get_attribute("aria-labelledby") == "npf-tab-market"
-    # эталон: март 2026
+    assert page.locator("#npf-m-month").input_value() == "2026-06"
     page.select_option("#npf-m-month", "2026-03")
-    page.wait_for_function("() => document.querySelector('#npf-m-month').value === '2026-03' && document.querySelector('#npf-pane .kpi-sub')?.textContent.includes('2\\u00a0222')", timeout=TIMEOUT)
     k = _kpis(page)
-    assert AUM_REF in k["Активы под наблюдением"], k["Активы под наблюдением"]
-    assert k["Активы под наблюдением"].startswith("2,22 трлн ₽"), k
+    assert RESERVES_REF in k["Пенсионные резервы"], k
+    assert k["Пенсионные резервы"].startswith("3,17 трлн ₽"), k
+    first_in_top = _norm(page.locator("#npf-pane .npf-barrow").first.inner_text())
+    assert "Благосостояние" in first_in_top and "666,5" in first_in_top
     # график, тепловая карта, топ фондов, сортировка
     assert page.locator("#npf-pane canvas").count() == 1
     rows = page.locator("#npf-pane table.npf-heat tbody tr").count()
@@ -135,14 +135,23 @@ def test_npf_search_issuer_and_kind_switch(live):
     # вид средств: накопления и «вместе»
     _tab(page, "Рынок")
     page.wait_for_selector("#npf-pane .kpis", timeout=TIMEOUT)
-    before = _kpis(page)["Активы под наблюдением"]
     page.click("#npf-kind-1")
     page.wait_for_function("() => document.querySelector('#npf-kind-1').getAttribute('aria-pressed') === 'true'", timeout=TIMEOUT)
     assert page.locator("#npf-kind-1").evaluate("(b) => b === document.activeElement")
-    assert _kpis(page)["Активы под наблюдением"] != before
+    assert _kpis(page)["Пенсионные накопления"].startswith("3,60 трлн ₽")
     page.click("#npf-kind-all")
-    page.wait_for_function("() => document.querySelector('#npf-src-struct').disabled", timeout=TIMEOUT)
+    assert page.locator("#npf-src-struct").is_enabled()
+    assert page.locator("#npf-src-struct").get_attribute("aria-pressed") == "true"
+    assert _kpis(page)["Резервы и накопления"].startswith("6,89 трлн ₽")
+    assert page.locator("#npf-pane canvas").count() == 1
+    page.click("#npf-mode-value")
+    assert page.locator("#npf-mode-value").get_attribute("aria-pressed") == "true"
+    page.wait_for_function("() => window.Chart?.getChart(document.querySelector('#npf-pane canvas'))", timeout=TIMEOUT)
+    ofz = page.locator("#npf-pane canvas").evaluate("(canvas) => window.Chart.getChart(canvas).data.datasets[0].data.at(-1)")
+    assert round(ofz, 3) == 3.044
+    page.click("#npf-src-comp")
     assert page.locator("#npf-src-comp").get_attribute("aria-pressed") == "true"
+    assert "Активы под наблюдением" in _kpis(page)
     assert page.locator("#npf-pane canvas").count() == 1
     _no_bad(page)
     live.check_clean()

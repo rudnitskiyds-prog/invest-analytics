@@ -216,51 +216,98 @@ export function sharesComp(o, grp) {
 }
 
 // ---------------------------------------------------------------- рынок
-function marketRows(ix, m, src, kind) {
+function compositionMarketRows(ix, m, kind) {
   const out = [];
   ix.F.forEach((f, i) => {
-    let sh = null, rv = false, d = null;
-    if (src === 'struct') {
-      if (kind === 'all') return;
-      const s = ix.structM.get(i + '|' + kind + '|' + m);
-      if (s) { sh = s.sh; rv = !!s.rv; d = s.d; }
-    } else {
-      const c = monthComp(ix, i, kind, m);
-      if (c && c.aum) { sh = sharesComp(c, 'class'); d = c.date; }
-    }
+    const c = monthComp(ix, i, kind, m);
+    const sh = c?.aum ? sharesComp(c, 'class') : null;
     const lc = lastComp(ix, i, kind, m);
-    if (sh || lc) out.push({ i, f, sh, rv, d, aum: lc?.aum ?? null, aumD: lc?.date, est: lc?.est });
+    if (sh || lc) out.push({ i, f, sh, d: sh ? c.date : null, aum: lc?.aum ?? null, aumD: lc?.date, est: lc?.est });
   });
   return out;
 }
-const countMonth = (ix, src, kind, m) => ix.F.reduce((a, f, i) => a + ((src === 'struct' ? ix.structM.has(i + '|' + kind + '|' + m) : !!monthComp(ix, i, kind, m)) ? 1 : 0), 0);
-/** Месяцы, где есть хотя бы один фонд: [{month, count}] по возрастанию. */
-export function marketMonths(ix, kind, src) {
-  if (kind === 'all' && src === 'struct') src = 'comp';
-  return ix.months.map((month) => ({ month, count: countMonth(ix, src, kind, month) })).filter((x) => x.count > 0);
+
+const REPORT_FIELDS = ['reserves', 'accum'];
+const reportKinds = (kind) => kind === 'all' ? [0, 1] : [+kind];
+const hasReportedFunds = (fund, kinds) => kinds.some((k) => fund[REPORT_FIELDS[k]] > 0);
+
+/** Годовая и квартальная отчётность Банка России. При совпадении даты берём квартальный файл. */
+function marketReports(ix) {
+  const reports = new Map();
+  for (const [year, rows] of ix.yields?.rows || []) {
+    reports.set(`${year}-12`, {
+      date: `${year}-12-31`,
+      funds: rows.map(({ f, r }) => ({ id: f.id, name: f.name, ...r })),
+    });
+  }
+  for (const report of ix.db.marketQuarters || []) reports.set(report.date.slice(0, 7), report);
+  return reports;
 }
-/**
- * Страница «Рынок»: строки по фондам (sh — доли по 17 классам, aum — АУМ последнего состава не позже месяца),
- * KPI (активы под наблюдением, взвешенные по АУМ и простые средние доли по классам), топ-12 фондов.
- * kind 'all' + src 'struct' → src станет 'comp' (отчёты о структуре без сумм не складываются).
- */
+
+/** Для графика нужен объём и структура одного фонда, вида средств и отчётной даты. */
+function reportedMarketRows(ix, { date, funds }, kind) {
+  const month = date.slice(0, 7), kinds = reportKinds(kind);
+  const fundIndex = new Map(ix.F.map((f, i) => [f.id, i]));
+  return funds.filter((fund) => hasReportedFunds(fund, kinds)).map((fund) => {
+    const i = fundIndex.get(fund.id), f = ix.F[i] || fund;
+    const values = {};
+    let aum = 0, coveredAum = 0, rv = false;
+    for (const k of kinds) {
+      const amount = fund[REPORT_FIELDS[k]];
+      if (!(amount > 0)) continue;
+      aum += amount;
+      const s = ix.structM.get(i + '|' + k + '|' + month);
+      if (!s || s.d !== date) continue;
+      coveredAum += amount;
+      rv ||= !!s.rv;
+      for (const [cls, share] of Object.entries(s.sh)) {
+        values[cls] = (values[cls] || 0) + amount * share / 100;
+      }
+    }
+    const sh = coveredAum ? Object.fromEntries(Object.entries(values).map(([k, value]) => [k, rowShare(value, coveredAum)])) : null;
+    return { i, f, sh, rv, d: sh ? date : null, aum, aumD: date, values, coveredAum };
+  });
+}
+
+function addClassValues(target, values) {
+  for (const k in values) target[k] = (target[k] || 0) + values[k];
+}
+
+/** Периоды с данными: [{month, count}] по возрастанию. */
+export function marketMonths(ix, kind, src) {
+  if (src === 'struct') {
+    const kinds = reportKinds(kind);
+    return [...marketReports(ix)].sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, report]) => ({ month, count: report.funds.filter((fund) => hasReportedFunds(fund, kinds)).length }))
+      .filter((x) => x.count > 0);
+  }
+  return ix.months.map((month) => ({
+    month, count: ix.F.reduce((n, _, i) => n + Number(!!monthComp(ix, i, kind, month)), 0),
+  })).filter((x) => x.count > 0);
+}
+
+/** Страница «Рынок»: строки, взвешенные и простые средние доли, топ-12 по виду средств. */
 export function marketOverview(ix, { kind = 0, src = 'struct', month = null } = {}) {
-  if (kind === 'all' && src === 'struct') src = 'comp';
   const avail = marketMonths(ix, kind, src);
   if (!avail.length) return { kind, src, month: null, avail, rows: [], withSh: 0, withAum: 0, totAum: 0, wn: 0, wa: 0, weighted: [], simple: [], usedCols: [], maxSh: 1, top: [] };
   if (!month || !avail.some((x) => x.month === month)) {
     const best = Math.max(...avail.map((x) => x.count));
-    month = [...avail].reverse().find((x) => x.count >= best * .7)?.month || avail.at(-1).month;
+    month = src === 'struct' ? avail.at(-1).month : [...avail].reverse().find((x) => x.count >= best * .7).month;
   }
-  const rows = marketRows(ix, month, src, kind), withSh = rows.filter((r) => r.sh), withAum = rows.filter((r) => r.aum);
+  const rows = src === 'struct' ? reportedMarketRows(ix, marketReports(ix).get(month), kind) : compositionMarketRows(ix, month, kind);
+  const withSh = rows.filter((r) => r.sh), withAum = rows.filter((r) => r.aum);
   const totAum = withAum.reduce((a, r) => a + r.aum, 0);
   const wc = {}; let wa = 0, wn = 0;
-  ix.F.forEach((f, i) => {
-    const c = monthComp(ix, i, kind, month) || (src === 'struct' ? lastComp(ix, i, kind, month) : null);
-    if (c && c.aum) { wa += c.aum; wn++; for (const k in c.c) wc[k] = (wc[k] || 0) + c.c[k]; }
-  });
+  if (src === 'struct') {
+    for (const r of withSh) { wa += r.coveredAum; wn++; addClassValues(wc, r.values); }
+  } else {
+    ix.F.forEach((_, i) => {
+      const c = monthComp(ix, i, kind, month);
+      if (c?.aum) { wa += c.aum; wn++; addClassValues(wc, c.c); }
+    });
+  }
   const n = ix.CL.length;
-  const weighted = ix.CL.map((c, k) => (wa ? (wc[k] || 0) / wa * 100 : null));
+  const weighted = ix.CL.map((c, k) => rowShare(wc[k] || 0, wa));
   const simple = ix.CL.map((c, k) => (withSh.length ? withSh.reduce((a, r) => a + (r.sh[k] || 0), 0) / withSh.length : null));
   const usedCols = ix.CL.map((c, k) => withSh.some((r) => Math.abs(r.sh[k] || 0) >= .005));
   const maxSh = Math.max(1, ...withSh.flatMap((r) => ix.CL.map((c, k) => (k === RES ? 0 : Math.abs(r.sh[k] || 0)))));
@@ -279,20 +326,28 @@ export function sortMarketRows(ix, rows, { sort = 'aum', dir = -1 } = {}) {
     return (x - y) * dir;
   });
 }
-/** Структура рынка во времени (по расчёту из составов): столбцы по месяцам от `from`. mode 'share' (%) | 'value' (трлн ₽). */
-export function marketSeries(ix, { kind = 0, mode = 'share', from = '2020-12' } = {}) {
+/** Структура рынка по отчётным датам или по месяцам составов. mode 'share' (%) | 'value' (трлн ₽). */
+export function marketSeries(ix, { kind = 0, src = 'comp', mode = 'share', from = src === 'struct' ? '' : '2020-12' } = {}) {
   const used = new Set();
-  const cols = ix.months.filter((m) => m >= from).map((m) => {
+  const reports = src === 'struct' ? marketReports(ix) : null;
+  const months = reports ? [...reports.keys()].sort() : ix.months;
+  const cols = months.filter((m) => m >= from).map((m) => {
     const v = {}; let aum = 0, n = 0;
-    ix.F.forEach((f, fi) => {
-      const c = monthComp(ix, fi, kind, m);
-      if (c && c.aum) { aum += c.aum; n++; for (const k in c.c) v[k] = (v[k] || 0) + c.c[k]; }
-    });
-    if (n < 3) return { month: m, n, aum, v: null };
-    for (const k in v) { v[k] = mode === 'share' ? v[k] / aum * 100 : v[k] / 1e12; if (Math.abs(v[k]) > 1e-9) used.add(+k); }
+    if (reports) {
+      for (const r of reportedMarketRows(ix, reports.get(m), kind)) {
+        if (r.coveredAum) { aum += r.coveredAum; n++; addClassValues(v, r.values); }
+      }
+    } else {
+      ix.F.forEach((_, fi) => {
+        const c = monthComp(ix, fi, kind, m);
+        if (c?.aum) { aum += c.aum; n++; addClassValues(v, c.c); }
+      });
+    }
+    if (!aum || (!reports && n < 3)) return { month: m, n, aum, v: null };
+    for (const k in v) { v[k] = mode === 'share' ? rowShare(v[k], aum) : v[k] / 1e12; if (Math.abs(v[k]) > 1e-9) used.add(+k); }
     return { month: m, n, aum, v };
   });
-  return { cols, used: [...used].sort((a, b) => a - b) };
+  return { cols: reports ? cols.filter((c) => c.v) : cols, used: [...used].sort((a, b) => a - b) };
 }
 
 // ---------------------------------------------------------------- фонд
