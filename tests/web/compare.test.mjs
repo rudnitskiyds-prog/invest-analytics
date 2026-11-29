@@ -15,8 +15,8 @@ test('три бумаги: выплаты реинвестируются, YTD и
   ], '2026-01-31', '2026-02-28');
   assert.deepEqual(common, dates.slice(1));
   assert.deepEqual(rows.map((r) => r.series.values[0]), [100, 100, 100]);
-  assert.deepEqual(rows.map((r) => [r.dividends, r.coupons]), [[1, null], [null, 5], [null, null]]);
-  assert.deepEqual(rows[0].dividendHistory, { dates: [february], values: [1] });
+  assert.deepEqual(rows.map((r) => [r.dividendYield, r.coupons]), [[1 / 90, null], [null, 5], [null, null]]);
+  assert.deepEqual(rows[0].dividendHistory, { dates: [february], values: [1 / 90] });
   assert.deepEqual(rows[1].couponHistory, { dates: [february], values: [5] });
   close(rows[0].ytd, 100 / 90 - 1, 1e-12, 'полный YTD с дивидендами');
   close(rows[1].ytd, 995 / 980 - 1, 1e-12, 'полный YTD с купонами');
@@ -38,7 +38,7 @@ test('без базы прошлого года или при неизвестн
     { key: 'B', kind: 'series', price, flows: [] },
   ], dates[0], dates[1]);
   assert.deepEqual(rows.map((r) => r.ytd), [null, null]);
-  assert.equal(rows[0].dividends, null);
+  assert.equal(rows[0].dividendYield, null);
   assert.match(rows[0].warning, /выплат/);
 });
 

@@ -15,7 +15,7 @@ const MAX_SECURITIES = 10;
 const COLORS = [...palette(), "#334155", "#A16207"];
 const SCREENER_TITLES = { stocks: "Акции", bonds: "Облигации", funds: "Фонды" };
 const PREFERENCE = {
-  total_return: 1, ytd: 1, ytm: 1, cagr: 1, volatility: -1, max_drawdown: 1, sharpe: 1, sortino: 1,
+  total_return: 1, ytd: 1, ytm: 1, dividendYield: 1, cagr: 1, volatility: -1, max_drawdown: 1, sharpe: 1, sortino: 1,
   score: 1, pe: -1, pb: -1, ev_ebitda: -1, roe: 1, dividend_yield: 1, commission: -1,
   yield: 1, coupon_pct: 1, listing_level: -1, volume_rub: 1,
 };
@@ -26,7 +26,7 @@ const HISTORY = [
   { key: "total_return", label: "Доходность за период", type: "pct" },
   { key: "ytd", label: "YTD · с начала года", type: "pct" },
   { key: "ytm", label: "YTM · к погашению, % годовых", type: "pct2" },
-  { key: "dividends", label: "Дивиденды за период, на бумагу", type: "cash" },
+  { key: "dividendYield", label: "Дивидендная доходность за период", type: "pct2" },
   { key: "coupons", label: "Купоны за период, на бумагу", type: "cash" },
   { key: "amortizations", label: "Амортизация за период, на бумагу", type: "cash" },
   { key: "cagr", label: "Среднегодовая доходность", type: "pct" },
@@ -215,7 +215,7 @@ function addChart(out, title, id, subtitle = "", short = false) {
   return canvas;
 }
 
-function addPayoutChart(out, reports, colors, field, title, subtitle) {
+function addPayoutChart(out, reports, colors, field, { title, subtitle, yTitle = "₽ на бумагу", yFormat = "money" }) {
   const withPayments = reports.filter((r) => r[field].dates.length);
   if (!withPayments.length) return;
   const dates = [...new Set(withPayments.flatMap((r) => r[field].dates))].sort();
@@ -225,7 +225,7 @@ function addPayoutChart(out, reports, colors, field, title, subtitle) {
     return { name: r.key, color: colors.get(r.key), values: dates.map((date) => byDate.get(date) ?? null) };
   });
   barChart(addChart(out, title, `compare-${field}`, subtitle, true), {
-    labels: dates.map(fmtDate), series, yTitle: "₽ на бумагу", yFormat: "money",
+    labels: dates.map(fmtDate), series, yTitle, yFormat,
   });
 }
 
@@ -244,6 +244,7 @@ function render({ dates, lines, reports, drawdowns, rf, details, rankExtremes })
     h("p", { class: "compare-legend hint" }, Object.entries(RANK_LABELS).map(([rank, label]) =>
       h("span", { class: `compare-${rank}` }, label))),
     comparisonTable(reports, HISTORY, colors, "history", rankExtremes),
+    h("p", { class: "hint" }, "Дивидендная доходность — сумма дивидендов за период в процентах от цены бумаги на первую общую дату."),
     h("p", { class: "hint" }, "YTD считается от последнего закрытия в декабре. YTM учитывает цену с НКД, будущие купоны и возврат номинала."),
     h("p", { class: "hint" }, rf.ok ? rf.note : "Для расчёта коэффициентов Шарпа и Сортино нужна безрисковая ставка по коротким ОФЗ.")));
 
@@ -258,8 +259,14 @@ function render({ dates, lines, reports, drawdowns, rf, details, rankExtremes })
   if (window.Chart) {
     lineChart(addChart(out, "Динамика доходности", "compare-performance"), { series: lines, yTitle: "Начальное значение = 100" });
     lineChart(addChart(out, "Просадки от предыдущего максимума", "compare-drawdowns"), { series: drawdowns, yTitle: "Просадка, %", yFormat: "pct" });
-    addPayoutChart(out, reports, colors, "dividendHistory", "Выплаты дивидендов", "По дате выплаты или дате отсечки, если дата выплаты неизвестна.");
-    addPayoutChart(out, reports, colors, "couponHistory", "Выплаты купонов", "По датам выплат из графика Мосбиржи.");
+    addPayoutChart(out, reports, colors, "dividendHistory", {
+      title: "Выплаты дивидендов",
+      subtitle: "По дате выплаты или дате отсечки, если дата выплаты неизвестна.",
+      yTitle: "% от цены в начале периода", yFormat: "pct2",
+    });
+    addPayoutChart(out, reports, colors, "couponHistory", {
+      title: "Выплаты купонов", subtitle: "По датам выплат из графика Мосбиржи.",
+    });
     if (details.length && !reports.some((r) => r.dividendHistory.dates.length || r.couponHistory.dates.length)) {
       out.append(h("p", { class: "hint" }, "За общий период нет доступных данных о дивидендах и купонах для графиков."));
     }

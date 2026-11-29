@@ -122,6 +122,7 @@ function htmlLegend(canvas, datasets) {
 const Y_FORMATS = {
   rub: { tick: (v) => fmtNum(v / 1e6, Math.abs(v) < 1e7 ? 1 : 0), tip: fmtRub },
   pct: { tick: (v) => `${fmtNum(v * 100, 0)} %`, tip: (v) => fmtPct(v, 1) },
+  pct2: { tick: (v) => fmtPct(v, 2), tip: (v) => fmtPct(v, 2) },
   num: { tick: (v) => fmtNum(v, 0), tip: (v) => fmtNum(v, 1) },
   price: { tick: (v) => fmtNum(v, Math.max(0, priceDigits(v) - 1)), tip: (v) => fmtNum(v, priceDigits(v)) },
   money: { tick: (v) => fmtNum(v, Math.abs(v) < 10 ? 1 : 0), tip: (v) => `${fmtNum(v, 2)} ₽` },
