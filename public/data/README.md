@@ -17,6 +17,8 @@
 | `rusetfs_funds.json` | Фонды по данным [RusETFs](https://rusetfs.com) (JSON-API скринера `https://rusetfs.com/api/v1/screener`): УК, комиссия (`commission_pct`, % годовых), СЧА (`aum_rub`, руб.), класс активов, статус торгов |
 | `portfolios.json` | Портфели и стратегии: строка листинга и отчёт по каждому портфелю, месячная стоимость 100 000 ₽ (расчёт по индексам полной доходности ISS и рядам ЦБ), точки «риск — доходность»; доли — в долях |
 | `npf/` | «НПФ»: составы портфелей и отчёты о структуре 33 НПФ. Не от сборщика: `python -m scripts.import_npf <html владельца>`; `manifest.json` + куски ≤ 3 МБ, формат — `web/CONTRACT.md`. Отдельно `yields.json` (доходность и активы по годам, Банк России): `python -m scripts.import_npf_yields <xlsx владельца>`, раздел `yields` в `manifest.json` |
+| `macro.json` | Бегущая строка главной: ключевая ставка, RUONIA, USD/EUR/CNY (ЦБ), IMOEX (ISS), золото, инфляция г/г; у позиции `value`, `prev`, `change`, `as_of`, `stale` (устарела — не показывать); формат — `web/CONTRACT.md` |
+| `bond_quotes.json` | Лёгкий файл котировок ОФЗ (TQOB) из `screener_bonds.json`: `items{SECID:{price_pct, yield, maturity_date}}` |
 | `status.json` | Результат последнего сбора по каждому источнику |
 
 Файлы T-Invest собираются только при заданном секрете `TINVEST_TOKEN` (токен только на чтение);

@@ -596,9 +596,8 @@ def test_live_home_leaders_and_search(live):
     assert live.hash() == "#/"
     assert page.locator("#demo-banner").is_hidden()
     # «Лидеры рейтинга» — экран «Скринеры» в окне героя (топ-5 акций по symbol_stats)
-    page.wait_for_function("() => document.querySelector('#hero-cap')?.isConnected && "
-                           "[...document.querySelectorAll('#hero-scr .tb tbody tr')].some((r) => r.textContent.includes('LKOH'))", timeout=TIMEOUT)
-    assert "LKOH" in page.locator("#hero-scr > div").nth(1).text_content(), page.locator("#hero-scr").text_content()[:500]
+    page.wait_for_function("() => [...document.querySelectorAll('#hero-scr .ov-rank li')].some((r) => r.textContent.includes('LKOH'))", timeout=TIMEOUT)
+    assert "LKOH" in page.locator("#hero-scr .ov-sc").text_content(), page.locator("#hero-scr").text_content()[:500]
     # поиск в шапке: подсказки ISS, выбор стрелкой и Enter -> страница бумаги
     page.locator("#nav-search").fill("сбер")
     page.wait_for_selector(".search-list:not([hidden]) .search-opt", timeout=TIMEOUT)
@@ -748,7 +747,7 @@ _WIDE_JS = ("() => [...document.querySelectorAll('body *')].filter((e) => { cons
     (False, "#/compare?a=MCFTR&b=GOLD_CBR", "#compare-out table"),
     (False, "#/docs", None), (False, "#/screener/stocks", "#screener-root table"),
     (False, "#/portfolios/lazy", "#portfolios-root table"), (False, "#/portfolio/lazy-plus", "#portfolios-root canvas"),
-    (True, "#/", "#hero-scr .tb tbody tr"), (True, "#/screener/stocks", "#screener-root table"),
+    (True, "#/", "#hero-scr .ov-rank li"), (True, "#/screener/stocks", "#screener-root table"),
     (True, "#/symbol/SBER", None), (True, "#/symbol/SU26238RMFS4", None),
 ])
 def test_mobile_375_no_horizontal_scroll(browser, server, live_mode, hash_, ready):

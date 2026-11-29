@@ -7,12 +7,11 @@ import { createCycle } from "./cycle.js";
 import { $, h, notice, put } from "./dom.js";
 import { engine } from "./engine.js";
 import { fmtNum, fmtPct, fmtRub } from "./format.js";
-import { btGeom, HERO, JOURNEY, SCREENS, signedStr, V } from "./home-screens.js";
+import { btGeom, JOURNEY, overview, SCREENS, signedStr, TILES, V } from "./home-screens.js";
 import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
 import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indices.js";
 import { go, href, symbolHref } from "./router.js";
 import { attachSearch, classLabel, POPULAR } from "./search.js";
-import { isDemo } from "./state.js";
 
 const PAIRS = [["SBER", "GAZP"], ["TMOS", "EQMX"], ["LKOH", "ROSN"], ["YDEX", "T"], ["GOLD", "LQDT"]];
 const HERO_SLUG = "60-40";
@@ -40,6 +39,7 @@ export function init() {
   for (const img of panel.querySelectorAll("img[data-optional][src]")) if (img.complete && !img.naturalWidth) img.remove();
   buildHero();
   buildJourney();
+  $("#home-tape").addEventListener("click", (e) => e.currentTarget.classList.toggle("is-paused"));   // касание: пауза/продолжить
   for (const id of ["home-portfolios", "home-indices"]) rails[id] = setupRail(id);
 
   $("#home-popular").replaceChildren(...POPULAR.filter((p) => p.cls !== "index").map((p) => h("li", {},
@@ -49,8 +49,7 @@ export function init() {
       h("span", { class: "pop-key" }, p.secid),
       h("span", { class: "pop-name" }, p.name),
       h("span", { class: "pop-side", id: `pop-${p.secid}` },
-        h("span", { class: "pop-price" }, "—"),
-        h("small", { class: "muted" }, "6 мес.: —"))))));
+        h("span", { class: "pop-price" }), h("small", { class: "muted" }))))));
 
   initCompare();
 }
@@ -68,7 +67,7 @@ function paneOf(k, soon = false) {
 
 /** Заглушки [data-logo] → круглые значки бумаг (logo.js: логотип, а если нет — монограмма). */
 function hydrate(pane) {
-  for (const el of pane.querySelectorAll("[data-logo]")) el.replaceWith(assetBadge(el.dataset.logo, 24, el.dataset.kind));
+  for (const el of pane.querySelectorAll("[data-logo]")) el.replaceWith(assetBadge(el.dataset.logo, Number(el.dataset.size) || 24, el.dataset.kind));
 }
 
 /** Крупная цифра стоимости набирается от нуля; при reduced-motion — сразу итог. */
@@ -90,24 +89,32 @@ function setChip(box, [v, l]) {
   box.replaceChildren(h("b", {}, v), h("small", {}, l));
 }
 
+/** Герой — «обзор платформы»: одна сцена с плитками разделов, курсор обходит плитки (в процентах сцены, поэтому не зависит от ширины). */
+function drawHero() {
+  const scr = $("#hero-scr");
+  scr.innerHTML = overview();
+  hydrate(scr);
+  return [...scr.querySelectorAll(".ov-t")];
+}
+
 function buildHero() {
   const root = $("#home-hero");
-  const buttons = HERO.map((s) => h("button", { type: "button", "aria-current": "false" }, s.n));
-  const panes = HERO.map((s) => paneOf(s.k));
-  panes.forEach((p, i) => p.setAttribute("aria-label", HERO[i].n));
-  $("#hero-side").replaceChildren(...buttons);
-  $("#hero-scr").replaceChildren(...panes);
+  const tiles = drawHero();
   const meta = (i) => {
-    const s = HERO[i];
-    $("#hero-url").textContent = urlOf(s.u);
-    $("#hero-cap").textContent = s.cap();
-    setChip($("#hero-c1"), s.c1());
-    setChip($("#hero-c2"), s.c2());
-    countUp(panes[i]);
+    const ov = $("#hero-scr .ov");
+    const t = ov?.querySelectorAll(".ov-t")[i];
+    if (!ov?.offsetWidth || !t) return;
+    $("#hero-url").textContent = urlOf(TILES[i].u);
+    const cur = ov.querySelector(".ov-cur");
+    const x = (t.offsetLeft + t.offsetWidth * 0.55) / ov.offsetWidth * 100;
+    cur.style.left = `${x.toFixed(1)}%`;
+    cur.style.top = `${((t.offsetTop + t.offsetHeight * 0.55) / ov.offsetHeight * 100).toFixed(1)}%`;
+    cur.classList.toggle("flip", x > 62);   // метка слева от курсора у правого края
+    cur.querySelector(".ov-tag").textContent = TILES[i].n;
   };
-  heroCycle = createCycle({ root, buttons, panes, toggle: $("#hero-toggle"), onSet: meta });
+  heroCycle = createCycle({ root, buttons: tiles, panes: [], toggle: $("#hero-toggle"), onSet: meta });
   heroCycle.meta = () => meta(heroCycle.index());
-  heroCycle.panes = panes;
+  heroCycle.redraw = () => heroCycle.setButtons(drawHero());
 }
 
 // ---------------------------------------------------------------- «От идеи до портфеля»: шаги и окно выбранного шага
@@ -141,16 +148,16 @@ function buildJourney() {
   jrCycle.panes = panes;
 }
 
-/** Данные пришли (бэктест / скринер): перерисовать экраны и плашки. */
+/** Данные пришли (бэктест / скринер): перерисовать экраны и плитки. */
 function refreshScreens() {
-  for (const [cy, list] of [[heroCycle, HERO], [jrCycle, JOURNEY]]) {
-    cy.panes.forEach((p, i) => {
-      const soon = list[i].soon ? '<span class="soon-flag">Скоро · пример экрана</span>' : "";
-      p.innerHTML = SCREENS[list[i].k]() + soon;
-      hydrate(p);
-    });
-    cy.meta();
-  }
+  heroCycle.redraw();
+  jrCycle.panes.forEach((p, i) => {
+    const soon = JOURNEY[i].soon ? '<span class="soon-flag">Скоро · пример экрана</span>' : "";
+    p.innerHTML = SCREENS[JOURNEY[i].k]() + soon;
+    hydrate(p);
+  });
+  heroCycle.meta();
+  jrCycle.meta();
 }
 
 // ---------------------------------------------------------------- прокручиваемые ленты со стрелками
@@ -182,27 +189,61 @@ function setupRail(id) {
 
 // ---------------------------------------------------------------- лента котировок и «Индексы рынка» (indices.json)
 
+const getJson = (name) => fetch(`${DATA_BASE}${name}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+const MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const LABELS = { key_rate: () => "Ключевая ставка ЦБ", inflation: (it) => {
+  const m = /^(\d{4})-(\d{2})/.exec(it.as_of || "");
+  return m ? `Инфляция, г/г (${MONTHS[Number(m[2]) - 1]} ${m[1]})` : "Инфляция, г/г";
+} };
+
+/** Показатели ленты — только public/data/macro.json (items[{id,label,value,unit,change,change_kind,stale}]):
+ *  нет файла, нет значения или stale — позиция скрыта; нет ни одной — лента скрыта целиком. */
+async function loadMacro() {
+  return ((await getJson("macro"))?.items || []).filter((i) => Number.isFinite(i?.value) && !i.stale)
+    .map((i) => ({ ...i, label: LABELS[i.id]?.(i) ?? i.label }));
+}
+
+const macroNum = (v) => fmtNum(v, Number.isInteger(v) || Math.abs(v) >= 10000 ? 0 : 2);
+const macroDelta = (it) => (Number.isFinite(it.change) && it.change !== 0
+  ? `${it.change > 0 ? "+" : "−"}${fmtNum(Math.abs(it.change), 2)}${it.change_kind === "pp" ? " п.п." : " %"}` : "");
+const macroValue = (it) => `${macroNum(it.value)}\u00a0${it.unit || ""}`.trim();
+
 function tapeItem(it) {
-  return h("a", { class: "hx-tape-item", href: symbolHref(it.key), tabindex: "-1" },   // лента — дубль блока «Индексы рынка», в Tab-порядок не входит
-    h("span", { class: "hx-tape-name" }, it.short || it.name || it.key), " ", idxPct(it.ret_1y), h("small", {}, " за год"));
+  const d = macroDelta(it);
+  const kids = [h("span", { class: "hx-tape-name" }, it.label), " ", h("span", { class: "hx-tape-val" }, macroValue(it)),
+    d ? h("span", { class: it.change > 0 ? "pos" : "neg" }, ` ${d}`) : null];
+  return it.id === "imoex" ? h("a", { class: "hx-tape-item", href: symbolHref("IMOEX"), tabindex: "-1" }, ...kids)   // лента — дубль других блоков, в Tab-порядок не входит
+    : h("span", { class: "hx-tape-item" }, ...kids);
+}
+
+let tapeItems = [];
+/** Набор копий в одной «половине» ленты растёт, пока её ширина не станет ≥ окна: на широких экранах нет пустоты в конце цикла. */
+function fillTape() {
+  const track = $("#home-tape-track");
+  if (!tapeItems.length || !$("#home-tape").offsetWidth) return;
+  const build = (reps, dup) => h("div", { class: "hx-tape-set", "aria-hidden": dup ? "true" : null },
+    Array.from({ length: reps }, () => tapeItems.map(tapeItem)).flat());
+  track.replaceChildren(build(1, false), build(1, true));
+  const w = track.firstChild.scrollWidth || 1;
+  const reps = Math.max(1, Math.ceil(innerWidth / w));
+  if (reps > 1) track.replaceChildren(build(reps, false), build(reps, true));
 }
 
 function showIndices() {
   idxShown = true;
-  loadIndices().then((d) => {
+  Promise.all([loadIndices(), loadMacro()]).then(([d, macro]) => {
     const items = d?.items || [];
+    tapeItems = macro;
+    if (macro.length) {
+      $("#home-tape").hidden = false;
+      fillTape();
+      $("#home-tape-sr").replaceChildren(...macro.map((it) => h("li", {}, `${it.label}: ${macroValue(it)}${macroDelta(it) ? `, изменение ${macroDelta(it)}` : ""}`)));
+    }
     if (!items.length) { idxShown = false; return; }
     $("#fact-idx").textContent = String(items.length);
-    // лента: реальные значения из файла сборщика (уровни индексов в нём нормированы, поэтому — доходность за год)
-    const quoted = items.filter((i) => Number.isFinite(i.ret_1y));
-    if (quoted.length) {
-      const set = (dup) => h("div", { class: "hx-tape-set", "aria-hidden": dup ? "true" : null }, quoted.map((i) => tapeItem(i)));
-      $("#home-tape-track").replaceChildren(set(false), set(true));
-      $("#home-tape").hidden = false;
-    }
     $("#home-indices").replaceChildren(...items.map((it) => h("li", { "data-idx": IDX_SLUG[it.class] || "eq" },
       h("a", { class: "hx-idx", href: symbolHref(it.key), title: `${it.name || it.short || it.key}` },
-        h("span", { class: "idx-top" }, assetBadge(it.key, 28, { kind: "index" }),
+        h("span", { class: "idx-top" },
           h("span", { class: "idx-names" }, h("span", { class: "idx-name" }, it.short || it.name || it.key),
             h("span", { class: "idx-sub muted" }, it.class || ""))),
         h("span", { class: "idx-ret" }, h("span", { class: "idx-ret-val" }, idxPct(it.ret_1y)), h("span", { class: "idx-ret-lbl muted" }, "за 1 год")),
@@ -243,8 +284,11 @@ function initCompare() {
   }, assetBadge(x, 20), assetBadge(y, 20), h("span", {}, `${x} и ${y}`)))));
 }
 
+const onResize = () => { heroCycle?.meta(); fillTape(); };
+
 export function onShow() {
   init();
+  window.addEventListener("resize", onResize);
   loadHeroPhoto();
   heroCycle.start();
   jrCycle.start();
@@ -268,6 +312,7 @@ function loadHeroPhoto() {
 
 /** Ушли с главной: остановить таймеры автосмены. */
 export function onHide() {
+  window.removeEventListener("resize", onResize);
   heroCycle?.stop();
   jrCycle?.stop();
 }
@@ -305,34 +350,47 @@ function ret6(it) {
   return Number.isFinite(r6) ? { v: r6, tag: "6М" } : { v: it.row?.ytd, tag: "YTD" };
 }
 
-// ---------------------------------------------------------------- популярные: цена (ISS) и изменение за 6 мес.
-
-function fmtPrice(v, cls) {
-  if (!Number.isFinite(v)) return "—";
-  if (cls === "index") return fmtNum(v, 2);
-  return `${fmtNum(v, v < 10 ? 3 : 2)} ₽`;
-}
+// ---------------------------------------------------------------- популярные: только статические данные (без запросов к ISS)
 
 let statsP = null;
 const loadStats = () => (statsP ||= (engine.symbol?.loadSymbolStats?.({ base: DATA_BASE }) ?? Promise.resolve(null)).catch(() => null));
 
+const NODATA = () => h("span", { class: "nodata" }, "нет данных");
+const withVal = (label, x) => [`${label} `, signed(x)];
+
+/** Облигация: цена (% номинала) и доходность к погашению из лёгкого bond_quotes.json (items[SECID].{price_pct, yield}); файла нет — null. */
+async function bondRow(secid) {
+  const b = (await getJson("bond_quotes"))?.items?.[secid];
+  return Number.isFinite(b?.price_pct) && Number.isFinite(b?.yield) ? b : null;
+}
+
 async function showPrices() {
-  const lastPrices = engine.symbol?.fetchLastPrices;
-  if (typeof lastPrices !== "function") return;   // lib ещё не загружен — повторим при следующем показе
+  if (typeof engine.symbol?.loadSymbolStats !== "function") return;   // lib ещё не загружен — повторим при следующем показе
   pricesShown = true;
-  const priced = POPULAR.filter((p) => p.cls !== "bond" && p.cls !== "metal");
-  const [stats, prices] = await Promise.all([
-    loadStats(),
-    isDemo() ? null : lastPrices(priced.map((p) => p.secid)).catch(() => null),   // в демо сеть не используем
-  ]);
+  const stats = await loadStats();
+  const bonds = await Promise.all(POPULAR.filter((p) => p.cls === "bond").map(async (p) => [p.secid, await bondRow(p.secid)]));
+  const bond = Object.fromEntries(bonds);
   for (const p of POPULAR) {
     const box = $(`#pop-${CSS.escape(p.secid)}`);
     if (!box) continue;   // индексы в блоке не показываются (полоса «Индексы рынка»)
-    const r6 = stats?.items?.[p.secid]?.ret_6m;
-    if (Number.isFinite(r6)) box.querySelector("small").replaceChildren("6 мес.: ", signed(r6));
-    const q = prices?.[p.secid];
-    if (q) box.querySelector(".pop-price").textContent = fmtPrice(q.last ?? q.prevClose, p.cls);
-    else if (isDemo()) box.querySelector(".pop-price").textContent = "—";   // в демо цен нет
+    const [top, bot] = [box.querySelector(".pop-price"), box.querySelector("small")];
+    if (p.cls === "bond") {
+      const b = bond[p.secid];
+      if (b) {
+        top.replaceChildren(`Цена ${fmtNum(b.price_pct, 2)} %`);
+        bot.replaceChildren(`Доходность ${fmtPct(b.yield, 1)}`);
+        continue;
+      }
+    } else {
+      const it = stats?.items?.[p.secid];
+      if (Number.isFinite(it?.ret_6m)) {
+        top.replaceChildren(...withVal("6 мес.", it.ret_6m));
+        bot.replaceChildren(classLabel(p.cls));   // вторая строка — вид бумаги: высота плашек та же, что у облигации (две метрики)
+        continue;
+      }
+    }
+    top.replaceChildren(NODATA());   // нет данных: одинаковая высота плашки, без прочерка
+    bot.replaceChildren();
   }
 }
 
@@ -390,6 +448,7 @@ function heroBacktest(data) {
     cagr: signedStr(row.cagr_all),
     dd: fmtPct(Number.isFinite(top?.depth) ? top.depth : row.max_drawdown, 1),
     sharpe: Number.isFinite(sharpe) ? fmtNum(sharpe, 2) : "—",
+    vol: Number.isFinite(it.report?.metrics?.MAX?.volatility) ? fmtPct(it.report.metrics.MAX.volatility, 1) : V.vol,
     updated: String(data.updated || "").slice(0, 10).split("-").reverse().join("."),
     geom: btGeom(data.series[slug], data.series_benchmark?.[slug] || [], M.drawdownSeries({ dates, values: series }), top?.trough),
   });
@@ -464,7 +523,8 @@ async function showLeaders() {
   const top = Object.entries(stats.items).filter(([, v]) => v?.class === "share" && Number.isFinite(v.score) && Number.isFinite(v.cagr))
     .sort((a, b) => b[1].score - a[1].score).slice(0, 5);
   if (top.length >= 3) {
-    V.stocks = top.map(([k, v]) => ({ t: k, name: v.name || "", cagr: v.cagr, sh: Number.isFinite(v.sharpe) ? fmtNum(v.sharpe, 2) : "—" }));
+    V.stocks = top.map(([k, v]) => ({ t: k, name: v.name || "", cagr: v.cagr, sh: Number.isFinite(v.sharpe) ? fmtNum(v.sharpe, 2) : "—",
+      vol: Number.isFinite(v.volatility) ? fmtPct(v.volatility, 1) : "", dd: Number.isFinite(v.max_drawdown) ? fmtPct(v.max_drawdown, 1) : "" }));
     V.real.sc = true;
   }
   refreshScreens();
