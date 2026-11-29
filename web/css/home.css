@@ -31,27 +31,27 @@
   background: linear-gradient(120deg, var(--hx-deep), #2c3841); }
 .home .hx-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; z-index: 0; }
 .home .hx-hero::before { content: ""; position: absolute; inset: 0; z-index: 1;
-  background: linear-gradient(100deg, rgba(var(--hx-ov), .94) 0%, rgba(var(--hx-ov), .7) 34%, rgba(var(--hx-ov), .12) 72%, rgba(var(--hx-ov), 0) 100%); }   /* как в tabs.html владельца: затемнения немного; читаемость — text-shadow */
+  background: linear-gradient(90deg, rgba(var(--hx-ov), .82) 0%, rgba(var(--hx-ov), .74) 12%, rgba(var(--hx-ov), .62) 24%, rgba(var(--hx-ov), .48) 36%, rgba(var(--hx-ov), .34) 48%, rgba(var(--hx-ov), .22) 60%, rgba(var(--hx-ov), .12) 72%, rgba(var(--hx-ov), .05) 86%, rgba(var(--hx-ov), 0) 100%); }   /* как в tabs.html владельца: затемнения немного; читаемость — text-shadow */
 .home .hx-hero-grid { position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); gap: 40px; align-items: end; padding-top: 72px; padding-bottom: 24px; }
 .home .hx-copy { min-width: 0; align-self: center; }
-.home .hx-eyebrow { margin: 0 0 18px; font: 600 12.5px/1.5 var(--font); letter-spacing: .12em; text-transform: uppercase; color: #F6E7C4; text-shadow: 0 0 8px rgba(0, 0, 0, .75), 0 1px 2px rgba(0, 0, 0, .6), 0 0 22px rgba(0, 0, 0, .45); }
+.home .hx-eyebrow { margin: 0 0 18px; font: 600 12.5px/1.5 var(--font); letter-spacing: .12em; text-transform: uppercase; color: #F6E7C4; }
 .home .hx-eyebrow::before { content: ""; display: inline-block; width: 22px; height: 2px; background: var(--hx-warm); vertical-align: middle; margin-right: 10px; }
 .home .hx-hero h1 { margin: 0 0 22px; font: 700 clamp(30px, 4vw, 50px)/1.06 var(--font); text-transform: uppercase; letter-spacing: -.015em; color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .45), 0 0 14px rgba(0, 0, 0, .6), 0 0 36px rgba(0, 0, 0, .5); overflow-wrap: anywhere; text-wrap: balance; }
+ overflow-wrap: anywhere; text-wrap: balance; }
 .home .hx-hero h1 .hl { display: inline; color: var(--hx-fill); }
 .home .hx-hero h1::after { content: ""; display: block; width: 64px; height: 3px; background: var(--hx-warm); margin-top: 22px; }
-.home .hx-lead { margin: 0 0 28px; max-width: 520px; font-size: 18px; line-height: 1.6; color: #f1f6f8; text-shadow: 0 0 8px rgba(0, 0, 0, .75), 0 1px 2px rgba(0, 0, 0, .6), 0 0 24px rgba(0, 0, 0, .5); }
+.home .hx-lead { margin: 0 0 28px; max-width: 520px; font-size: 18px; line-height: 1.6; color: #f1f6f8; }
 .home .hx-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .home .hx-hero .btn-primary { background: var(--hx-fill); border-color: var(--hx-fill); color: var(--hx-tape); box-shadow: none; }
 .home .hx-hero .btn-primary:hover { background: #fff; border-color: #fff; color: var(--hx-tape); }
-.home .hx-btn-light { text-shadow: 0 0 8px rgba(0, 0, 0, .75), 0 1px 2px rgba(0, 0, 0, .6); background: rgba(31, 41, 48, .35); color: #fff; border-color: rgba(255, 255, 255, .6); }
+.home .hx-btn-light { background: rgba(31, 41, 48, .35); color: #fff; border-color: rgba(255, 255, 255, .6); }
 .home .hx-btn-light:hover { background: rgba(255, 255, 255, .2); border-color: #fff; color: #fff; }
 .home .hx-hero a:focus-visible, .home .hx-hero button:focus-visible, .home .hx-hero input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .home .hx-search { position: relative; max-width: 480px; margin-top: 22px; }
 .home .hx-search .search-ico { position: absolute; left: 18px; top: 16px; color: #5b6a70; pointer-events: none; z-index: 1; }
 .home .hx-search input { width: 100%; min-height: 50px; padding: 0 18px 0 46px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .96); color: var(--text, #29333A); font: 400 15px var(--font); box-shadow: none; }
 .home .hx-search .search-list { color: var(--text, #29333A); z-index: 20; }
-.home .ticks { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 8px; font-size: 14.5px; color: #f1f6f8; text-shadow: 0 0 8px rgba(0, 0, 0, .75), 0 1px 2px rgba(0, 0, 0, .6), 0 0 22px rgba(0, 0, 0, .45); }
+.home .ticks { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 8px; font-size: 14.5px; color: #f1f6f8; }
 .home .ticks li::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 10px; vertical-align: -3px;
   background: no-repeat center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8' fill='%23CFDFEA'/%3E%3Cpath d='M4.5 8.3l2.3 2.3 4.7-5' fill='none' stroke='%233F4F5A' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
 
@@ -464,3 +464,6 @@
 .home .fit .ch-sim { margin-top: 10px; } .home .fit .soon-flag { margin-top: 6px; }
 .home .fit .fg .cb:nth-child(5) { display: none; } .home .fit .fg { margin: 2px 0 6px; } .home .fit .tb td { padding: 3px 6px; } .home .fit .tb th { padding: 4px 6px; }
 .home .fit .ch-sim { margin-top: 24px; } .home .fit .ch-sim ~ .tb tbody tr:nth-child(3) { display: none; }   /* симулятор: две строки сценариев, метка «итог» не касается бегунка */ .home .fit .mbars { min-height: 34px; } .home .fit .legend li { padding: 2px 0; }
+
+/* графики мокапа героя — без цифр на кривых */
+.home .end { display: none; }
