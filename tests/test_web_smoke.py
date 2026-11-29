@@ -356,7 +356,13 @@ def test_live_compare_income_and_yields(live):
     table.wait_for()
     assert table.locator("thead th").all_inner_texts() == ["Показатель", "SBER", "SU26238RMFS4", "LQDT", "GOLD"]
     cells = lambda label: table.get_by_role("row", name=re.compile(label)).locator("td").all_inner_texts()
-    assert cells("Дивиденды за период") == ["20,00 ₽", "—", "0,00 ₽", "2,00 ₽"]
+    sber_yield = 20 / float(iss_fake.ohlc("SBER").loc["2025-02-03", "close"])
+    gold_yield = 2 / float(iss_fake.ohlc("GOLD").loc["2025-02-03", "close"])
+    yields = cells("Дивидендная доходность за период")
+    assert yields[1] == "—"
+    for idx, expected in ((0, sber_yield), (2, 0), (3, gold_yield)):
+        percent = f"{expected * 100:.2f}".replace(".", ",")
+        assert yields[idx].replace("\xa0", " ").startswith(f"{percent} %")
     assert cells("Купоны за период")[1] == "70,80 ₽"
     assert all("%" in value for value in cells("YTD"))
     ytm = cells("YTM")
@@ -372,10 +378,14 @@ def test_live_compare_income_and_yields(live):
     fees = page.locator('#compare-funds [data-metric="commission"] td')
     assert "compare-best" in fees.nth(0).get_attribute("class")
     assert "compare-worst" in fees.nth(1).get_attribute("class")
-    dividend = page.locator("#compare-dividendHistory").evaluate(
-        "(c) => { const d = Chart.getChart(c).data; return [d.labels, d.datasets.map(({label, data}) => [label, data])]; }"
-    )
-    assert dividend == [["20.06.2025"], [["SBER", [20]], ["GOLD", [2]]]]
+    dividend = page.locator("#compare-dividendHistory").evaluate("""(c) => {
+        const chart = Chart.getChart(c);
+        const {labels, datasets} = chart.data;
+        return [labels, datasets.map(({label}) => label), datasets.map(({data}) => data[0]), chart.options.scales.y.title.text];
+    }""")
+    assert dividend[:2] == [["20.06.2025"], ["SBER", "GOLD"]]
+    assert dividend[2] == pytest.approx([sber_yield, gold_yield])
+    assert dividend[3] == "% от цены в начале периода"
     assert page.locator("#compare-couponHistory").evaluate(
         "(c) => Chart.getChart(c).data.datasets[0].data"
     ) == [35.4, 35.4]

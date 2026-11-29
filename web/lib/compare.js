@@ -159,7 +159,7 @@ function payoutTotal(schedule, start, end) {
   return amountsKnown(events) ? sum(events) : null;
 }
 
-function payoutCalendar(schedule, start, end) {
+function payoutCalendar(schedule, start, end, base = 1) {
   const byDate = new Map();
   for (const event of within(schedule ?? [], start, end)) {
     const date = event.paymentDate ?? event.date;
@@ -167,7 +167,7 @@ function payoutCalendar(schedule, start, end) {
     byDate.set(date, (byDate.get(date) ?? 0) + event.value);
   }
   const dates = [...byDate.keys()].sort();
-  return { dates, values: dates.map((date) => byDate.get(date)) };
+  return { dates, values: dates.map((date) => byDate.get(date) / base) };
 }
 
 /** График общего периода и показатели выплат. YTD использует закрытие в декабре прошлого года. */
@@ -183,12 +183,15 @@ export function buildComparison(instruments, from, till) {
     const ytd = ytdStart && ytdStart >= previousDecember ? performance(i, ytdStart, end) : null;
     const ytm = i.bond && i.schedule ? yieldToMaturity(i.bond.valuations.get(end), i.bond.info.matDate,
       i.schedule.coupons, i.schedule.amortizations, i.bond.info.couponPercent === 0) : null;
+    const initialPrice = i.price.values[i.price.dates.indexOf(start)];
+    const dividendFlows = i.kind === 'share' && positive(initialPrice) ? i.flows : null;
+    const dividends = payoutTotal(dividendFlows, start, end);
     return {
       key: i.key, series, ytd: ytd?.complete ? totalReturn(ytd.series) : null, ytm,
-      dividends: i.kind === 'share' ? payoutTotal(i.flows, start, end) : null,
+      dividendYield: dividends === null ? null : dividends / initialPrice,
       coupons: payoutTotal(i.schedule?.coupons, start, end),
       amortizations: payoutTotal(i.schedule?.amortizations, start, end),
-      dividendHistory: payoutCalendar(i.kind === 'share' ? i.flows : null, start, end),
+      dividendHistory: payoutCalendar(dividendFlows, start, end, initialPrice),
       couponHistory: payoutCalendar(i.schedule?.coupons, start, end),
       warning: i.warning || (!complete ? 'Часть выплат недоступна в валюте расчёта. Показана ценовая динамика.' : null),
     };
