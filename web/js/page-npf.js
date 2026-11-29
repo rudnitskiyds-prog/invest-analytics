@@ -222,7 +222,7 @@ function toolbar() {
     return [v, t, dis, rawRank() ? "Для этой метрики вид средств не применяется" : v === 0 ? "Пенсионные резервы (НПО)" : v === 1 ? "Пенсионные накопления (ОПС)" : "Резервы и накопления вместе"];
   });
   let srcNode = null;
-  if (S.section === "market") srcNode = seg("Источник долей", "npf-src", SRCS.map(([v, t]) => [v, t, v === "struct" && S.kind === "all", v === "struct" && S.kind === "all" ? "Отчёты о структуре не содержат сумм, сложить портфели нельзя" : null]), S.market.src, setSrc);
+  if (S.section === "market") srcNode = seg("Источник долей", "npf-src", SRCS, S.market.src, setSrc);
   else if (S.section === "fund") srcNode = seg("Источник структуры фонда", "npf-src", [["comp", "Состав портфеля", !fund.comp], ["struct", "Отчёт о структуре", !fund.mid || S.kind === "all"]], S.fund.src, setSrc);
   else if (S.section === "compare") srcNode = seg("Источник долей", "npf-src", SRCS.map(([v, t]) => [v, t, v === "struct" && (S.cmp.metric === "aum" || S.kind === "all")]), S.cmp.metric === "aum" ? "comp" : S.cmp.src, setSrc);
   return h("section", { class: "card npf-bar" }, h("div", { class: "npf-bar-row" },
@@ -365,10 +365,17 @@ const barRow = (label, valText, frac, color) => h("div", { class: "npf-barrow" }
 // ================================================================ РЫНОК
 function sMarket() {
   const s = S.market, CL = ix.CL;
+  const reported = s.src === "struct";
+  if (reported) {
+    const pending = yGate("Данные рынка", true);
+    if (pending) return pending;
+  }
   const o = N.marketOverview(ix, { kind: S.kind, src: s.src, month: s.month });
   s.src = o.src; s.month = o.month;
   if (!o.avail.length) return notice("info", "Для выбранного вида средств данных нет.");
   const kname = S.kind === "all" ? "резервы и накопления" : N.KNL[S.kind].toLowerCase();
+  const amountLabel = reported ? kname[0].toUpperCase() + kname.slice(1) : "АУМ";
+  const nameNode = (r) => r.i == null ? r.f.name : fundLink(r.i, r.f.name);
   const pick = (m) => { s.month = m; draw(false, "npf-m-month"); };
   const rows = N.sortMarketRows(ix, o.rows, { sort: s.sort, dir: s.dir });
   const arrow = (k) => (s.sort === k ? (s.dir < 0 ? " ↓" : " ↑") : "");
@@ -381,40 +388,48 @@ function sMarket() {
   };
   const used = CL.map((_, k) => k).filter((k) => o.usedCols[k]);
   const table = h("table", { class: "npf-table npf-heat" },
-    h("thead", {}, h("tr", {}, sortTh("name", ["Фонд"]), sortTh("aum", ["АУМ, млрд ₽"], "num"),
-      used.map((k) => sortTh(k, [dot(CL[k].c), " ", CL[k].s], "c", CL[k].n)), th("Дата"))),
+    h("thead", {}, h("tr", {}, sortTh("name", ["Фонд"]), sortTh("aum", [`${amountLabel}, млрд ₽`], "num"),
+      used.map((k) => sortTh(k, [dot(CL[k].c), " ", CL[k].s], "c", CL[k].n)), th("Дата структуры"))),
     h("tbody", {}, rows.map((r) => h("tr", {},
-      h("th", { scope: "row" }, fundLink(r.i, r.f.name), r.rv ? [" ", badge("сверка", "warn")] : null),
-      h("td", { class: "num", title: r.aumD ? `Состав на ${dmy(r.aumD)}` : null }, r.aum ? `${r.est ? "≈ " : ""}${f1(r.aum / 1e9, 1)}` : h("span", { class: "muted" }, "—")),
+      h("th", { scope: "row" }, nameNode(r), r.rv ? [" ", badge("сверка", "warn")] : null,
+        reported && r.sh && r.coveredAum < r.aum ? [" ", badge("часть средств", "warn")] : null),
+      h("td", { class: "num", title: r.aumD ? `${reported ? "Банк России" : "Состав"} на ${dmy(r.aumD)}` : null }, r.aum ? `${r.est ? "≈ " : ""}${f1(r.aum / 1e9, 1)}` : h("span", { class: "muted" }, "—")),
       used.map((k) => (r.sh ? heat(r.sh[k]) : h("td", { class: "heat muted" }, ""))),
-      h("td", { class: "sm" }, r.d ? dmy(r.d) : "нет на месяц")))),
-    h("tfoot", {}, h("tr", {}, h("th", { scope: "row" }, `Взвешенно по АУМ · ${o.wn} фонд.`), h("td", { class: "num" }, f1(o.wa / 1e9, 1)), used.map((k) => heat(o.weighted[k])), h("td", { class: "sm" }, "по составу"))));
-  const csv = () => downloadCsv(`npf-market-${o.month}.csv`, [["Фонд", "Месяц", "Вид средств", "Источник", "АУМ, руб.", "Дата отчёта", ...CL.map((c) => `${c.n}, %`)],
-    ...rows.map((r) => [r.f.name, o.month, S.kind === "all" ? "Вместе" : N.KNL[S.kind], o.src === "struct" ? "Отчёт о структуре" : "Расчёт по составу", csvNum(r.aum, 2), r.d || "", ...CL.map((_, k) => (r.sh ? csvNum(r.sh[k] || 0, 4) : ""))])]);
+      h("td", { class: "sm" }, r.d ? dmy(r.d) : "—")))),
+    h("tfoot", {}, h("tr", {}, h("th", { scope: "row" }, `${reported ? "Взвешенно по объёму" : "Взвешенно по АУМ"} · ${o.wn} фонд.`), h("td", { class: "num" }, f1(o.wa / 1e9, 1)), used.map((k) => heat(o.weighted[k])), h("td", { class: "sm" }, reported ? "по структуре" : "по составу"))));
+  const csv = () => downloadCsv(`npf-market-${o.month}.csv`, [["Фонд", reported ? "Отчётный период" : "Месяц", "Вид средств", "Источник", `${amountLabel}, руб.`, "Дата структуры", ...CL.map((c) => `${c.n}, %`), ...(reported ? ["Объём с раскрытой структурой, руб."] : [])],
+    ...rows.map((r) => [r.f.name, o.month, S.kind === "all" ? "Вместе" : N.KNL[S.kind], reported ? "Банк России и отчёты о структуре" : "Расчёт по составу", csvNum(r.aum, 2), r.d || "",
+      ...CL.map((_, k) => (r.sh ? csvNum(r.sh[k] || 0, 4) : "")), ...(reported ? [csvNum(r.coveredAum, 2)] : [])])]);
 
-  const ser = N.marketSeries(ix, { kind: S.kind, mode: s.mode });
-  const stack = chartBox("Структура рынка по месяцам: доли классов активов в портфелях фондов с раскрытым составом", 300);
+  const ser = N.marketSeries(ix, { kind: S.kind, src: s.src, mode: s.mode });
+  const stack = chartBox(`Структура рынка ${reported ? "на отчётные даты" : "по месяцам"}`, 300);
   stackChart(stack.canvas, { labels: ser.cols.map((c) => ml(c.month)), tips: ser.cols.map((c) => `${ml(c.month)} · ${c.n} фонд., ${f1(c.aum / 1e12, 2)} трлн ₽`), cats: CL, used: ser.used, vals: ser.cols.map((c) => c.v),
     pct: s.mode === "share", unit: "трлн ₽", sel: ser.cols.findIndex((c) => c.month === o.month), onPick: (i) => { const m = ser.cols[i]?.month; if (m && o.avail.some((x) => x.month === m)) pick(m); } });
   const mx = o.top[0]?.aum || 1;
   return [
-    h("div", { class: "card npf-filters" }, monthPick("npf-m-month", o.avail, o.month, pick),
-      h("p", { class: "hint" }, `Сводная картина по ${ix.F.length} фондам · ${kname} · ${ml(o.month)}`)),
+    h("div", { class: "card npf-filters" }, monthPick("npf-m-month", o.avail, o.month, pick, reported ? "Отчётный период" : "Месяц"),
+      h("p", { class: "hint" }, `${kname} · ${ml(o.month)}`)),
     h("div", { class: "kpis" },
-      kpi("Активы под наблюдением", `${f1(o.totAum / 1e12, 2)} трлн ₽`, `${fmtNum(o.totAum, 2)} ₽ · ${o.withAum} фондов с составом · последние срезы не позже ${ml(o.month)}`),
-      kpi("Фондов со структурой", String(o.withSh), o.src === "struct" ? "по отчётам фондов о структуре" : "по расчёту из перечня бумаг"),
-      kpi("ОФЗ и госбумаги · взвешенно", `${f1(o.weighted[0], 1)} %`, `простое среднее ${f1(o.simple[0], 1)} %`),
-      kpi("Корпоративные облигации", `${f1(o.weighted[2], 1)} %`, `простое среднее ${f1(o.simple[2], 1)} %`),
-      kpi("Акции", `${f1(o.weighted[6], 1)} %`, `простое среднее ${f1(o.simple[6], 1)} %`)),
+      kpi(reported ? amountLabel : "Активы под наблюдением", `${f1(o.totAum / 1e12, 2)} трлн ₽`, reported
+        ? `${fmtNum(o.totAum, 2)} ₽ · ${o.withAum} фонд. · Банк России`
+        : `${fmtNum(o.totAum, 2)} ₽ · ${o.withAum} фондов с составом · последние срезы не позже ${ml(o.month)}`),
+      kpi("Фондов со структурой", String(o.withSh), reported ? "по отчётам фондов на выбранную дату" : "по расчёту из перечня бумаг"),
+      kpi("ОФЗ и госбумаги · взвешенно", pctTxt(o.weighted[0], 1), `простое среднее ${pctTxt(o.simple[0], 1)}`),
+      kpi("Корпоративные облигации", pctTxt(o.weighted[2], 1), `простое среднее ${pctTxt(o.simple[2], 1)}`),
+      kpi("Акции", pctTxt(o.weighted[6], 1), `простое среднее ${pctTxt(o.simple[6], 1)}`)),
     h("div", { class: "npf-grid32" },
-      h("section", { class: "card npf-card" }, cardHead("Структура рынка во времени", "Сумма портфелей фондов с раскрытым составом. Число фондов меняется по месяцам. Нажмите на столбец, чтобы выбрать месяц.",
+      h("section", { class: "card npf-card" }, cardHead("Структура рынка во времени", reported
+        ? "Доли классов умножены на объёмы резервов и накоплений по данным Банка России на ту же дату. В расчёт входят средства с раскрытой структурой."
+        : "Сумма портфелей фондов с раскрытым составом. Число фондов меняется по месяцам. Нажмите на столбец, чтобы выбрать месяц.",
         seg("Показатель", "npf-mode", [["share", "Доли, %"], ["value", "Объём, трлн ₽"]], s.mode, (v) => { s.mode = v; draw(false, `npf-mode-${v}`); })),
-      stack.box, legend(ser.used.map((k) => [CL[k].n, CL[k].c]))),
-      h("section", { class: "card npf-card" }, cardHead("Крупнейшие фонды", "АУМ по последнему доступному составу, млрд ₽"),
-        o.top.length ? o.top.map((r) => barRow(fundLink(r.i, r.f.name), `${r.est ? "≈ " : ""}${f1(r.aum / 1e9, 1)}`, N.barFrac(r.aum, mx))) : empty("Нет составов на выбранный месяц"))),
+      ser.used.length ? [stack.box, legend(ser.used.map((k) => [CL[k].n, CL[k].c]))] : empty("Нет данных о структуре рынка.")),
+      h("section", { class: "card npf-card" }, cardHead("Крупнейшие фонды", reported ? `${amountLabel}, млрд ₽ · Банк России` : "АУМ по последнему доступному составу, млрд ₽"),
+        o.top.length ? o.top.map((r) => barRow(nameNode(r), `${r.est ? "≈ " : ""}${f1(r.aum / 1e9, 1)}`, N.barFrac(r.aum, mx))) : empty("Нет данных за выбранный период."))),
     h("section", { class: "card npf-card" }, cardHead("Структура портфелей по фондам", "Доли классов активов, %. Нажмите на заголовок для сортировки, на название — чтобы открыть фонд.", csvBtn("npf-m-csv", csv)),
       tableWrap(table, { maxHeight: "640px" }),
-      noteP(`${o.src === "struct" ? "Источник долей — официальные отчёты фондов о структуре портфеля, приведённые к единым 16 классам. База расчёта у фондов различается: у части в структуру входят обязательства отрицательной строкой." : "Доли рассчитаны из перечня бумаг: стоимость позиций класса / АУМ (активы до вычета обязательств)."} Точка означает нулевую долю, пустая ячейка — отсутствие отчёта за месяц. Взвешенная строка построена только по фондам с раскрытым составом.`)),
+      noteP(reported
+        ? "Доли взяты из отчётов фондов. Взвешенная строка учитывает объём средств с раскрытой структурой. Точка означает нулевую долю, пустая ячейка — отсутствие структуры на дату."
+        : "Доли рассчитаны из перечня бумаг: стоимость позиций класса / АУМ (активы до вычета обязательств). Точка означает нулевую долю, пустая ячейка — отсутствие отчёта за месяц. Взвешенная строка построена только по фондам с раскрытым составом.")),
   ];
 }
 
@@ -423,17 +438,20 @@ function loadY() {
   if (ix.yields || Yl.state === "loading") return;
   Yl.state = "loading"; Yl.err = null;
   N.getYields({ base: DATA_BASE }).then((y) => { N.attachYields(ix, y); Yl.state = "ok"; }, (e) => { console.warn(e); Yl.state = "error"; Yl.err = e; })
-    .then(() => { if (location.hash.startsWith("#/npf") && (S.section === "ranking" || S.section === "fund")) draw(); });
+    .then(() => {
+      if (location.hash.startsWith("#/npf") && (S.section === "ranking" || S.section === "fund" || (S.section === "market" && S.market.src === "struct"))) draw();
+    });
 }
 /** null, когда yields.json готов; иначе карточка загрузки / ошибки с «Повторить». */
-function yGate(title) {
+function yGate(title, market = false) {
   if (ix.yields) return null;
+  const data = market ? "годовые данные Банка России" : "данные о доходности";
   if (Yl.state === "error") {
-    return h("section", { class: "card npf-card" }, h("h3", { class: "card-title" }, title), notice("error", `Не удалось загрузить данные о доходности: ${Yl.err?.message || Yl.err}`),
+    return h("section", { class: "card npf-card" }, h("h3", { class: "card-title" }, title), notice("error", `Не удалось загрузить ${data}: ${Yl.err?.message || Yl.err}`),
       h("button", { type: "button", class: "btn btn-primary", id: "npf-y-retry", onclick: () => { Yl.state = "idle"; draw(false, "npf-pane"); } }, "Повторить"));
   }
   loadY();
-  return h("section", { class: "card npf-card npf-loading" }, h("h3", { class: "card-title" }, title), h("p", { class: "muted", role: "status" }, "Загружаю данные о доходности (≈ 165 КБ)…"), h("progress", { "aria-label": "Загрузка данных о доходности" }));
+  return h("section", { class: "card npf-card npf-loading" }, h("h3", { class: "card-title" }, title), h("p", { class: "muted", role: "status" }, `Загружаю ${data}…`), h("progress", { "aria-label": `Загружаются ${data}` }));
 }
 const RMETRICS = [["yield_net", "Доходность за вычетом вознаграждения"], ["yield_gross", "Доходность до вознаграждения"], ["yield_calc", "Расчётная ставка (по средней ставке)"],
   ["yield_accounts", "Доходность по счетам застрахованных лиц"], ["assets", null], ["reserves", null], ["accum", null]];

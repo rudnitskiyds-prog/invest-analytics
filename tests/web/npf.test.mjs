@@ -8,6 +8,7 @@ import { ROOT, response } from './_helpers.mjs';
 import * as npf from '../../web/lib/npf.js';
 
 const DIR = path.join(ROOT, 'public', 'data');
+const expectedRequests = 1 + JSON.parse(fs.readFileSync(path.join(DIR, 'npf', 'manifest.json'), 'utf8')).files.length;
 const fsFetch = async (url) => {
   if (/^https?:\/\//.test(url)) throw new Error(`Сеть в тестах запрещена: ${url}`);
   const p = path.join(DIR, url.split('public/data/').pop().split('?')[0]);
@@ -18,6 +19,7 @@ const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1
 const progress = [];
 const db = await npf.loadNpf({ fetchImpl: fsFetch, base: 'public/data/', onProgress: (p) => progress.push(p) });
 const ix = npf.buildIndex(db);
+npf.attachYields(ix, await npf.loadYields({ fetchImpl: fsFetch, base: 'public/data/' }));
 
 test('loadNpf: куски склеены в исходную базу, прогресс доходит до 100%', () => {
   assert.equal(db.comp.length, 2525);
@@ -42,30 +44,54 @@ test('buildIndex: месяцы и счётчики', () => {
   assert.equal(d.coverage.length, 33);
 });
 
-test('Рынок: резервы, отчёты о структуре, март 2026 (эталон исходного приложения)', () => {
+test('Рынок: резервы по отчётности Банка России за I квартал 2026 года', () => {
   const m = npf.marketOverview(ix, { kind: 0, src: 'struct', month: '2026-03' });
   assert.equal(m.rows.length, 32);
   assert.equal(m.withSh, 32);
-  assert.equal(m.withAum, 27);
-  near(m.totAum, 2222238482760.82);
-  near(m.weighted[0], 38.53520153502708);
-  near(m.weighted[2], 29.040727390127714);
-  near(m.weighted[6], 8.921133737640236);
+  assert.equal(m.withAum, 32);
+  near(m.totAum, 3166787773734.94);
+  near(m.weighted[0], 29.309628706238122);
   near(m.simple[0], 42.61318125000001);
-  assert.equal(m.top[0].f.name, 'НПФ «ГАЗФОНД»');
-  near(m.top[1].aum, 584573551355.48);
+  assert.equal(m.top[0].f.id, 'npfb');
+  assert.equal(m.top[0].aum, 666486952714.24);
+  assert.equal(m.rows.find((r) => r.f.id === 'sber').aum, 584791984289.78);
 });
 test('Рынок: расчёт по составу, резервы / накопления / вместе', () => {
   const a = npf.marketOverview(ix, { kind: 0, src: 'comp', month: '2026-03' });
   assert.equal(a.wn, 26); near(a.wa, 2204502350072.53); near(a.weighted[0], 38.42143758492945); near(a.simple[0], 40.756240550378045);
   const b = npf.marketOverview(ix, { kind: 1, src: 'comp', month: '2025-12' });
   near(b.totAum, 3646640500756.11); near(b.weighted[0], 50.112548696416184); assert.equal(b.top[0].f.name, 'НПФ ВТБ');
-  const c = npf.marketOverview(ix, { kind: 'all', src: 'struct', month: '2026-03' });   // struct при 'all' → comp
+  const c = npf.marketOverview(ix, { kind: 'all', src: 'comp', month: '2026-03' });
   assert.equal(c.src, 'comp'); near(c.totAum, 5771894924624.42); near(c.weighted[6], 7.4390921793840645);
   assert.equal(c.top[0].f.name, 'НПФ Сбербанка');
 });
+test('Рынок: структура взвешивается по отчётным объёмам отдельно для ПР и ПН', () => {
+  const options = { src: 'struct', month: '2026-06' };
+  const m = npf.marketOverview(ix, { ...options, kind: 'all' });
+  assert.equal(m.src, 'struct');
+  assert.equal(m.top[0].f.id, 'sber');
+  assert.equal(m.top[0].aum, 618866035005.45 + 780483713505.44);
+  const acc = npf.marketOverview(ix, { ...options, kind: 1 });
+  assert.equal(acc.top[0].f.id, 'vtb');
+  assert.equal(acc.top[0].aum, 1019806174314.52);
+  assert.ok(acc.wa < acc.totAum, 'объём без структуры входит в рейтинг, но не в график');
+  const series = [0, 1, 'all'].map((kind) => npf.marketSeries(ix, { kind, src: 'struct', mode: 'value' }));
+  const [res, pn, all] = series.map(({ cols }) => cols.at(-1));
+  assert.deepEqual(series[2].cols.slice(-3).map((x) => x.month), ['2025-12', '2026-03', '2026-06']);
+  near(all.v[0], 3.043619825970491, 1e-10);
+  near(all.v[0], res.v[0] + pn.v[0], 1e-10);
+  near(all.aum, m.wa);
+  near(npf.marketSeries(ix, { kind: 'all', src: 'struct' }).cols.at(-1).v[0], all.v[0] * 1e14 / all.aum);
+  const annual = npf.marketOverview(ix, { kind: 1, src: 'struct', month: '2025-12' });
+  assert.equal(annual.top[0].aum, 1010115872249.8);
+  const historic = npf.marketOverview(ix, { kind: 1, src: 'struct', month: '2013-12' });
+  assert.equal(historic.top[0].f.id, 'x-lukoil-garant');
+  assert.equal(historic.top[0].i, undefined);
+  assert.equal(historic.withSh, 0);
+});
 test('Рынок: месяц по умолчанию и сортировка', () => {
   const m = npf.marketOverview(ix, { kind: 0, src: 'struct' });
+  assert.equal(m.month, '2026-06');
   assert.ok(m.avail.some((x) => x.month === m.month));
   const byName = npf.sortMarketRows(ix, m.rows, { sort: 'name', dir: 1 });
   assert.equal(byName.length, m.rows.length);
@@ -194,7 +220,7 @@ test('loadNpf: после первой ошибки новые запросы н
   const f = (u, o) => { sigs.push(o.signal); return t.f(u, o); };
   await assert.rejects(npf.loadNpf({ fetchImpl: f, base: 'public/data/' }), /HTTP 500/);
   await new Promise((r) => setTimeout(r, 40));
-  assert.ok(t.urls.length < 11, `запросов ${t.urls.length}`);
+  assert.ok(t.urls.length < expectedRequests, `запросов ${t.urls.length}`);
   assert.ok(sigs.every((s) => s.aborted));
 });
 test('getNpf: параллельные вызовы делят один набор запросов; ошибка сбрасывает кэш', async () => {
@@ -202,15 +228,15 @@ test('getNpf: параллельные вызовы делят один набо
   const t = tracked();
   const [a, b] = await Promise.all([npf.getNpf({ fetchImpl: t.f, base: 'public/data/' }), npf.getNpf({ fetchImpl: t.f, base: 'public/data/' })]);
   assert.equal(a, b);
-  assert.equal(t.urls.length, 11);
+  assert.equal(t.urls.length, expectedRequests);
   assert.equal(await npf.getNpf({ fetchImpl: t.f }), a);
-  assert.equal(t.urls.length, 11);
+  assert.equal(t.urls.length, expectedRequests);
   npf.clearNpfCache();
   const bad = tracked({ 'manifest.json': () => response('', { status: 503 }) });
   await assert.rejects(npf.getNpf({ fetchImpl: bad.f, base: 'public/data/' }), /HTTP 503/);
   const ok = tracked();
   assert.ok(await npf.getNpf({ fetchImpl: ok.f, base: 'public/data/' }));
-  assert.equal(ok.urls.length, 11);
+  assert.equal(ok.urls.length, expectedRequests);
   npf.clearNpfCache();
 });
 

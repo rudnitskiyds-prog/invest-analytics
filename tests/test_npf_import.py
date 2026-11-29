@@ -51,8 +51,8 @@ def test_real_data_passes_validation(db):
 
 
 def test_reimport_is_deterministic(db, tmp_path):
-    (tmp_path / "manifest.json").write_bytes((NPF / "manifest.json").read_bytes())   # раздел yields переносится
-    (tmp_path / "yields.json").write_bytes((NPF / "yields.json").read_bytes())
+    for name in ("manifest.json", "yields.json", "market-quarterly.json"):
+        (tmp_path / name).write_bytes((NPF / name).read_bytes())
     imp.write(db, tmp_path)
     for p in NPF.glob("*.json"):
         assert (tmp_path / p.name).read_bytes() == p.read_bytes(), p.name
