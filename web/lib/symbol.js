@@ -9,8 +9,8 @@
  * с data.js. Код терпим к отсутствию полей ISS: нет поля — null, а не исключение.
  * Доли — в долях (0.123 = 12,3 %), кроме полей с суффиксом Percent/_pct (как в источнике, в %).
  */
-import { ISS_BASE, DEFAULT_DATA_BASE, getCached, qs, block, todayIso, fetchBoards, fetchHistoryPages,
-  mapLimit, ISS_PARALLEL } from './data.js';
+import { ISS_BASE, DEFAULT_DATA_BASE, getCached, qs, block, todayIso, isoDate, fetchBoards, fetchHistoryPages,
+  candleBoardRanges, fetchDailyCandleRows, mapLimit, ISS_PARALLEL } from './data.js';
 import { percentile, adjustSplits, splitFactors } from './metrics.js';
 
 export { adjustSplits, splitFactors };
@@ -32,11 +32,6 @@ const num = (v) => {
 const pos = (v) => { const x = num(v); return x !== null && x > 0 ? x : null; };
 const firstNum = (...vs) => { for (const v of vs) { const x = num(v); if (x !== null) return x; } return null; };
 const firstPos = (...vs) => { for (const v of vs) { const x = pos(v); if (x !== null) return x; } return null; };
-const isoDate = (v) => {
-  if (!v) return null;
-  const s = String(v).slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(s) && !s.startsWith('0000') ? s : null;
-};
 const currency = (v) => {
   const c = v ? String(v).toUpperCase() : 'RUB';
   return RUB.has(c) ? 'RUB' : c;
@@ -163,9 +158,6 @@ export async function fetchSecurityInfo(secid, { fetchImpl } = {}) {
 }
 
 // ------------------------------------------------------------------ котировки
-/** Прежние основные режимы (до перехода на Т+ в 2013–2014 гг.) и TQTF (фонды до июня 2026 г.) — как iss.py. */
-const LEGACY_MAIN_BOARDS = new Set(['EQBR', 'EQNE', 'EQBS', 'EQNL', 'EQLV', 'TQBS', 'TQNE', 'TQNL', 'TQLV',
-  'EQTF', 'EQOB', 'EQOS', 'EQDB', 'EQNO', 'EQQI', 'EQIR', 'TQTF']);
 const CANDLE_CHUNK_DAYS = 700;   // ≈ 480 торговых дней — обычно одна страница свечей (500 строк)
 
 /**
@@ -236,18 +228,7 @@ async function fetchCandleRows(path, f, t, fetchImpl) {
     const b = addDays(a, CANDLE_CHUNK_DAYS - 1);
     chunks.push([a, b < t ? b : t]);
   }
-  const parts = await mapLimit(chunks, ISS_PARALLEL, async ([a, b]) => {
-    const out = [];
-    let start = 0;
-    for (let guard = 0; guard < 10000; guard++) {
-      const page = block(await getCached(`${ISS_BASE}${path}?` + qs({ 'iss.meta': 'off', interval: 24, from: a, till: b, start }), fetchImpl), 'candles');
-      if (!page.length) break;
-      out.push(...page);
-      if (page.length < 500) break;
-      start += page.length;
-    }
-    return out;
-  });
+  const parts = await mapLimit(chunks, ISS_PARALLEL, ([a, b]) => fetchDailyCandleRows(path, a, b, fetchImpl));
   return parts.flat();
 }
 
@@ -306,23 +287,9 @@ export async function fetchOHLC(secid, from = '2000-01-01', till = null, { fetch
     }
     for (const part of await Promise.all(tasks)) for (const [d, o, h, l, c] of part) put(d, o, h, l, c, null);
   } else {
-    const primFrom = isoDate(prim.history_from);
-    const segs = [];
-    for (const b of boards) {
-      if (b === prim || b.engine !== prim.engine || b.market !== prim.market) continue;
-      const hf = isoDate(b.history_from), ht = isoDate(b.history_till);
-      if (!hf || !primFrom || hf >= primFrom) continue;
-      if (!LEGACY_MAIN_BOARDS.has(b.boardid) && !(b.board_group_id != null && b.board_group_id === prim.board_group_id)) continue;
-      const a = hf > f ? hf : f;
-      const z = [t, ht || t, primFrom].sort()[0];
-      if (a <= z) segs.push({ board: b.boardid, from: a, till: z, hf });
-    }
-    segs.sort((x, y) => (x.hf < y.hf ? -1 : 1));
-    segs.push({ board: prim.boardid, from: primFrom && primFrom > f ? primFrom : f, till: t });
-    const parts = await Promise.all(segs.map((sg) => (sg.from <= sg.till
-      ? fetchCandleRows(`/engines/${prim.engine}/markets/${prim.market}/boards/${sg.board}/securities/${encodeURIComponent(id)}/candles.json`,
-        sg.from, sg.till, fetchImpl)
-      : [])));
+    const parts = await Promise.all(candleBoardRanges(boards, prim, f, t).map((sg) =>
+      fetchCandleRows(`/engines/${prim.engine}/markets/${prim.market}/boards/${sg.board}/securities/${encodeURIComponent(id)}/candles.json`,
+        sg.from, sg.till, fetchImpl)));
     for (const part of parts) for (const r of part) put(r.begin, r.open, r.high, r.low, r.close, r.volume);
   }
   const dates = [...rows.keys()].sort();

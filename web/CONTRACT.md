@@ -302,8 +302,8 @@ export async function loadSymbolStats({base, fetchImpl}={}) -> {updated, items: 
     опция оставлена только для отладки.
 * `fetchSnapshot(secid, {fetchImpl, ohlc})`: `ohlc` — готовый результат `fetchOHLC` (high52/low52 и запасная
   цена — по нему, без отдельного запроса свечей); без `ohlc` — свечи за 380 дней, как раньше.
-* `data.js` `fetchIssSecurity`/`loadAsset` берут те же свечи ISS — они тоже скорректированы на сплиты биржей
-  (без подклейки TQTF у фондов — она есть только в `fetchOHLC`).
+* `data.js` `fetchIssSecurity`/`loadAsset` используют тот же выбор текущего и прежних режимов, включая TQTF у фондов.
+  Для бэктеста и других расчётов берутся цены закрытия из свечей, уже скорректированных биржей на сплиты.
 * `symbol.js` экспортирует также `classify({type, group, secid, market, sectype})` и `DEFAULT_BENCHMARKS`.
 * `fetchLastPrices(secids, {fetchImpl}) -> {SECID: {last, prevClose, change, changePct, board, currency}}` — последние
   цены двумя параллельными запросами ISS (`markets/shares` и `markets/index`, `securities=A,B,…`,
