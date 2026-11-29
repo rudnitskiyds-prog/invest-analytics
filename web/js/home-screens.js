@@ -1,6 +1,7 @@
-// Экраны «окна продукта» на главной (герой и блок «От идеи до портфеля»): разметка по макету design-variants/final.html.
+// Мокапы главной. Герой — «обзор платформы»: одна сцена-витрина с плитками всех разделов (overview, TILES) и курсором;
+// блок «От идеи до портфеля» — подробные экраны разделов (SCREENS, JOURNEY), отличающиеся от героя и друг от друга раскладкой.
 // Расчётов нет. Числа бэктеста и скринера — из данных сайта (portfolios.json, symbol_stats.json), как только загружены
-// (V.real.*); остальное — пример, и подпись под окном об этом говорит. Линии рисуются по готовым рядам из JSON
+// (V.real.*); остальное — пример (бейдж «пример» в шапке окна). Иконок в мокапах нет: у показателей только подпись и значение. Линии рисуются по готовым рядам из JSON
 // (ряд просадок даёт web/lib/metrics.js); форма масштабируется только для отрисовки.
 // Логотипы бумаг: в разметке — заглушки [data-logo], page-home.js заменяет их на assetBadge (logo.js, с монограммой-запасным).
 
@@ -15,13 +16,13 @@ export const DONUT = [P.deep, P.blue, P.acc, P.warm, P.coral];
 
 /** Значения экранов. Пример, пока данные не загружены; real.* — пришли из данных сайта. */
 export const V = {
-  name: "Портфель 60/40", span: "2003–2026", cagr: "+13,0 %", dd: "−48,9 %", ddYear: "2008", sharpe: "0,32", updated: "",
+  name: "Портфель 60/40", span: "2003–2026", cagr: "+13,0 %", dd: "−48,9 %", ddYear: "2008", sharpe: "0,32", vol: "13,6 %", updated: "",
   geom: null,                        // геометрия графика по реальным рядам (см. btGeom)
   stocks: [
-    { t: "SBER", name: "Сбербанк", cagr: 0.221, sh: "0,71" }, { t: "GAZP", name: "Газпром", cagr: -0.032, sh: "−0,12" },
-    { t: "LKOH", name: "Лукойл", cagr: 0.184, sh: "0,63" }, { t: "YDEX", name: "Яндекс", cagr: 0.31, sh: "0,94" },
-    { t: "MOEX", name: "Мосбиржа", cagr: 0.176, sh: "0,58" }],
-  count: "270", indices: "14", npf: "33",
+    { t: "SBER", name: "Сбербанк", cagr: 0.221, sh: "0,71", vol: "27,4 %", dd: "−41,2 %" }, { t: "GAZP", name: "Газпром", cagr: -0.032, sh: "−0,12", vol: "31,0 %", dd: "−68,5 %" },
+    { t: "LKOH", name: "Лукойл", cagr: 0.184, sh: "0,63", vol: "26,1 %", dd: "−44,0 %" }, { t: "YDEX", name: "Яндекс", cagr: 0.31, sh: "0,94", vol: "35,2 %", dd: "−39,8 %" },
+    { t: "MOEX", name: "Мосбиржа", cagr: 0.176, sh: "0,58", vol: "24,8 %", dd: "−36,5 %" }],
+  count: "—", indices: "14", npf: "33",
   real: { bt: false, sc: false },
 };
 
@@ -82,26 +83,15 @@ function sampleGeom() {
   return btGeom(main, bench, { dates: main.map((p) => p[0]), values });
 }
 
-const ico = (d) => `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const IC = {
-  up: "M4 17l5-5 4 4 7-8M15 8h5v5", down: "M4 7l5 5 4-4 7 8M15 16h5v-5", gauge: "M4 18a8 8 0 1 1 16 0M12 18l4-6",
-  inc: "M12 19V6M6 12l6-6 6 6", exp: "M12 5v13M6 12l6 6 6-6", save: "M4 10h16v9H4zM8 10V7a4 4 0 0 1 8 0v3",
-  home: "M4 11l8-7 8 7M6 10v9h12v-9", chart: "M5 19V9M12 19V5M19 19v-7", pie: "M12 4a8 8 0 1 0 8 8h-8zM14 3a7 7 0 0 1 7 7h-7z",
-  book: "M5 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H5zM19 5h-6", search: "M10.5 5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11zM15 15l4 4",
-};
-
-const kpi = (label, val, cls, icon, tone) => `<div class="k-${tone}"><span class="kh">${ico(IC[icon])}<span>${label}</span></span><b class="${cls}">${esc(val)}</b></div>`;
+const kpi = (label, val, cls, tone) => `<div class="kpi k-${tone}"><span class="kh"><span>${label}</span></span><b class="${cls}">${esc(val)}</b></div>`;
 const live = (real) => `<span class="live${real ? "" : " ex"}"><i></i>${real ? `обновлено ${esc(V.updated)}` : "пример"}</span>`;
+const track = (pct) => `<div class="tr"><i style="width:${pct}%"></i><u style="left:${pct}%"></u></div>`;
 
-const bt = () => {
-  const g = V.geom || (V.geom = sampleGeom());
+/** График бэктеста (линия портфеля, бенчмарк, полоса просадок) по геометрии g. */
+function btChart(g, cls = "") {
   const id = `g${++uid}`;
   const eb = g.endBench && Math.abs(g.endBench.y - g.endMain.y) < 9 ? { ...g.endBench, y: g.endMain.y + (g.endBench.y >= g.endMain.y ? 9 : -9) } : g.endBench;
-  return `<p class="sr-only">График портфеля ${esc(V.name)} за ${esc(V.span)} и полоса просадок; максимальная просадка ${esc(V.dd)}.</p>
-<div class="sh"><div class="sct">${esc(V.name)}</div>${live(V.real.bt)}</div>
-<div class="chips"><span class="a">${esc(V.name)}</span><span class="w">${esc(V.span)}</span><span class="s">Ребалансировка: год</span><span>Бенчмарк</span></div>
-<div class="kp3">${kpi(`CAGR, ${esc(V.span)}`, V.cagr, "pos", "up", "g")}${kpi("Макс. просадка", V.dd, "neg", "down", "r")}${kpi("Шарп, весь период", V.sharpe, "", "gauge", "n")}</div>
-<div class="chart"><div class="plot"><svg viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+  return `<div class="chart ${cls}"><div class="plot"><svg viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
 <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.acc}" stop-opacity=".35"/><stop offset="1" stop-color="${P.acc}" stop-opacity="0"/></linearGradient></defs>
 <path class="bt-area" d="${g.area}" fill="url(#${id})"/>
 ${g.bench ? `<path class="bt-bench dl" pathLength="1" d="${g.bench}" fill="none" stroke="#9FB3C2" stroke-width="1.4" vector-effect="non-scaling-stroke"/>` : ""}
@@ -114,58 +104,64 @@ ${g.bench ? `<path class="bt-bench dl" pathLength="1" d="${g.bench}" fill="none"
 <span class="tip" style="left:min(max(${num(g.min.x)}%,22%),78%);top:${num(g.min.y)}%">${esc(g.min.year ?? V.ddYear)}: ${esc(V.dd)}</span>
 <i class="pt" style="left:${num(g.min.x)}%;top:${num(g.min.y)}%"></i></div>
 <div class="yrs">${g.years.map((y) => `<span style="left:${num(y[1])}%">${y[0]}</span>`).join("")}</div></div>`;
-};
-
-/** Детерминированная форма спарклайна по тикеру (в symbol_stats рядов нет): знак CAGR задаёт направление. */
-function sparkShape(seed, up) {
-  let n = 0;
-  for (const ch of seed) n = (n * 31 + ch.codePointAt(0)) >>> 0;
-  const r = () => ((n = (n * 1664525 + 1013904223) >>> 0) / 4294967296);
-  let v = 0;
-  const vs = Array.from({ length: 14 }, (_, i) => (v += (up ? 0.55 : -0.55) + (r() - 0.5) * 1.6));
-  const lo = Math.min(...vs);
-  const sp = Math.max(...vs) - lo || 1;
-  return `M${vs.map((y, i) => `${num(i / 13 * 60)} ${num(18 - (y - lo) / sp * 16)}`).join(" L")}`;
 }
 
-const sc = () => `<p class="sr-only">Скринер акций: бумаги с логотипами, CAGR, схематичный тренд и коэффициент Шарпа${V.real.sc ? "" : "; пример экрана"}.</p>
-<div class="sct">Скринер акций</div>
-<div class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC.search}"/></svg><span>Поиск по тикеру или названию</span></div>
-<div class="chips"><span class="a">Акции</span><span class="w">Облигации</span><span class="s">Фонды</span><span class="g">Индексы</span><span class="r">НПФ</span></div>
-<table class="tb tb-sc"><colgroup><col style="width:42%"><col style="width:25%"><col class="c-sp" style="width:20%"><col style="width:13%"></colgroup>
-<thead><tr><th>Бумага</th><th class="sorted">CAGR ▼</th><th class="c-sp">Тренд (схема)</th><th>Шарп</th></tr></thead><tbody>${V.stocks.map((r, i) => {
+// ---------------------------------------------------------------- «От идеи до портфеля»: подробные экраны разделов
+
+/** Бэктест: слева панель параметров, справа результат (график с просадкой и таблица метрик за весь период). */
+const bt = () => {
+  const g = V.geom || (V.geom = sampleGeom());
+  return `<p class="sr-only">Бэктест: слева параметры портфеля ${esc(V.name)}, справа график за ${esc(V.span)} с полосой просадок и таблица показателей: CAGR ${esc(V.cagr)}, волатильность ${esc(V.vol)}, максимальная просадка ${esc(V.dd)}, Шарп ${esc(V.sharpe)}${V.real.bt ? "" : "; пример экрана"}.</p>
+<div class="lay lay-bt"><aside class="params"><div class="sct">Параметры</div>
+<div class="prm"><label><span>Акции</span><b>60 %</b></label>${track(60)}</div>
+<div class="prm"><label><span>Облигации</span><b>40 %</b></label>${track(40)}</div>
+<dl class="prm-l"><div><dt>Период</dt><dd>${esc(V.span)}</dd></div><div><dt>Ребалансировка</dt><dd>раз в год</dd></div><div><dt>Комиссии</dt><dd>0,1 %</dd></div><div><dt>Бенчмарк</dt><dd>IMOEX</dd></div></dl></aside>
+<div class="res"><div class="sh"><div class="sct">${esc(V.name)}</div>${live(V.real.bt)}</div>${btChart(g, "ch-bt")}
+<table class="tb tb-m"><thead><tr><th>Показатель, весь период</th><th>Портфель</th></tr></thead><tbody>
+<tr><td>CAGR</td><td><b class="pos">${esc(V.cagr)}</b></td></tr><tr><td>Волатильность</td><td><b>${esc(V.vol)}</b></td></tr>
+<tr><td>Макс. просадка</td><td><b class="neg">${esc(V.dd)}</b></td></tr><tr><td>Шарп</td><td><b>${esc(V.sharpe)}</b></td></tr></tbody></table></div></div>`;
+};
+
+const cb = (t, on) => `<span class="cb${on ? " on" : ""}">${t}</span>`;
+
+/** Скринеры: слева панель фильтров (чекбоксы, диапазоны), справа таблица с логотипами, CAGR-пилюлями и колонками рисков. */
+const sc = () => `<p class="sr-only">Скринер акций: слева фильтры по типу, сектору, CAGR и Шарпу, справа таблица бумаг с логотипами, CAGR, Шарпом, волатильностью и просадкой${V.real.sc ? "" : "; пример экрана"}.</p>
+<div class="lay lay-sc"><aside class="filters"><div class="sct">Фильтры</div>
+<div class="fg"><span class="fl">Тип</span>${cb("Акции", 1)}${cb("Облигации")}${cb("Фонды")}</div>
+<div class="fg"><span class="fl">Сектор</span>${cb("Финансы", 1)}${cb("Нефть и газ", 1)}${cb("ИТ")}${cb("Металлы")}</div>
+<div class="fg"><label class="fl"><span>CAGR от</span><b>10 %</b></label>${track(40)}</div>
+<div class="fg"><label class="fl"><span>Шарп от</span><b>0,3</b></label>${track(30)}</div></aside>
+<div class="res"><div class="sh"><div class="sct">Скринер акций</div><small class="cnt">найдено ${esc(V.count)}</small></div>
+<table class="tb tb-sc"><colgroup><col style="width:34%"><col style="width:18%"><col style="width:14%"><col class="c-sp" style="width:16%"><col class="c-sp" style="width:18%"></colgroup>
+<thead><tr><th>Бумага</th><th class="sorted">CAGR ▼</th><th>Шарп</th><th class="c-sp">Волатильность</th><th class="c-sp">Макс. просадка</th></tr></thead><tbody>${V.stocks.map((r, i) => {
     const up = r.cagr >= 0;
     return `<tr${i === 0 ? ' class="hl"' : ""}><td><div class="who"><span data-logo="${esc(r.t)}" data-kind="share"></span><span class="nm"><b>${esc(r.t)}</b><small>${esc(r.name || "")}</small></span></div></td>
-<td><span class="pill ${up ? "pos" : "neg"}">${esc(signedStr(r.cagr))}</span></td>
-<td class="c-sp"><svg class="sp" viewBox="0 0 60 20" preserveAspectRatio="none" aria-hidden="true"><path d="${sparkShape(r.t, up)}" fill="none" stroke="${up ? P.pos : P.coral}" stroke-width="1.8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg></td>
-<td>${esc(r.sh)}</td></tr>`;
-  }).join("")}</tbody></table>
-<div class="toast"><i>✓</i>${esc(V.stocks[0].t)} добавлен в сравнение</div>`;
+<td><span class="pill ${up ? "pos" : "neg"}">${esc(signedStr(r.cagr))}</span></td><td>${esc(r.sh)}</td><td class="c-sp">${esc(r.vol || "")}</td><td class="c-sp">${esc(r.dd || "")}</td></tr>`;
+  }).join("")}</tbody></table></div></div>`;
 
-const POS = [["SBER", "share", "SBER", 34, "+3 п.п.", "o"], ["LQDT", "fund", "LQDT", 26, "0", "z"], ["SU26238RMFS4", "bond", "ОФЗ 26238", 18, "−2 п.п.", "u"],
-  ["GLDRUB_TOM", "metal", "Золото", 12, "−1 п.п.", "u"], [null, null, "Деньги", 10, "0", "z"]];
-let acc = 0;
-const SEG = POS.map((r, i) => { const s = `<circle cx="21" cy="21" r="15.9" pathLength="100" style="--d:${r[3]};stroke:${DONUT[i]};stroke-dashoffset:${-acc}"/>`; acc += r[3]; return s; });
-const pf = () => `<p class="sr-only">Пример экрана. Мой портфель: стоимость 1 057 000 рублей, результат плюс 5,7 процента, структура по позициям и рекомендация ребалансировки.</p>
-<div class="sh"><div class="sct">Мой портфель</div>${live(false)}</div>
-<div class="val"><div><small>Стоимость портфеля</small><b class="big" data-count="1057000">${fmtRub(1057000)}</b></div><span class="pill pos lg">+5,7 % · XIRR 10,7 %</span></div>
-<div class="pg"><svg class="don" viewBox="0 0 42 42" width="130" aria-hidden="true"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#EEF1F3" stroke-width="7"/><g fill="none" stroke-width="7" transform="rotate(-90 21 21)">${SEG.join("")}</g></svg>
-<table class="tb tb-pf"><colgroup><col style="width:50%"><col style="width:20%"><col style="width:30%"></colgroup><thead><tr><th>Позиция</th><th>Доля</th><th>Дрейф</th></tr></thead><tbody>${POS.map((r, i) => `<tr><td><div class="who">${r[0]
-    ? `<span data-logo="${r[0]}" data-kind="${r[1]}"></span>` : `<span class="cash" aria-hidden="true">₽</span>`}<span class="dotc2" style="background:${DONUT[i]}" aria-hidden="true"></span><span class="nm"><b>${esc(r[2])}</b></span></div></td>
-<td>${r[3]} %</td><td><span class="pill ${r[5] === "o" ? "warm" : r[5] === "u" ? "blue" : "flat"}">${esc(r[4])}</span></td></tr>`).join("")}</tbody></table></div>
-<div class="reb"><b>Ребалансировка</b><span>продать 3 лота SBER, докупить ОФЗ 26238</span></div>`;
+const OPS = [["Покупка", "buy", "SBER", "share", "SBER", "12.11.2026", "−34 200 ₽"], ["Дивиденд", "div", "LKOH", "share", "LKOH", "05.11.2026", "+4 130 ₽"],
+  ["Взнос", "dep", null, null, "Пополнение", "01.11.2026", "+50 000 ₽"], ["Продажа", "sell", "GAZP", "share", "GAZP", "22.10.2026", "+18 600 ₽"],
+  ["Покупка", "buy", "SU26238RMFS4", "bond", "ОФЗ 26238", "15.10.2026", "−52 000 ₽"], ["Покупка", "buy", "LQDT", "fund", "LQDT", "01.10.2026", "−25 000 ₽"]];
 
-const NPF_ROWS = [["Авиаполис", 24.4], ["Атомфонд", 21.8], ["Транснефть", 21.5], ["Альфа", 20.7], ["Альянс", 20.3], ["Ростех", 19.6], ["Профессиональный", 19.3]];
-const MEDAL = ["m1", "m2", "m3"];
-const np = () => `<p class="sr-only">Пример экрана. Рейтинг НПФ по доходности за год: горизонтальные полосы, лидеры — Авиаполис, Атомфонд, Транснефть.</p>
-<div class="sct">Рейтинг НПФ · доходность за год</div><div class="chips"><span class="a">Резервы</span><span>Накопления</span><span class="w">Год</span></div>${NPF_ROWS.map((r, i) =>
-  `<div class="rk${i === 1 ? " sel" : ""}"><span class="pl ${MEDAL[i] || ""}">${i + 1}</span><span class="fn">${esc(r[0])}</span><div class="b"><i style="--w:${(r[1] / 24.4 * 100).toFixed(0)}%"></i></div><b>${String(r[1]).replace(".", ",")} %</b></div>`).join("")}`;
+/** Мой портфель: журнал операций и график динамики стоимости с вкладами. */
+const pf = () => `<p class="sr-only">Пример экрана. Мой портфель: стоимость 1 057 000 рублей при вложенных 1 000 000, слева журнал последних операций, справа график стоимости и вкладов.</p>
+<div class="lay lay-pf"><div class="val"><div><small>Стоимость портфеля</small><b class="big" data-count="1057000">${fmtRub(1057000)}</b></div><span class="pill pos lg">+5,7 % · XIRR 10,7 %</span></div>
+<div class="pf2"><div class="jrn"><div class="sct">Журнал операций</div><ul class="ops">${OPS.map((r) => `<li><span class="pill op-${r[1]}">${r[0]}</span><div class="who">${r[2]
+    ? `<span data-logo="${r[2]}" data-kind="${r[3]}"></span>` : `<span class="cash" aria-hidden="true">₽</span>`}<span class="nm"><b>${esc(r[4])}</b><small>${r[5]}</small></span></div><b class="amt ${r[6].startsWith("−") ? "neg" : "pos"}">${r[6]}</b></li>`).join("")}</ul></div>
+<div class="dyn"><div class="sct">Стоимость и вклады</div><div class="chart"><div class="plot"><svg viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
+<defs><linearGradient id="gd${++uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.acc}" stop-opacity=".4"/><stop offset="1" stop-color="${P.acc}" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 140 C50 134 90 126 140 110 S220 86 270 66 S350 34 400 22 L400 160 L0 160 Z" fill="url(#gd${uid})"/>
+<path class="dl" pathLength="1" d="M0 142 H60 V128 H130 V114 H200 V98 H270 V82 H340 V62 H400" fill="none" stroke="#9FB3C2" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+<path class="dl" pathLength="1" d="M0 140 C50 134 90 126 140 110 S220 86 270 66 S350 34 400 22" fill="none" stroke="${P.blue}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
+<span class="end e1" style="top:6%">1 057 000 ₽</span><span class="end e2" style="top:38%">Вложено: 1 000 000 ₽</span></div></div>
+<div class="chips"><span class="a">Стоимость</span><span>Вклады</span></div></div></div></div>`;
 
-const kb = () => `<p class="sr-only">База знаний: дорожная карта курсов, текущий урок про купон и доходность к погашению.</p>
+const kb = () => `<p class="sr-only">База знаний: дорожная карта курсов, текущий урок про купон и доходность к погашению, список курсов с прогрессом (пример).</p>
 <div class="sct">Академия · дорожная карта</div><div class="road">${["Основы", "С нуля", "Дивиденды", "Облигации", "Фонды", "Налоги"].map((x, i) =>
   `<div class="${i < 3 ? "d" : i === 3 ? "c" : ""}"><i>${i < 3 ? "✓" : i + 1}</i>${x}</div>`).join("")}</div>
-<div class="lesson"><div class="lcv" aria-hidden="true">${ico(IC.book)}<span>24</span></div><div><small>Облигации · курс 4 из 8</small><b>Как читать купон и доходность к погашению</b><small>24 урока · следующий: 12 минут</small><div class="pbar"><i style="width:38%"></i></div><small class="pc">Пройдено 38 %</small></div></div>
-<div class="chips" style="margin-top:14px"><span class="a">С нуля</span><span class="w">Дивиденды</span><span class="s">Облигации</span><span class="g">Налоги</span></div>`;
+<div class="lesson"><div class="lcv" aria-hidden="true"><span>24</span><small>урока</small></div><div><small>Облигации · курс 4 из 8</small><b>Как читать купон и доходность к погашению</b><small>следующий урок: 12 минут</small><div class="pbar"><i style="width:38%"></i></div><small class="pc">Пройдено 38 %</small></div></div>
+<ul class="courses">${[["Основы инвестирования", 100, "12 уроков"], ["Дивиденды и отсечки", 64, "9 уроков"], ["Облигации: купон и YTM", 38, "24 урока"], ["Налоги и вычеты", 0, "8 уроков"]].map((c) =>
+  `<li><span class="nm"><b>${c[0]}</b><small>${c[2]}</small></span><div class="pbar"><i style="width:${c[1]}%"></i></div><b class="pc">${c[1]} %</b></li>`).join("")}</ul>`;
 
 const simChart = () => {
   const id = `g${++uid}`;
@@ -175,31 +171,54 @@ const simChart = () => {
 <path class="dl" pathLength="1" d="M0 120 C60 114 90 108 130 96 S200 70 240 56 S330 28 400 8" fill="none" stroke="${P.blue}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
 <span class="end e1" style="top:6%">1 810 461 ₽</span><span class="end e2" style="top:60%">Вложено: 100 000 ₽</span></div></div>`;
 };
-const sim = () => `<p class="sr-only">Симулятор: пример: 100 000 рублей за 23 года по стратегии 60/40 вырастают до 1 810 461 рубля, в 18,1 раза.</p>
-<div class="sct">Симулятор: вложить и подождать</div><div class="kp3">${kpi("Сумма", "100 000 ₽", "", "inc", "b")}${kpi("Срок", "23 года", "", "chart", "w")}${kpi("Итог", "×18,1", "pos", "up", "g")}</div>
-<div class="sl"><label><span>Сумма</span><b>100 000 ₽</b></label><div class="tr"><i style="width:34%"></i><u style="left:34%"></u></div></div>
-<div class="sl"><label><span>Срок</span><b>23 года</b></label><div class="tr"><i style="width:77%"></i><u style="left:77%"></u></div></div>
-<div class="chips"><span class="a">Стратегия 60/40</span><span>Акции</span><span class="w">Облигации</span></div>${simChart()}`;
+const sim = () => `<p class="sr-only">Симулятор: пример: 100 000 рублей за 23 года по стратегии 60/40 вырастают до 1 810 461 рубля, в 18,1 раза; таблица сценариев.</p>
+<div class="sct">Симулятор: вложить и подождать</div><div class="kp3">${kpi("Сумма", "100 000 ₽", "", "b")}${kpi("Срок", "23 года", "", "w")}${kpi("Итог", "×18,1", "pos", "g")}</div>
+<div class="sl"><label><span>Сумма</span><b>100 000 ₽</b></label>${track(34)}</div>
+<div class="sl"><label><span>Срок</span><b>23 года</b></label>${track(77)}</div>
+<div class="chips"><span class="a">Стратегия 60/40</span><span>Акции</span><span class="w">Облигации</span></div>${simChart()}
+<table class="tb tb-m"><thead><tr><th>Сценарий</th><th>Итог</th><th>Кратность</th></tr></thead><tbody><tr><td>Облигации</td><td>612 400 ₽</td><td>×6,1</td></tr><tr><td>Стратегия 60/40</td><td><b>1 810 461 ₽</b></td><td>×18,1</td></tr><tr><td>Акции</td><td>2 940 000 ₽</td><td>×29,4</td></tr></tbody></table>`;
 
-const EXP = [["Жильё", 58, P.deep], ["Еда", 36.5, P.blue], ["Транспорт", 21, P.acc], ["Подписки", 14.8, P.warm], ["Прочее", 12, P.coral]];   // сумма 142,3 тыс.
-const ex = () => `<p class="sr-only">Учёт расходов за месяц: доходы 230 000, расходы 142 300, сбережения 38 процентов (пример); структура расходов по категориям.</p>
-<div class="sct">Расходы · месяц</div><div class="kp3">${kpi("Доходы", "230 000 ₽", "pos", "inc", "g")}${kpi("Расходы", "−142 300 ₽", "neg", "exp", "r")}${kpi("Сбережения", "38 %", "bl", "save", "b")}</div>
-<div class="stack" aria-hidden="true">${EXP.map((r) => `<i style="--w:${r[1] / 142.3 * 100}%;background:${r[2]}"></i>`).join("")}</div>
+const EXP = [["Жильё", 58, P.deep, 40.8], ["Еда", 36.5, P.blue, 25.7], ["Транспорт", 21, P.acc, 14.8], ["Подписки", 14.8, P.warm, 10.4], ["Прочее", 12, P.coral, 8.4]];   // сумма 142,3 тыс.; [3] — ширина полосы в %
+const SAV = [62, 72, 58, 82, 68, 76];   // высоты столбцов примера, %
+const ex = () => `<p class="sr-only">Учёт расходов за месяц: доходы 230 000, расходы 142 300, сбережения 38 процентов (пример); структура расходов по категориям и сбережения по месяцам.</p>
+<div class="sct">Расходы · месяц</div><div class="kp3">${kpi("Доходы", "230 000 ₽", "pos", "g")}${kpi("Расходы", "−142 300 ₽", "neg", "r")}${kpi("Сбережения", "38 %", "bl", "b")}</div>
+<div class="stack" aria-hidden="true">${EXP.map((r) => `<i style="--w:${r[3]}%;background:${r[2]}"></i>`).join("")}</div>
 <ul class="legend">${EXP.map((r) => `<li><i style="background:${r[2]}" aria-hidden="true"></i><span>${r[0]}</span><b>${String(r[1]).replace(".", ",")} тыс.</b></li>`).join("")}</ul>
+<div class="sct" style="margin-top:12px">Сбережения по месяцам, %</div><div class="mbars" aria-hidden="true">${SAV.map((v, i) => `<div><i style="--h:${v}%"></i><small>${["Июн", "Июл", "Авг", "Сен", "Окт", "Ноя"][i]}</small></div>`).join("")}</div>
 <div class="chips" style="margin-top:10px"><span class="a">Цель: подушка 6 месяцев</span><span class="w">Откладывать 38 %</span></div>`;
 
-export const SCREENS = { bt, sc, pf, np, kb, sim, ex };
+export const SCREENS = { bt, sc, pf, kb, sim, ex };
 
-const capBt = () => `Бэктест портфелей и стратегий${V.real.bt ? ` · пример: ${V.name}, данные сайта` : " · пример экрана"}`;
+// ---------------------------------------------------------------- герой: обзор платформы (плитки разделов и курсор)
 
-/** Окно в герое: экраны по порядку. c1/c2 — плавающие плашки: [значение, подпись]. */
-export const HERO = [
-  { k: "bt", n: "Бэктест", u: "/tools/backtest", cap: capBt, c1: () => [V.cagr, `CAGR, ${V.span}`], c2: () => [V.dd, "макс. просадка"] },
-  { k: "sc", n: "Скринеры", u: "/screener/stocks", cap: () => `Скринеры: акции, облигации, фонды, индексы, НПФ${V.real.sc ? " · лидеры по рейтингу" : " · пример экрана"} · тренд схематично`,
-    c1: () => [V.count, "бумаг с коэффициентами"], c2: () => ["5 видов", "активов в одном месте"] },
-  { k: "pf", n: "Мой портфель", u: "/my", cap: () => "Мой портфель: учёт и ребалансировки · пример экрана", c1: () => ["+5,7 %", "результат · XIRR 10,7 % (пример)"], c2: () => ["1 057 000 ₽", "стоимость портфеля (пример)"] },
-  { k: "np", n: "НПФ", u: "/npf", cap: () => "НПФ: рейтинг фондов · пример экрана", c1: () => ["2013–2025", "данные Банка России"], c2: () => [V.npf, "фонда в мониторинге"] },
+/** Плитки героя по порядку обхода курсором. u — адрес в строке окна; soon — раздел ещё не готов. */
+export const TILES = [
+  { k: "bt", n: "Бэктест", u: "/tools/backtest" }, { k: "sc", n: "Скринеры", u: "/screener/stocks" }, { k: "pf", n: "Мой портфель", u: "/my" },
+  { k: "np", n: "НПФ", u: "/npf" }, { k: "kb", n: "База знаний", h: "Знания", u: "/learn", soon: true }, { k: "sim", n: "Симулятор", u: "/simulator", soon: true },
+  { k: "ex", n: "Учёт расходов", h: "Расходы", u: "/budget", soon: true },
 ];
+
+const tile = (t, body) => `<div class="ov-t ov-${t.k}${t.soon ? " is-soon" : ""}" data-name="${t.n}"><span class="ov-h">${t.h || t.n}${t.soon ? '<em class="ov-soon">Скоро</em>' : ""}</span>${body}</div>`;
+const SEG = [[34, 0], [26, -34], [18, -60], [12, -78], [10, -90]].map(([d, o], i) => `<circle cx="21" cy="21" r="15.9" pathLength="100" style="--d:${d};stroke:${DONUT[i]};stroke-dashoffset:${o}"/>`);
+const NPF_ROWS = [["НПФ 1", 100], ["НПФ 2", 89], ["НПФ 3", 88], ["НПФ 4", 85]];   // обезличенный пример: ширина полосы в %
+const BODY = {
+  bt: () => {
+    const g = V.geom || (V.geom = sampleGeom());
+    return `<svg class="ov-ln" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><path d="${g.area}" fill="${P.acc}" fill-opacity=".25"/>
+<path d="${g.main}" fill="none" stroke="${P.blue}" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="${g.ddArea}" fill="${P.coral}" fill-opacity=".55"/></svg>
+<b class="ov-v pos">${esc(V.cagr)}</b>`;
+  },
+  sc: () => `<ul class="ov-rank">${V.stocks.slice(0, 4).map((r) => `<li><span data-logo="${esc(r.t)}" data-kind="share" data-size="16"></span><span class="ov-tk">${esc(r.t)}</span><span class="pill ${r.cagr >= 0 ? "pos" : "neg"}">${esc(signedStr(r.cagr))}</span></li>`).join("")}</ul>`,
+  pf: () => `<svg class="ov-don" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#EEF1F3" stroke-width="7"/><g fill="none" stroke-width="7" transform="rotate(-90 21 21)">${SEG.join("")}</g></svg>`,
+  np: () => `<div class="ov-bars">${NPF_ROWS.map((r) => `<div><span>${r[0]}</span><div class="ov-bar"><i style="--w:${r[1]}%"></i></div></div>`).join("")}</div>`,
+  kb: () => `<div class="ov-road" aria-hidden="true"><i class="d"></i><i class="d"></i><i class="c"></i><i></i></div>`,
+  sim: () => `<svg class="ov-ln ov-ln-s" viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120 C60 114 90 108 130 96 S200 70 240 56 S330 28 400 8" fill="none" stroke="${P.blue}" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg>`,
+  ex: () => `<div class="ov-stack" aria-hidden="true">${EXP.map((r) => `<i style="flex:${r[3]};background:${r[2]}"></i>`).join("")}</div>`,
+};
+
+/** Сцена героя: витрина разделов + курсор с меткой. Курсор двигает page-home.js (по плиткам, в процентах сцены). */
+export const overview = () => `<p class="sr-only">Обзор платформы FinServ, пример: бэктест портфелей, скринеры акций, облигаций и фондов, учёт портфеля, рейтинг НПФ; разделы «База знаний», «Симулятор» и «Учёт расходов» скоро появятся.</p>
+<div class="ov" aria-hidden="true">${TILES.map((t) => tile(t, BODY[t.k]())).join("")}<span class="ov-cur"><svg viewBox="0 0 16 20" width="16" height="20"><path d="M1 1l13 8.5-5.6 1.2L6 17z" fill="#29333A" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="ov-tag"></span></span></div>`;
 
 /** Шесть шагов «От идеи до портфеля». soon — раздел ещё не готов (экран условный). */
 export const JOURNEY = [

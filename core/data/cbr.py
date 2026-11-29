@@ -195,6 +195,21 @@ def key_rate(start: str = "2013-09-13", end: Optional[str] = None) -> pd.Series:
 
 
 # --------------------------------------------------------------------- курсы валют
+def main_info() -> dict:
+    """Главные показатели ЦБ (SOAP MainInfoXML): {"inflation": (дата ISO, % г/г) | None, …}.
+    Инфляция — годовая (на месяц, дата — первое число месяца), публикуется раз в месяц; предыдущего значения
+    метод не отдаёт. Ключевая ставка — "key_rate": (дата, % годовых), если есть в ответе.
+    Ошибка сети / битый XML — исключение (ET.ParseError), пустой ответ — {}."""
+    root = _soap("MainInfoXML", "", dt.date.today())
+    out = {}
+    for el in root.iter():
+        tag = el.tag.split("}")[-1]
+        key = {"Inflation": "inflation", "KeyRate": "key_rate"}.get(tag)
+        if key and el.text and el.text.strip():
+            out[key] = (pd.to_datetime(el.get("Date"), dayfirst=True).date().isoformat(), _num(el.text))
+    return out
+
+
 def currency_rate(code: str, start: str = "2008-01-01", end: Optional[str] = None) -> pd.Series:
     """Официальный курс ЦБ, руб. за 1 единицу валюты: Value / Nominal из XML_dynamic.asp.
 

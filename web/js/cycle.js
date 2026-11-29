@@ -2,7 +2,7 @@
 // Кнопки получают aria-current, панели — класс on; цикл стоит на паузе при наведении и фокусе внутри root,
 // пока вкладка/панель скрыта и при prefers-reduced-motion (тогда автосмены нет совсем).
 // Первый ручной выбор шага/экрана (клик, тап, Enter) останавливает автосмену насовсем; кнопка toggle («Пауза»/«Продолжить»,
-// aria-pressed=true — на паузе) ставит и снимает паузу вручную.
+// aria-pressed=true — на паузе; у кнопки-иконки с постоянным aria-label текст и подпись не меняются) ставит и снимает паузу вручную.
 // root.dataset.cycle: "on" — идёт, "paused" — временная пауза (наведение/фокус/скрыто), "stopped" — остановлена пользователем,
 // "static" — выключена (reduced motion).
 // Интервал — root.dataset.interval (мс, по умолчанию 5000): читается на каждом тике, тесты могут его сократить.
@@ -14,7 +14,9 @@ const reduced = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"
  * @param {{root: HTMLElement, buttons: HTMLElement[], panes: HTMLElement[], toggle?: HTMLElement, onSet?: (i: number) => void}} o
  * @returns {{set(i: number): void, start(): void, stop(): void, index(): number}}
  */
-export function createCycle({ root, buttons, panes, toggle, onSet }) {
+export function createCycle({ root, buttons: initial, panes, toggle, onSet }) {
+  let buttons = initial;
+  const bound = new WeakSet();
   let cur = 0;
   let elapsed = 0;
   let last = 0;
@@ -30,7 +32,8 @@ export function createCycle({ root, buttons, panes, toggle, onSet }) {
     root.classList.toggle("is-paused", root.dataset.cycle !== "on");
     if (toggle) {
       toggle.setAttribute("aria-pressed", String(stopped));
-      toggle.textContent = stopped ? "Продолжить" : "Пауза";
+      // кнопка-иконка с постоянным aria-label: состояние передаёт только aria-pressed (нажата = на паузе)
+      if (!toggle.hasAttribute("aria-label")) toggle.textContent = stopped ? "Продолжить" : "Пауза";
     }
   }
 
@@ -63,7 +66,12 @@ export function createCycle({ root, buttons, panes, toggle, onSet }) {
     if (elapsed >= interval()) set(cur + 1);
   }
 
-  buttons.forEach((b, k) => b.addEventListener("click", () => { stopped = true; set(k); paint(); }));
+  const bind = () => buttons.forEach((b) => {
+    if (bound.has(b)) return;
+    bound.add(b);
+    b.addEventListener("click", () => { stopped = true; set(buttons.indexOf(b)); paint(); });
+  });
+  bind();
   toggle?.addEventListener("click", () => { stopped = !stopped; elapsed = 0; last = performance.now(); paint(); });
   root.addEventListener("pointerenter", () => { hover = true; paint(); });
   root.addEventListener("pointerleave", () => { hover = false; paint(); });
@@ -73,6 +81,8 @@ export function createCycle({ root, buttons, panes, toggle, onSet }) {
 
   return {
     set,
+    /** Заменить элементы-шаги (экран перерисован): цикл продолжается с текущего индекса. */
+    setButtons(list) { buttons = list; bind(); set(cur); },
     index: () => cur,
     start() {
       if (timer) return;

@@ -56,14 +56,14 @@
  },
  "symbol_stats": {
   "ok": true,
-  "rows": 270,
+  "rows": 271,
   "last": "2026-10-31",
-  "shares": 225,
+  "shares": 226,
   "funds": 45,
-  "short_history": 242,
+  "short_history": 241,
   "failed": 0,
   "total_return": true,
-  "checked": "2026-11-29T16:40:13+00:00"
+  "checked": "2026-11-29T17:34:19+00:00"
  },
  "risk_free": {
   "ok": true,
@@ -108,5 +108,13 @@
   "with_logo": 10,
   "bonds_issuer": 264,
   "checked": "2026-11-29T16:43:18+00:00"
+ },
+ "macro": {
+  "ok": true,
+  "rows": 8,
+  "last": "2026-11-28",
+  "stale": [],
+  "errors": {},
+  "checked": "2026-11-29T17:34:32+00:00"
  }
 }

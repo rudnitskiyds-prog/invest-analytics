@@ -51,6 +51,10 @@ TQOB и TQCB для скринера облигаций:
     screener_bonds.json  — {"updated", "source": "ISS MOEX", "boards", "data": [{secid, name, board, yield,
                             duration_days, coupon_pct, coupon_freq, maturity_date, offer_date, listing_level,
                             volume_rub, price_pct, nkd, face_currency}]}; yield и coupon_pct — доли, price_pct — % номинала.
+Источник macro (kind = "macro", default = True) — бегущая строка главной:
+    macro.json           — {"updated", "source", "items": [{id, label, value, unit, prev, change, change_kind
+                            "pp"|"pct", as_of, source}]}; id: key_rate, ruonia, usd, eur, cny, imoex, gold,
+                            inflation (см. web/CONTRACT.md). Читает key_rate/ruonia_rate/cbr_gold.json этого прогона.
 Порядок сбора: ряды ЦБ -> RusETFs -> T-Invest -> ISS (рейтинги) -> портфели -> облигации.
     python -m scripts.collect_data --skip symbol_stats   # исключить источник
 
@@ -405,6 +409,15 @@ SYMBOL_STATS_MIN_MONTHS = 36       # минимум месячных доход�
 _clock = time.monotonic            # часы бюджета (в тестах подменяются)
 
 
+# смена тикера при редомициляции: акции торгуются под новым SECID с 08.07.2024 (1:1, цены непрерывны:
+# YNDX 06.2024 = 4071, YDEX 07.2024 = 3892), история на ISS — под старым; ISS соответствия не отдаёт,
+# поэтому таблица задана здесь. Без склейки у YDEX < 36 мес. и он выпадал из symbol_stats (ret_6m = null)
+# источник даты 08.07.2024: проверить (сообщение Мосбиржи / ISS securities YDEX), сети при правке не было
+# ponytail: склеиваются только цены; дивиденды старого тикера в dividends.json не переносятся (у YNDX их не было,
+# T-Invest отдаёт выплаты под новым тикером) — при редомициляции эмитента с дивидендами добавить склейку
+TICKER_PREDECESSORS = {"YDEX": "YNDX"}
+
+
 class _IssStatsLoader:
     """Доступ к ISS для symbol_stats: только через core/data/iss.py (кэш, ретраи)."""
 
@@ -423,7 +436,15 @@ class _IssStatsLoader:
         (до июня 2026 г.) + TQBR."""
         from core.data import iss
         legacy = ("TQTF",) if secid in self._funds else ()
-        return iss.monthly_closes(secid, start, end, board="TQBR", legacy_boards=legacy)
+        s = iss.monthly_closes(secid, start, end, board="TQBR", legacy_boards=legacy)
+        old = TICKER_PREDECESSORS.get(secid)
+        if old and not s.empty:               # история под прежним тикером — только до первой даты нового
+            prev = iss.monthly_closes(old, start, end, board="TQBR")
+            prev = prev[prev.index < s.index[0]]
+            if not prev.empty:
+                s = pd.concat([prev, s]).sort_index()
+                s.name = secid
+        return s
 
 
 def _symbol_stats_loader():
@@ -631,6 +652,14 @@ def _iss_date(v):
     return None if pd.isna(t) else t.date().isoformat()
 
 
+def write_bond_quotes(data: list, updated: str) -> None:
+    """Лёгкий bond_quotes.json для плашек «Популярных»: только ОФЗ (TQOB) с ценой и доходностью;
+    {secid: {price_pct, yield, maturity_date}}. updated — как у screener_bonds.json."""
+    items = {r["secid"]: {"price_pct": r["price_pct"], "yield": r["yield"], "maturity_date": r["maturity_date"]}
+             for r in data if r.get("board") == "TQOB" and r.get("price_pct") and r.get("yield")}
+    _write("bond_quotes", {"updated": updated, "source": SCREENER_BONDS_SOURCE, "items": items})
+
+
 def screener_bonds(spec: dict) -> tuple:
     """Облигации режимов TQOB и TQCB для скринера (одна витрина ISS на режим через core.data.iss.bonds).
     В файл попадают все непогашенные выпуски с ценой (LAST, иначе PREVPRICE), без отсечения по обороту:
@@ -683,6 +712,7 @@ def collect_screener_bonds(name: str, spec: dict) -> dict:
     updated = prev.get("updated") if prev.get("data") == data and prev.get("updated") else _now()
     _write(name, {"updated": updated, "source": SCREENER_BONDS_SOURCE,
                   "boards": list(SCREENER_BONDS_BOARDS), "data": data})
+    write_bond_quotes(data, updated)
     return {"ok": True, "rows": n, "last": dt.date.today().isoformat(), **extra}
 
 
@@ -760,6 +790,115 @@ SOURCES["uk_logos"] = {"kind": "uk_logos", "default": False, "title": "Лого�
                        "collect": uk_logos, "min_rows": 20}
 
 
+# ------------------------------------------------------------------ бегущая строка главной (macro.json)
+MACRO_SOURCE = "Банк России, ISS MOEX"
+MACRO_STALE_DAYS = {"daily": 5, "inflation": 70}   # порог устаревания as_of, календарных дней
+MACRO_WINDOW_DAYS = 14        # окно для «последнее и предыдущее значение» (праздники, выходные)
+
+
+def _last_two(s: pd.Series) -> tuple:
+    s = s.dropna().sort_index()
+    if s.empty:
+        raise ValueError("пустой ряд")
+    d = s.index[-1]
+    return d.strftime("%Y-%m-%d"), float(s.iloc[-1]), (float(s.iloc[-2]) if len(s) > 1 else None)
+
+
+def _file_series(name: str, scale: float = 1.0, distinct: bool = False) -> pd.Series:
+    """Ряд из public/data/<name>.json; distinct — только точки смены значения (ключевая ставка пишется ежедневно)."""
+    rows = _previous(name).get("data")
+    if not isinstance(rows, list) or not rows:
+        raise ValueError(f"нет public/data/{name}.json")
+    s = pd.Series({pd.Timestamp(d): float(v) * scale for d, v in rows if v is not None}, dtype=float).sort_index()
+    return s[s.diff().ne(0)] if distinct else s
+
+
+def _macro_item(id_: str, label: str, unit: str, kind: str, source: str, as_of: str, v: float, prev, digits: int = 2):
+    ch = None
+    if prev is not None and (kind == "pp" or prev != 0):     # для pct ноль в знаменателе недопустим, для pp ноль — норма
+        ch = round(v - prev, 2) if kind == "pp" else round((v / prev - 1) * 100, 2)
+    return {"id": id_, "label": label, "value": round(v, digits), "unit": unit,
+            "prev": round(prev, digits) if prev is not None else None, "change": ch,
+            "change_kind": kind, "as_of": as_of, "source": source}
+
+
+def macro(spec: dict) -> tuple:
+    """Показатели бегущей строки главной. Каждый — из официального источника; сбой одного показателя не валит
+    источник: берётся запись из прежнего macro.json (as_of старый), нет прежней — показатель пропускается.
+    Источник — сбой, если свежих показателей меньше min_rows (файл не трогается).
+    key_rate: п.п. к предыдущему значению ставки; ruonia: п.п. к предыдущему дню; usd/eur/cny: курс ЦБ за 1 единицу
+    (юань — за 1, номинал 10 учтён в core.data.cbr.currency_rate), % к предыдущему рабочему дню; imoex: закрытие
+    ISS, % к предыдущему; gold: учётная цена ЦБ, % к предыдущему; inflation: годовая, MainInfoXML, п.п. к значению
+    прежнего файла (метод отдаёт только последнее)."""
+    from core.data import iss
+    today = dt.date.today()
+    start = (today - dt.timedelta(days=MACRO_WINDOW_DAYS)).isoformat()
+    prev_items = {i["id"]: i for i in _previous("macro").get("items", []) if isinstance(i, dict) and i.get("id")}
+    cbr_src = "Банк России"
+
+    def key_rate():
+        d, v, p = _last_two(_file_series("key_rate", 100, distinct=True))
+        return _macro_item("key_rate", "Ключевая ставка", "%", "pp", cbr_src, _file_series("key_rate").index[-1].date().isoformat(), v, p)
+
+    def ruonia():
+        d, v, p = _last_two(_file_series("ruonia_rate"))
+        return _macro_item("ruonia", "RUONIA", "%", "pp", cbr_src, d, v, p, 2)
+
+    def fx(code, label):
+        def f():
+            d, v, p = _last_two(cbr.currency_rate(code, start, today.isoformat()))
+            return _macro_item(code.lower(), label, "₽", "pct", cbr_src, d, v, p, 4)
+        return f
+
+    def imoex():
+        d, v, p = _last_two(iss.index_history("IMOEX", start, today.isoformat()))
+        return _macro_item("imoex", "Индекс Мосбиржи", "пт", "pct", "ISS MOEX", d, v, p)
+
+    def gold():
+        d, v, p = _last_two(_file_series("cbr_gold"))
+        return _macro_item("gold", "Золото", "₽/г", "pct", cbr_src, d, v, p)
+
+    def inflation():
+        d, v = cbr.main_info()["inflation"]
+        old = prev_items.get("inflation") or {}
+        if old.get("as_of") and d <= old["as_of"]:      # новой публикации нет: change не пересчитываем
+            p = old.get("prev")
+        else:
+            p = old.get("value")
+        return _macro_item("inflation", "Инфляция, г/г", "%", "pp", cbr_src, d, v, p)
+
+    makers = [key_rate, ruonia, fx("USD", "Доллар"), fx("EUR", "Евро"), fx("CNY", "Юань"), imoex, gold, inflation]
+    ids = ["key_rate", "ruonia", "usd", "eur", "cny", "imoex", "gold", "inflation"]
+    items, fresh, errors = [], 0, {}
+    for id_, fn in zip(ids, makers):
+        try:
+            items.append(fn())
+            fresh += 1
+        except Exception as e:  # noqa: BLE001
+            errors[id_] = f"{type(e).__name__}: {str(e)[:150]}"
+            print(f"  пропуск показателя {id_}: {errors[id_]}", file=sys.stderr)
+            if id_ in prev_items:
+                items.append(prev_items[id_])
+    _check("свежих показателей", fresh, spec["min_rows"])
+    for i in items:                       # stale — as_of старше порога типа (UI такие позиции скрывает)
+        limit = MACRO_STALE_DAYS["inflation"] if i["id"] == "inflation" else MACRO_STALE_DAYS["daily"]
+        i["stale"] = (today - dt.date.fromisoformat(i["as_of"])).days > limit
+    return items, fresh, {"stale": [i for i in errors if i in prev_items], "errors": errors}
+
+
+def collect_macro(name: str, spec: dict) -> dict:
+    """Атомарная запись macro.json; updated меняется только при изменении items; при сбое файл не трогается."""
+    items, n, extra = spec["collect"](spec)
+    prev = _previous(name)
+    updated = prev.get("updated") if prev.get("items") == items and prev.get("updated") else _now()
+    _write(name, {"updated": updated, "source": MACRO_SOURCE, "items": items})
+    return {"ok": True, "rows": len(items), "last": max(i["as_of"] for i in items), **extra}
+
+
+# kind "macro": default=True — в ежедневном сборе; идёт после рядов ЦБ (читает key_rate/ruonia_rate/cbr_gold)
+SOURCES["macro"] = {"kind": "macro", "title": "Бегущая строка главной (ЦБ, ISS)", "default": True, "collect": macro, "min_rows": 3}
+
+
 # ------------------------------------------------------------------ ряды ЦБ
 def collect(name: str, spec: dict) -> dict:
     s: pd.Series = spec["load"]()
@@ -802,7 +941,7 @@ def main(argv: list[str] | None = None) -> int:
     # ЦБ — первым, затем RusETFs, T-Invest — последним: долгий или упавший T-Invest
     # не должен помешать сохранить остальное (сортировка устойчивая — порядок внутри группы прежний)
     is_ti = lambda n: SOURCES[n].get("kind") == "tinvest"   # noqa: E731
-    order = {"rusetfs": 1, "tinvest": 2, "iss": 3, "portfolios": 4, "bonds": 5, "indices": 6, "uk_logos": 7}
+    order = {"macro": 1, "rusetfs": 1, "tinvest": 2, "iss": 3, "portfolios": 4, "bonds": 5, "indices": 6, "uk_logos": 7}
     names = sorted(names, key=lambda n: order.get(SOURCES[n].get("kind"), 0))
     failed = skipped = ti_tried = ti_failed = 0
     ctx: dict = {"budget_min": args.tinvest_budget}   # общий клиент T-Invest и список акций на прогон
@@ -821,6 +960,8 @@ def main(argv: list[str] | None = None) -> int:
                 res = collect_screener_bonds(name, spec)
             elif spec.get("kind") == "indices":
                 res = collect_indices(name, spec)
+            elif spec.get("kind") == "macro":
+                res = collect_macro(name, spec)
             elif spec.get("kind") == "uk_logos":
                 res = collect_uk_logos(name, spec)
             else:
