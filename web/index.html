@@ -184,9 +184,9 @@
   </section>
 
   <section class="home-block" aria-labelledby="h-home-cmp">
-    <div class="block-head"><h3 id="h-home-cmp" class="block-title">Сравнить <span class="hl">две бумаги</span></h3></div>
+    <div class="block-head"><h3 id="h-home-cmp" class="block-title">Сравнить <span class="hl">бумаги</span></h3></div>
     <form class="card cmp-card" id="home-compare" novalidate>
-      <p class="muted cmp-lead">Сравните доходность, риск и просадки двух бумаг за один и тот же период.</p>
+      <p class="muted cmp-lead">Выберите пару для начала. На странице сравнения можно добавить другие бумаги.</p>
       <div class="cmp-row">
         <div class="field"><label for="cmp-a">Первая бумага</label><input id="cmp-a" type="search" placeholder="Например, SBER" enterkeyhint="next"></div>
         <span class="cmp-vs" aria-hidden="true">vs</span>
@@ -311,13 +311,18 @@
 <section class="panel" id="panel-compare" aria-labelledby="h-compare" hidden>
   <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/tools">Инструменты</a> <span aria-hidden="true">›</span> <span aria-current="page">Сравнение бумаг</span></nav>
   <div class="panel-head">
-    <h2 id="h-compare">Сравнение двух бумаг</h2>
+    <h2 id="h-compare">Сравнение бумаг</h2>
     <p class="lead">Историческая динамика каждой бумаги при покупке в начале периода и удержании до его конца.</p>
   </div>
-  <form id="compare-form" class="card form-card">
+  <form id="compare-form" class="card form-card" novalidate>
+    <fieldset class="group">
+      <legend>Бумаги</legend>
+      <div class="form-grid" id="compare-tickers"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="compare-add" disabled>+ Добавить бумагу</button>
+      </div>
+    </fieldset>
     <div class="form-grid">
-      <div class="field"><label for="compare-a">Первая бумага</label><input id="compare-a" type="search" placeholder="Например, SBER" enterkeyhint="next" required></div>
-      <div class="field"><label for="compare-b">Вторая бумага</label><input id="compare-b" type="search" placeholder="Например, GAZP" enterkeyhint="go" required></div>
       <div class="field"><label for="compare-from">Начало</label><input id="compare-from" type="date" required></div>
       <div class="field"><label for="compare-till">Конец</label><input id="compare-till" type="date" required></div>
     </div>
