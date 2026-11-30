@@ -82,3 +82,20 @@
   .post-body { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .blog-card { transition: none; } }
+
+.post-body figure {
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.post-body figcaption { font-weight: 700; line-height: 1.4; margin-bottom: 16px; }
+.post-chart { position: relative; height: clamp(220px, 42vw, 320px); }
+.post-body figure summary { cursor: pointer; color: var(--text-muted); font-size: 14px; }
+.post-body figure details { margin-top: 12px; }
+.post-body figure .table-scroll { margin: 8px 0 0; }
+.post-body figure table { min-width: 0; }
+.post-body .note { color: var(--text-muted); font-size: 14px; }
+.post-body figure.comparison tbody th { color: var(--deep); border-left: 4px solid #427194; }
+.post-body figure.comparison tbody tr:nth-child(2) th { border-color: #8fa39c; }
+.post-body figure.comparison tbody tr:nth-child(3) th { border-color: #ebd3a0; }
