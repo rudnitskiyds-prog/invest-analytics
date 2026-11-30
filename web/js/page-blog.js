@@ -2,6 +2,7 @@
 // Данные — public/data/blog.json (собирает api: тексты уже очищены при импорте; на клиенте всё равно вторая защита).
 // Расчётов нет. Заголовки, мета и описания вставляются только как текст; innerHTML — один раз, для body_html, через <template> и sanitize().
 
+import { barChart, lineChart, destroyChart } from "./charts.js";
 import { DATA_BASE } from "./config.js";
 import { $, h, notice, put } from "./dom.js";
 import { href, parseHash, setQuery } from "./router.js";
@@ -91,6 +92,41 @@ function catalog(box, d, topic) {
   if (old) old.replaceWith(wrap); else box.append(wrap);
 }
 
+// Таблица остаётся доступной читателю и служит источником значений для графика.
+function drawFigures(body) {
+  for (const figure of body.querySelectorAll("figure.bars, figure.trend")) {
+    const table = figure.querySelector("table");
+    if (!table?.tHead || !table.tBodies.length || !window.Chart) continue;
+    const rows = [...table.tBodies[0].rows];
+    const labels = rows.map(row => row.cells[0].textContent);
+    const series = [...table.tHead.rows[0].cells].slice(1).map((cell, i) => ({
+      name: cell.textContent,
+      values: rows.map(row => Number(row.cells[i + 1]?.textContent.replace(/\s/g, "").replace("−", "-").replace(",", "."))),
+    }));
+    if (!series.length || !rows.length || series.some(s => !s.values.every(Number.isFinite))) continue;
+    const canvas = h("canvas", { role: "img", "aria-label": figure.querySelector("figcaption").textContent });
+    const plot = h("div", { class: "post-chart" }, canvas);
+    const wrapper = table.closest(".table-scroll");
+    const details = h("details", {}, h("summary", {}, "Данные графика"));
+    wrapper.before(plot, details);
+    details.append(wrapper);
+    const yTitle = series[0].name.split(", ").at(-1);
+    if (figure.classList.contains("trend")) {
+      lineChart(canvas, { series: series.map(s => ({ ...s, dates: labels })), yTitle, xDays: true });
+    } else {
+      const percent = yTitle === "%";
+      if (percent) for (const s of series) s.values = s.values.map(v => v / 100);
+      barChart(canvas, { labels, name: series[0].name, values: series[0].values, yFormat: percent ? "pct2" : "num",
+        series: series.length > 1 ? series : null, yTitle });
+    }
+  }
+}
+
+export function onHide() {
+  ++seq;
+  for (const canvas of document.querySelectorAll("#blog-root .post-chart canvas")) destroyChart(canvas);
+}
+
 function article(box, d, slug) {
   const i = d.posts.findIndex((p) => p.slug === slug);
   const p = d.posts[i];
@@ -117,6 +153,7 @@ function article(box, d, slug) {
     srcs.length ? h("section", { class: "blog-sources", "aria-labelledby": "blog-src-h" }, h("h2", { id: "blog-src-h" }, "Первичные источники"),
       h("ul", {}, srcs.map(([s, u]) => h("li", {}, u ? h("a", { href: u, rel: "noopener noreferrer", target: "_blank" }, s.title || u) : (s.title || ""))))) : null,
     nav.length ? h("nav", { class: "blog-nav", "aria-label": "Соседние статьи" }, ...nav) : null));
+  drawFigures(body);
   return h1;
 }
 
@@ -124,7 +161,8 @@ let seq = 0;
 export function onShow(route) {
   const box = $("#blog-root");
   const slug = route.params.slug || null;
-  const mine = ++seq;
+  onHide();
+  const mine = seq;
   // заголовок есть сразу (main.js переводит на него фокус), данные доедут позже
   document.title = slug ? "Статья — FinServ" : "Блог — FinServ";
   put(box, slug ? h("div", { class: "post" }, h("h1", { tabindex: "-1" }, "Загрузка…")) : h("div", {},

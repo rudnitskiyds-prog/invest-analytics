@@ -123,6 +123,14 @@ def test_every_article_opens_without_errors(demo):
     for p in POSTS:
         page.evaluate("(h) => { location.hash = h; }", f"#/blog/{p['slug']}")
         page.wait_for_function("(t) => document.querySelector('#blog-root h1')?.textContent === t", arg=p["title"], timeout=TIMEOUT)
+        figure = page.locator(".post-body figure")
+        assert figure.locator("figcaption").inner_text().strip()
+        if p["slug"] == "life-insurance":
+            assert figure.locator("tbody tr").count() == 3
+        else:
+            assert figure.locator("canvas").evaluate("(c) => Chart.getChart(c).data.datasets[0].data.length") == figure.locator("tbody tr").count()
+            figure.locator("summary").click()
+            assert figure.locator("table").is_visible()
         assert page.locator(".post-body").inner_text().strip()
         assert "undefined" not in page.locator("#blog-root").inner_text() and "null" not in page.locator("#blog-root").inner_text()
     demo.check_clean()
