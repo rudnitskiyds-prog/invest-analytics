@@ -3,7 +3,7 @@
 
 .home {
   --hx-deep: var(--deep, #3F4F5A);
-  --hx-ov: 50, 63, 72;                 /* rgb --hx-deep для затемнения фото */
+  --hx-ov: 38, 50, 64;                 /* rgb --hx-deep для затемнения фото */
   --hx-acc: var(--brand, #95B7D0);
   --hx-acc-d: var(--brand-strong, #427194);
   --hx-acc-dd: #29465E;                /* тёмный конец синей шкалы (последний цвет SEQ в charts.js) */
