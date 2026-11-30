@@ -143,8 +143,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -f public/data/*.tmp public/data/.*.tmp
+          rm -f public/data/*.tmp public/data/.*.tmp web/img/banks/.*.tmp
           git add public/data
+          git add web/img/banks 2>/dev/null || true   # логотипы банков витрины вкладов (шаг «Вклады»)
           if git diff --cached --quiet; then
             echo "Данные не изменились"
           else

@@ -882,6 +882,37 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 
 ### Данные: `public/data/deposits.json` (api, сборщик `--only deposits`)
 
+Файл хранится в **компактном формате** (минифицированный JSON, ~350 КБ вместо ~1,8 МБ; раздача без gzip):
+
+```
+{ format: 2, updated, region,
+  sources: [ {id, name, url, ok, count, updated, error} ],     // как ниже; url задаёт хост ссылок источника
+  banks:   [ {name, inn, logo} ],                              // logo — путь относительно web/ или null
+  strings: [ "Лучший %", "Для новых клиентов", "/products/deposits/deposit/25413/", … ],   // словарь строк
+  fields:  ["id","bank","name","term_days","rate","rate_min","amount_min","amount_max","capitalization",
+            "payout","replenish","withdraw","early_close","online","new_clients_only","conditions","sources",
+            "rate_mismatch"],
+  rows:    [ [null, 3, 17, 181, 0.165, null, 10000, null, "none", "end", 0, 0, "reduced", 1, null, [5], [[1, 42, 0.165]], 0] ] }
+```
+
+* `id` — `null`, если совпадает с `slug(bank)-slug(name)-term_days` (иначе строка, напр. с суффиксом `-2`);
+  `bank` — индекс в `banks`; `name` и `conditions[]` — индексы в `strings`; булевы — `1`/`0`/`null`.
+* `sources[]` строки — `[индекс источника в sources, индекс URL в strings, ставка, пометка?]`; URL — путь от хоста
+  `url` источника (полный URL, если хост другой); пометка — `"effective"` (= `rate_kind: "effective"`) или
+  капитализация источника (= поле `capitalization`).
+* Разворачивают без потерь `unpackDeposits` (`web/lib/deposits.js`, вызывается в `loadDeposits`) и
+  `unpack_deposits` (`core/analytics/deposits.py`; упаковка — `pack_deposits`). Старый формат (с `data`) оба
+  принимают как есть. Ниже — развёрнутые объекты, которые получает страница.
+
+**Логотипы банков** не грузятся у посетителя с CDN агрегаторов: сборщик скачивает их один раз в
+`web/img/banks/<slug банка>.<svg|png|jpg|webp>` (`core/data/bank_logos.py`; только https, проверка Content-Type и
+сигнатуры, ≤ 100 КБ, SVG санитизируется — без script/foreignObject/on*/внешних ссылок; перекачка раз в 30 дней или
+при смене исходного URL, справочник загрузок — `public/data/bank_logos.json`; сбой — прежний файл или `null`).
+`bank_logo` — путь относительно `web/` (`img/banks/sberbank.svg`), как `img/uk/…` у логотипов УК: страница
+`web/index.html` подставляет его в `<img src>` как есть.
+
+Развёрнутый вид:
+
 ```
 { updated: "2026-11-30T06:00:00+03:00",
   region: "Москва",
@@ -889,7 +920,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
               ok: true, count: 412, updated: "...", error: null} ],
   data: [ {
     id: "sber-luchshiy-181",          // стабильный: slug(банк)-slug(вклад)-term_days
-    bank: "Сбербанк", bank_inn: "7707083893" | null, bank_logo: "https://…" | null,
+    bank: "Сбербанк", bank_inn: "7707083893" | null, bank_logo: "img/banks/sberbank.svg" | null,
     name: "Лучший %",
     term_days: 181,                   // срок, дни (целое)
     rate: 0.165,                      // НОМИНАЛЬНАЯ годовая ставка, доля (максимум по сумме для этого срока) —

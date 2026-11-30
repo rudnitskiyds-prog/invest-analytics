@@ -754,3 +754,157 @@ def merge_deposits(records: Iterable[dict]) -> list[dict]:
         seen[base] = n
         r["id"] = base if n == 1 else f"{base}-{n}"
     return [{k: r[k] for k in FIELDS} for r in rows]
+
+
+# ------------------------------------------------------------------ компактный формат deposits.json
+PACK_FORMAT = 2
+# колонки rows[] компактного файла; bank, name — индексы в banks[] и strings[]; id — null, если совпадает с
+# default_id (slug(банк)-slug(вклад)-term_days); булевы — 1/0/null; conditions — индексы в strings[];
+# sources — [[индекс источника, индекс URL в strings[], ставка, пометка?]], URL — путь от хоста источника
+# (полный, если хост другой); пометка — "effective" (rate_kind) или капитализация источника (поле capitalization)
+PACK_FIELDS = ["id", "bank", "name", "term_days", "rate", "rate_min", "amount_min", "amount_max", "capitalization",
+               "payout", "replenish", "withdraw", "early_close", "online", "new_clients_only", "conditions",
+               "sources", "rate_mismatch"]
+_BOOL_FIELDS = {"replenish", "withdraw", "online", "new_clients_only", "rate_mismatch"}
+
+
+def default_id(bank: Any, name: Any, term_days: Any) -> str:
+    """id строки без суффикса уникальности: slug(банк)-slug(вклад)-term_days (как в merge_deposits)."""
+    return f"{slug(bank)}-{slug(name)}-{term_days}"
+
+
+def _origin(url: Any) -> str:
+    m = re.match(r"^(https?://[^/]+)", str(url or ""))
+    return m.group(1) if m else ""
+
+
+def pack_deposits(payload: dict) -> dict:
+    """{updated?, region, sources, data: [строки FIELDS]} -> компактный файл (format = PACK_FORMAT):
+    banks — [{name, inn, logo}] (logo — путь к локальному файлу относительно web/ или null), strings — словарь
+    повторяющихся строк (названия вкладов, условия, пути ссылок), fields — PACK_FIELDS, rows — массивы значений.
+    Обратное — unpack_deposits (без потерь)."""
+    sources = list(payload.get("sources") or [])
+    src_idx = {s.get("id"): i for i, s in enumerate(sources)}
+    hosts = [_origin(s.get("url")) for s in sources]
+    banks: list[dict] = []
+    bank_idx: dict[tuple, int] = {}
+    strings: list[str] = []
+    str_idx: dict[str, int] = {}
+
+    def sid(s: str) -> int:
+        if s not in str_idx:
+            str_idx[s] = len(strings)
+            strings.append(s)
+        return str_idx[s]
+
+    rows = []
+    for r in payload.get("data") or []:
+        bk = (r.get("bank"), r.get("bank_inn"), r.get("bank_logo"))
+        if bk not in bank_idx:
+            bank_idx[bk] = len(banks)
+            banks.append({"name": bk[0], "inn": bk[1], "logo": bk[2]})
+        packed_src = []
+        for s in r.get("sources") or []:
+            i = src_idx.get(s.get("id"))
+            if i is None:            # источник вне списка sources[] файла — добавляем
+                i = src_idx[s.get("id")] = len(sources)
+                sources.append({"id": s.get("id")})
+                hosts.append("")
+            url = str(s.get("url") or "")
+            h = hosts[i]
+            if h and url.startswith(h + "/"):
+                url = url[len(h):]
+            e: list = [i, sid(url), s.get("rate")]
+            if s.get("rate_kind") == "effective":
+                e.append("effective")
+            elif s.get("capitalization"):
+                e.append(s["capitalization"])
+            packed_src.append(e)
+        row = []
+        for f in PACK_FIELDS:
+            v = r.get(f)
+            if f == "id":
+                v = None if v == default_id(r.get("bank"), r.get("name"), r.get("term_days")) else v
+            elif f == "bank":
+                v = bank_idx[bk]
+            elif f == "name":
+                v = sid(str(v or ""))
+            elif f == "conditions":
+                v = [sid(c) for c in v or []]
+            elif f == "sources":
+                v = packed_src
+            elif f in _BOOL_FIELDS:
+                v = None if v is None else int(bool(v))
+            row.append(v)
+        rows.append(row)
+    out = {"format": PACK_FORMAT}
+    if "updated" in payload:
+        out["updated"] = payload["updated"]
+    out.update({"region": payload.get("region"), "sources": sources, "banks": banks, "strings": strings,
+                "fields": PACK_FIELDS, "rows": rows})
+    return out
+
+
+def unpack_deposits(obj: Any) -> dict:
+    """Компактный файл (pack_deposits) -> {updated, region, sources, data: [строки FIELDS]}; файл старого
+    формата (уже с data) возвращается как есть (переходный период). Не словарь -> {}.
+    Повреждённый компактный файл (индекс вне границ, в т. ч. отрицательный; неверная структура) — ValueError."""
+    if not isinstance(obj, dict):
+        return {}
+    if "rows" not in obj:
+        return obj
+    sources = obj.get("sources") or []
+    banks = obj.get("banks") or []
+    strings = obj.get("strings") or []
+    fields = obj.get("fields") or PACK_FIELDS
+    if not all(isinstance(x, list) for x in (sources, banks, strings, fields, obj.get("rows") or [])):
+        raise ValueError("deposits.json: неверная структура компактного формата")
+    hosts = [_origin(s.get("url")) if isinstance(s, dict) else "" for s in sources]
+
+    def at(seq: list, i: Any, what: str) -> Any:
+        if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < len(seq):
+            raise ValueError(f"deposits.json: индекс {what} вне границ: {i!r}")
+        return seq[i]
+
+    data = []
+    for row in obj.get("rows") or []:
+        if not isinstance(row, list) or len(row) != len(fields):
+            raise ValueError("deposits.json: строка rows не совпадает с fields")
+        v = dict(zip(fields, row))
+        b = at(banks, v.get("bank"), "banks")
+        if not isinstance(b, dict):
+            raise ValueError("deposits.json: запись banks — не объект")
+        name = at(strings, v.get("name"), "strings")
+        srcs = []
+        for e in v.get("sources") or []:
+            if not isinstance(e, list) or len(e) < 3:
+                raise ValueError("deposits.json: неверный элемент sources строки")
+            i, u, rate = e[0], e[1], e[2]
+            src = at(sources, i, "sources")
+            url = at(strings, u, "strings")
+            if url and not re.match(r"^https?://", url):
+                url = hosts[i] + url
+            s = {"id": src.get("id") if isinstance(src, dict) else None, "url": url, "rate": rate}
+            if len(e) > 3 and e[3]:
+                if e[3] == "effective":
+                    s["rate_kind"] = "effective"
+                else:
+                    s["capitalization"] = e[3]
+            srcs.append(s)
+        r = {
+            "id": v.get("id") or default_id(b.get("name"), name, v.get("term_days")),
+            "bank": b.get("name"), "bank_inn": b.get("inn"), "bank_logo": b.get("logo"), "name": name,
+        }
+        for f in FIELDS:
+            if f in r:
+                continue
+            x = v.get(f)
+            if f == "conditions":
+                x = [at(strings, c, "strings") for c in x or []]
+            elif f == "sources":
+                x = srcs
+            elif f in _BOOL_FIELDS:
+                x = None if x is None else bool(x)
+            r[f] = x
+        data.append({k: r[k] for k in FIELDS})
+    return {"updated": obj.get("updated"), "region": obj.get("region"), "sources": sources, "data": data}

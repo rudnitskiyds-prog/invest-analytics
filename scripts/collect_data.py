@@ -57,9 +57,11 @@ TQOB и TQCB для скринера облигаций:
                             inflation (см. web/CONTRACT.md). Читает key_rate/ruonia_rate/cbr_gold.json этого прогона.
 Источник deposits (kind = "deposits", default = False — только явно: --only deposits) — витрина вкладов
 агрегаторов Сравни, Банки.ру, Финуслуги (core/data/deposits_sources.py, core/analytics/deposits.py):
-    deposits.json        — {"updated", "region": "Москва", "sources": [{id, name, url, ok, count, updated,
-                            error}], "data": [{id, bank, name, term_days, rate (номинальная, доля), …}]}
-                            (поля — web/CONTRACT.md, «Вклады»); упавший агрегатор — записи из прошлого файла.
+    deposits.json        — компактный формат (pack_deposits): {"format": 2, "updated", "region", "sources",
+                            "banks", "strings", "fields", "rows"}; разворачивается unpack_deposits / loadDeposits
+                            в строки {id, bank, name, term_days, rate (номинальная, доля), …} (web/CONTRACT.md,
+                            «Вклады»); упавший агрегатор — записи из прошлого файла. Логотипы банков —
+                            web/img/banks/ (core/data/bank_logos.py), справочник загрузок — bank_logos.json.
 Порядок сбора: ряды ЦБ -> RusETFs -> T-Invest -> ISS (рейтинги) -> портфели -> облигации.
     python -m scripts.collect_data --skip symbol_stats   # исключить источник
 
@@ -914,6 +916,8 @@ SOURCES["macro"] = {"kind": "macro", "title": "Бегущая строка гл�
 # ------------------------------------------------------------------ вклады (Сравни, Банки.ру, Финуслуги)
 DEPOSITS_REGION = "Москва"
 DEPOSITS_STALE_DAYS = 14       # записи упавшего агрегатора из прошлого файла — не старше, дней
+DEPOSITS_WEB_DIR = ROOT / "web"  # логотипы банков — web/img/banks/ (core.data.bank_logos)
+DEPOSITS_LOGO_BUDGET = 150.0   # бюджет времени на загрузку логотипов за прогон, с (остальное — завтра)
 
 
 def _deposits_session():
@@ -974,6 +978,38 @@ def _deposits_fresh(updated, now: dt.datetime | None = None) -> bool:
     return now - t <= dt.timedelta(days=DEPOSITS_STALE_DAYS)
 
 
+def _deposits_previous() -> dict:
+    """Прошлый deposits.json в развёрнутом виде; повреждённый компактный файл — как будто прошлого файла нет."""
+    from core.analytics import deposits as dep
+    try:
+        return dep.unpack_deposits(_previous("deposits"))
+    except (ValueError, TypeError, AttributeError, KeyError) as e:
+        print(f"  вклады: прошлый deposits.json не читается ({_short(str(e))}) — считаем, что его нет", file=sys.stderr)
+        return {}
+
+
+def _deposits_logos(data: list[dict], session) -> dict:
+    """bank_logo строк: URL CDN агрегатора -> локальный файл web/img/banks/… (core.data.bank_logos), путь
+    относительно web/; нет файла -> None. Сбой загрузки не ломает шаг: у банка остаётся прежний файл или null."""
+    from core.analytics import deposits as dep
+    from core.data import bank_logos
+    wanted: dict = {}
+    for r in data:
+        k = dep.slug(r["bank"])
+        if not wanted.get(k):
+            wanted[k] = r.get("bank_logo")
+    try:
+        local, stats = bank_logos.update_logos(wanted, DEPOSITS_WEB_DIR, OUT / "bank_logos.json", session=session,
+                                               budget_s=DEPOSITS_LOGO_BUDGET)
+    except Exception as e:  # noqa: BLE001
+        print(f"  логотипы банков: сбой {type(e).__name__}: {str(e)[:200]}", file=sys.stderr)
+        local, stats = {}, {"error": _short(f"{type(e).__name__}: {e}")}
+    for r in data:
+        r["bank_logo"] = local.get(dep.slug(r["bank"]))
+    stats["with_logo"] = len({r["bank"] for r in data if r["bank_logo"]})
+    return stats
+
+
 def deposits(spec: dict) -> tuple:
     """Вклады трёх агрегаторов -> (payload deposits.json без updated, число строк, extra для status.json).
 
@@ -982,7 +1018,7 @@ def deposits(spec: dict) -> tuple:
     DEPOSITS_STALE_DAYS дней, иначе источник выпадает), updated — прежний.
     Ни одного обновившегося источника — исключение: прежний файл не трогается."""
     from core.analytics import deposits as dep
-    prev = _previous("deposits")
+    prev = _deposits_previous()      # компактный формат или старый (переходный); повреждённый — {}
     prev_src = {s.get("id"): s for s in prev.get("sources") or [] if isinstance(s, dict)}
     session = _deposits_session()
     records, statuses, extra = [], {}, {}
@@ -1014,6 +1050,7 @@ def deposits(spec: dict) -> tuple:
                            "; ".join(f"{k}: {v['error']}" for k, v in statuses.items()))
     data = dep.merge_deposits(records)
     _check("вкладов после объединения", len(data), spec["min_rows"]["total"])
+    extra["logos"] = _deposits_logos(data, session)
     sources = []
     for src in dep.SOURCE_ORDER:
         meta = dep.SOURCE_META[src]
@@ -1024,12 +1061,13 @@ def deposits(spec: dict) -> tuple:
 
 
 def collect_deposits(name: str, spec: dict) -> dict:
-    """Атомарная запись deposits.json; updated меняется только при изменении data;
-    при исключении до _write прежний файл не трогается."""
+    """Атомарная запись deposits.json в компактном формате (core.analytics.deposits.pack_deposits, без отступов);
+    updated меняется только при изменении data; при исключении до _write прежний файл не трогается."""
+    from core.analytics import deposits as dep
     payload, n, extra = spec["collect"](spec)
-    prev = _previous(name)
+    prev = _deposits_previous()
     updated = prev.get("updated") if prev.get("data") == payload["data"] and prev.get("updated") else _now()
-    _write(name, {"updated": updated, **payload})
+    _write(name, dep.pack_deposits({"updated": updated, **payload}))
     return {"ok": True, "rows": n, "last": dt.date.today().isoformat(), **extra}
 
 

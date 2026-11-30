@@ -1,0 +1,634 @@
+{
+ "items": {
+  "absolyut-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f768245bc22a520a6137.svg",
+   "file": "img/banks/absolyut-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "agropromkredit": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f768245bc22a520a61b9.svg",
+   "file": "img/banks/agropromkredit.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "agroros": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a650f.svg?v=0.47",
+   "file": "img/banks/agroros.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "ak-bars-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a667b.svg",
+   "file": "img/banks/ak-bars-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "akibank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6695.svg?v=0.2c",
+   "file": "img/banks/akibank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "aktsept": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a647f.svg",
+   "file": "img/banks/aktsept.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "alfa-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60fb.svg",
+   "file": "img/banks/alfa-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "almazergienbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a66bb.svg?v=0.78",
+   "file": "img/banks/almazergienbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "avto-finans-bank": {
+   "src": "https://assets.finuslugi.ru/mp-assets/images/bank/logo-brandmark-bank-044525147.svg",
+   "file": "img/banks/avto-finans-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "avtotorgbank": {
+   "src": "https://cdn.banki.ru/cdn/bank/195654_mobile_logo_url.png",
+   "file": "img/banks/avtotorgbank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "aziatsko-tikhookeanskiy-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5ef9.svg",
+   "file": "img/banks/aziatsko-tikhookeanskiy-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-131": {
+   "src": "https://cdn.banki.ru/cdn/bank/10930349_mobile_logo_url.png",
+   "file": "img/banks/bank-131.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-bzhf": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a63e1.svg",
+   "file": "img/banks/bank-bzhf.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-druzhba": {
+   "src": "https://cdn.banki.ru/cdn/bank/191365_mobile_logo_url.png",
+   "file": "img/banks/bank-druzhba.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-finservis": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a632b.svg",
+   "file": "img/banks/bank-finservis.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-globus": {
+   "src": "https://cdn.banki.ru/cdn/bank/191374_mobile_logo_url.png",
+   "file": "img/banks/bank-globus.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-inteza": {
+   "src": "https://cdn.banki.ru/cdn/bank/16120_mobile_logo_url.png",
+   "file": "img/banks/bank-inteza.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-kazani": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6683.svg",
+   "file": "img/banks/bank-kazani.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-kremlevskiy": {
+   "src": "https://cdn.banki.ru/cdn/bank/195626_mobile_logo_url.png",
+   "file": "img/banks/bank-kremlevskiy.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-mfk": {
+   "src": "https://cdn.banki.ru/cdn/bank/14400_modern_logo_url.svg",
+   "file": "img/banks/bank-mfk.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-psb": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a62a5.svg",
+   "file": "img/banks/bank-psb.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-reso-kredit": {
+   "src": "https://cdn.banki.ru/cdn/bank/76624_modern_logo_url.svg",
+   "file": "img/banks/bank-reso-kredit.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-sgb": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5f2d.svg",
+   "file": "img/banks/bank-sgb.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-sinara": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a653f.svg",
+   "file": "img/banks/bank-sinara.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-uralsib": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a6111.svg?v=0.a9",
+   "file": "img/banks/bank-uralsib.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-vbrr": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f768245bc22a520a6127.svg?v=0.52",
+   "file": "img/banks/bank-vbrr.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bank-zenit": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60ad.svg",
+   "file": "img/banks/bank-zenit.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bbr-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a631f.svg",
+   "file": "img/banks/bbr-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "belgorodsotsbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5f09.svg",
+   "file": "img/banks/belgorodsotsbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "benk-of-chayna": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a608f.svg",
+   "file": "img/banks/benk-of-chayna.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bks-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a648b.svg?v=0.a4",
+   "file": "img/banks/bks-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bspb-bank-sankt-peterburg": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a6021.svg",
+   "file": "img/banks/bspb-bank-sankt-peterburg.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "bystrobank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6699.svg",
+   "file": "img/banks/bystrobank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "dalena-bank": {
+   "src": "https://cdn.banki.ru/cdn/bank/195532_mobile_logo_url.png",
+   "file": "img/banks/dalena-bank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "dom-rf-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60ab.svg",
+   "file": "img/banks/dom-rf-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "ekspobank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a63df.svg",
+   "file": "img/banks/ekspobank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "energobank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a666d.svg",
+   "file": "img/banks/energobank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "energotransbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5f7f.svg",
+   "file": "img/banks/energotransbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "es-bi-ay-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a63a1.svg",
+   "file": "img/banks/es-bi-ay-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "evroalyans": {
+   "src": "https://cdn.banki.ru/cdn/bank/192869_mobile_logo_url.png",
+   "file": "img/banks/evroalyans.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "finam": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f768245bc22a520a618d.svg",
+   "file": "img/banks/finam.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "finkorp-bank": {
+   "src": "https://cdn.banki.ru/cdn/card-designs/fincorp_bank_logo_180x72_9bbb718dd5.svg",
+   "file": "img/banks/finkorp-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "fora-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60bb.svg",
+   "file": "img/banks/fora-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "gazprombank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f768245bc22a520a6115.svg",
+   "file": "img/banks/gazprombank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "genbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a63bd.svg",
+   "file": "img/banks/genbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "guta-bank": {
+   "src": "https://cdn.banki.ru/cdn/bank/193988_mobile_logo_url.png",
+   "file": "img/banks/guta-bank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "ik-bank": {
+   "src": "https://cdn.banki.ru/cdn/bank/189266_mobile_logo_url.png",
+   "file": "img/banks/ik-bank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "ingo-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a6365.svg",
+   "file": "img/banks/ingo-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "interprogressbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60d1.svg",
+   "file": "img/banks/interprogressbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "ishbank": {
+   "src": "https://cdn.banki.ru/cdn/bank/80479_mobile_logo_url.png",
+   "file": "img/banks/ishbank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "kamkombank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6691.svg?v=0.ec",
+   "file": "img/banks/kamkombank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "kapital": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a6109.svg",
+   "file": "img/banks/kapital.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "ketovskiy-kommercheskiy-bank": {
+   "src": "https://cdn.banki.ru/cdn/bank/194345_mobile_logo_url.png",
+   "file": "img/banks/ketovskiy-kommercheskiy-bank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "koshelev-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5f49.svg?v=0.2e",
+   "file": "img/banks/koshelev-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "kredit-evropa-bank-rossiya": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a610f.svg?v=0.8e",
+   "file": "img/banks/kredit-evropa-bank-rossiya.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "kredit-ural-bank": {
+   "src": "https://cdn.banki.ru/cdn/bank/191036_modern_logo_url.svg",
+   "file": "img/banks/kredit-ural-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "krokus-bank": {
+   "src": "https://cdn.banki.ru/cdn/bank/194017_mobile_logo_url.png",
+   "file": "img/banks/krokus-bank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "kuban-kredit": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5eaf.svg?v=0.f3",
+   "file": "img/banks/kuban-kredit.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "lanta-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60bf.svg?v=0.6c",
+   "file": "img/banks/lanta-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "loko-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a6371.svg",
+   "file": "img/banks/loko-bank.svg",
+   "fetched": "2026-11-30T18:28:10+00:00"
+  },
+  "mb-rus-bank": {
+   "src": "https://s37498.cos.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a66d3.svg?v=0.ef",
+   "file": "img/banks/mb-rus-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "metallinvestbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a6077.svg",
+   "file": "img/banks/metallinvestbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "mir-biznes-bank": {
+   "src": "https://cdn.banki.ru/cdn/bank/152898_mobile_logo_url.png",
+   "file": "img/banks/mir-biznes-bank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "mir-privilegiy": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60a7.svg?v=0.6f",
+   "file": "img/banks/mir-privilegiy.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "morskoy-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a62a7.svg",
+   "file": "img/banks/morskoy-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "moskommertsbank": {
+   "src": "https://cdn.banki.ru/cdn/bank/17139_modern_logo_url.svg",
+   "file": "img/banks/moskommertsbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "moskovskiy-kreditnyy-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a640d.svg",
+   "file": "img/banks/moskovskiy-kreditnyy-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "mts-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a609f.svg",
+   "file": "img/banks/mts-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "natsinvestprombank": {
+   "src": "https://cdn.banki.ru/cdn/bank/17164_mobile_logo_url.png",
+   "file": "img/banks/natsinvestprombank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "natsionalnyy-bank-sberezheniy": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5f63.svg",
+   "file": "img/banks/natsionalnyy-bank-sberezheniy.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "natsionalnyy-standart": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a63f1.svg",
+   "file": "img/banks/natsionalnyy-standart.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "nokssbank": {
+   "src": "https://cdn.banki.ru/cdn/bank/193374_mobile_logo_url.png",
+   "file": "img/banks/nokssbank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "noosfera": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6635.svg",
+   "file": "img/banks/noosfera.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "norvik-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a5fcb.svg",
+   "file": "img/banks/norvik-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "novikom": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a62b1.svg?v=0.b6",
+   "file": "img/banks/novikom.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "ns-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f768245bc22a520a61ff.svg",
+   "file": "img/banks/ns-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "otp-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60b7.svg",
+   "file": "img/banks/otp-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "ozon-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6709.svg",
+   "file": "img/banks/ozon-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "pervouralskbank": {
+   "src": "https://cdn.banki.ru/cdn/card-designs/logo_96_39d9825be0.png",
+   "file": "img/banks/pervouralskbank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "pervyy-investitsionnyy-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60d3.svg",
+   "file": "img/banks/pervyy-investitsionnyy-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "pochtobank": {
+   "src": "https://cdn.banki.ru/cdn/bank/189319_mobile_logo_url.png",
+   "file": "img/banks/pochtobank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "poydem": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a6487.svg",
+   "file": "img/banks/poydem.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "primore": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5ed1.svg",
+   "file": "img/banks/primore.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "primsotsbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5ed7.svg",
+   "file": "img/banks/primsotsbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "prio-vneshtorgbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a64ff.svg",
+   "file": "img/banks/prio-vneshtorgbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "promselkhozbank": {
+   "src": "https://cdn.banki.ru/cdn/bank/196696_mobile_logo_url.png",
+   "file": "img/banks/promselkhozbank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "raund": {
+   "src": "https://cdn.banki.ru/cdn/card-designs/round_bank_logo_96x96_5a958759b4.png",
+   "file": "img/banks/raund.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "razvitie-stolitsa": {
+   "src": "https://cdn.banki.ru/cdn/bank/4272_mobile_logo_url.png",
+   "file": "img/banks/razvitie-stolitsa.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "realist-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5f71.svg",
+   "file": "img/banks/realist-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "renessans-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a644d.svg?v=0.d1",
+   "file": "img/banks/renessans-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "rosdorbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a6309.svg",
+   "file": "img/banks/rosdorbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "rosselkhozbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a6071.svg?v=0.b7",
+   "file": "img/banks/rosselkhozbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "rossiya": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a603f.svg",
+   "file": "img/banks/rossiya.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "rusnarbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a63e3.svg",
+   "file": "img/banks/rusnarbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "russkiy-standart": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a62af.svg",
+   "file": "img/banks/russkiy-standart.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "rusuniversalbank": {
+   "src": "https://cdn.banki.ru/cdn/bank/8534_mobile_logo_url.png",
+   "file": "img/banks/rusuniversalbank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "sammit-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f766245bc22a520a5ed9.svg",
+   "file": "img/banks/sammit-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "samolet-bank": {
+   "src": "https://cdn.banki.ru/cdn/card-designs/logo_smltb_d345239b13.png",
+   "file": "img/banks/samolet-bank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "sberbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a609b.svg",
+   "file": "img/banks/sberbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "sdm-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a630f.svg",
+   "file": "img/banks/sdm-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "servis-rezerv": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a634f.svg",
+   "file": "img/banks/servis-rezerv.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "severgazbank": {
+   "src": "https://static4.banki.ru/ugc/f2/39/74/18/191048.png",
+   "file": "img/banks/severgazbank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "severnyy-narodnyy-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6641.svg",
+   "file": "img/banks/severnyy-narodnyy-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "solid-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a5faf.svg?v=0.de",
+   "file": "img/banks/solid-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "sotsium-bank": {
+   "src": "https://cdn.banki.ru/cdn/bank/188469_mobile_logo_url.png",
+   "file": "img/banks/sotsium-bank.png",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "sovkombank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a5fd5.svg",
+   "file": "img/banks/sovkombank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "surgutneftegazbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a6585.svg?v=0.9b",
+   "file": "img/banks/surgutneftegazbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "svoy-bank": {
+   "src": "https://static4.banki.ru/ugc/1f/68/d9/18/190178.svg",
+   "file": "img/banks/svoy-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "t-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a6353.svg?v=0.0b",
+   "file": "img/banks/t-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "tatsotsbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6669.svg",
+   "file": "img/banks/tatsotsbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "tenderbank": {
+   "src": "https://cdn.banki.ru/cdn/bank/194215_modern_logo_url.svg",
+   "file": "img/banks/tenderbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "timer-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6677.svg",
+   "file": "img/banks/timer-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "tkb-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60cd.svg",
+   "file": "img/banks/tkb-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "tolyattikhimbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a5ff7.svg?v=0.f3",
+   "file": "img/banks/tolyattikhimbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "transstroybank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f768245bc22a520a622b.svg?v=0.71",
+   "file": "img/banks/transstroybank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "tsentr-invest": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a64db.svg?v=0.8c",
+   "file": "img/banks/tsentr-invest.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "tsifra-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a651d.svg?v=0.ad",
+   "file": "img/banks/tsifra-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "tsmrbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a6569.svg",
+   "file": "img/banks/tsmrbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "uglemetbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a65b7.svg?v=0.e9",
+   "file": "img/banks/uglemetbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "ural-fd-bank-dom-ru-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a64c3.svg",
+   "file": "img/banks/ural-fd-bank-dom-ru-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "uralskiy-bank-rekonstruktsii-i-razvitiya": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a6545.svg?v=0.15",
+   "file": "img/banks/uralskiy-bank-rekonstruktsii-i-razvitiya.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "vayldberriz-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a65d5.svg",
+   "file": "img/banks/vayldberriz-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "vneshfinbank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6615.svg",
+   "file": "img/banks/vneshfinbank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "vtb": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a6081.svg",
+   "file": "img/banks/vtb.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "yandeks-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a6419.svg?v=0.01",
+   "file": "img/banks/yandeks-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  },
+  "zhivago-bank": {
+   "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76a245bc22a520a6501.svg?v=0.b0",
+   "file": "img/banks/zhivago-bank.svg",
+   "fetched": "2026-11-30T18:26:25+00:00"
+  }
+ }
+}

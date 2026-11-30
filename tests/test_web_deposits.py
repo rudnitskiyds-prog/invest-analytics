@@ -73,10 +73,12 @@ def test_deposits_page_opens_with_table_and_tab(demo):
     assert page.locator(f"{TABLE} tbody tr").count() > 0
     assert page.locator("#deposits-root .notice-error, #deposits-root [role=alert]").count() == 0
     assert not BAD_TEXT.search(page.locator(f"{TABLE} tbody").inner_text())
-    # внешние запросы — только логотипы банков из deposits.json
-    data = json.loads((ROOT / "public" / "data" / "deposits.json").read_text(encoding="utf-8"))
-    known = {r["bank_logo"] for r in data["data"] if r["bank_logo"]}
-    assert all(u in known for u in logos), [u for u in logos if u not in known][:5]
+    # логотипы банков — локальные файлы web/img/banks/ (сборщик скачал), к CDN агрегаторов браузер не ходит
+    page.wait_for_function("() => [...document.querySelectorAll('#deposits-root img.dep-logo')]"
+                           ".some((i) => i.complete && i.naturalWidth > 0)", timeout=TIMEOUT)
+    srcs = page.evaluate("() => [...document.querySelectorAll('#deposits-root img.dep-logo')].map((i) => i.src)")
+    assert srcs and all(urlparse(u).path.startswith("/web/img/banks/") for u in srcs), srcs[:5]
+    assert logos == [], logos[:5]
     demo.check_clean()
 
 

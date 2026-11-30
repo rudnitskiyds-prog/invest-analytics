@@ -100,8 +100,67 @@ const baseDir = (base) => { const b = base || DEFAULT_DATA_BASE; return b.endsWi
 const norm = (s) => String(s ?? '').toLowerCase().replace(/ё/g, 'е');
 const list = (x) => (Array.isArray(x) && x.length ? x : null);
 
+const ORDER = ['id', 'bank', 'bank_inn', 'bank_logo', 'name', 'term_days', 'rate', 'rate_min', 'amount_min',
+  'amount_max', 'capitalization', 'payout', 'replenish', 'withdraw', 'early_close', 'online', 'new_clients_only',
+  'conditions', 'sources', 'rate_mismatch'];
+const BOOLS = new Set(['replenish', 'withdraw', 'online', 'new_clients_only', 'rate_mismatch']);
+const origin = (url) => { const m = /^(https?:\/\/[^/]+)/.exec(String(url || '')); return m ? m[1] : ''; };
+
 /**
- * Данные витрины вкладов: deposits.json, к каждой записи добавлены eff_simple и eff_apy.
+ * Компактный deposits.json (format 2: banks, strings, fields, rows — см. web/CONTRACT.md) -> {updated, region,
+ * sources, data: [строки]}, как unpack_deposits в core/analytics/deposits.py. Старый формат (с data) — как есть;
+ * не объект — null; индекс вне границ — Error (loadDeposits вернёт {data: [], error}).
+ */
+export function unpackDeposits(json) {
+  if (!json || typeof json !== 'object') return null;
+  if (!Array.isArray(json.rows)) return json;
+  const sources = Array.isArray(json.sources) ? json.sources : [];
+  const hosts = sources.map((s) => origin(s && s.url));
+  const banks = Array.isArray(json.banks) ? json.banks : [];
+  const str = Array.isArray(json.strings) ? json.strings : [];
+  const fields = Array.isArray(json.fields) ? json.fields : [];
+  const idx = (seq, i, what) => {
+    if (!Number.isInteger(i) || i < 0 || i >= seq.length) throw new Error(`повреждён deposits.json: индекс ${what} вне границ (${i})`);
+    return seq[i];
+  };
+  const at = (i) => idx(str, i, 'strings');
+  const data = json.rows.filter(Array.isArray).map((row) => {
+    if (row.length !== fields.length) throw new Error('повреждён deposits.json: строка rows не совпадает с fields');
+    const v = {};
+    fields.forEach((f, i) => { v[f] = row[i]; });
+    const b = idx(banks, v.bank, 'banks') || {};
+    const name = at(v.name);
+    const out = {
+      id: v.id || `${slug(b.name)}-${slug(name)}-${v.term_days}`,
+      bank: b.name ?? null, bank_inn: b.inn ?? null, bank_logo: b.logo ?? null, name,
+    };
+    for (const f of ORDER) {
+      if (f in out) continue;
+      let x = v[f] === undefined ? null : v[f];
+      if (f === 'conditions') x = (Array.isArray(x) ? x : []).map(at);
+      else if (f === 'sources') {
+        x = (Array.isArray(x) ? x : []).map((e) => {
+          if (!Array.isArray(e)) throw new Error('повреждён deposits.json: элемент sources');
+          const [i, u, rate, mark] = e;
+          idx(sources, i, 'sources');
+          let url = at(u);
+          if (url && !/^https?:\/\//.test(url)) url = (hosts[i] || '') + url;
+          const s = { id: sources[i] ? sources[i].id : null, url, rate };
+          if (mark === 'effective') s.rate_kind = 'effective';
+          else if (mark) s.capitalization = mark;
+          return s;
+        });
+      } else if (BOOLS.has(f)) x = x === null ? null : Boolean(x);
+      out[f] = x;
+    }
+    return out;
+  });
+  return { updated: json.updated ?? null, region: json.region ?? null, sources, data };
+}
+
+/**
+ * Данные витрины вкладов: deposits.json (компактный формат разворачивается unpackDeposits), к каждой записи
+ * добавлены eff_simple и eff_apy; bank_logo — путь относительно web/ (img/banks/…) или null.
  * @param {string} [base] — каталог данных (по умолчанию DEFAULT_DATA_BASE)
  * @param {{fetchImpl?: Function, demo?: boolean}} [opts] — demo: при недоступном файле вернуть DEMO_DEPOSITS
  * @returns {Promise<{updated: string|null, region: string, sources: Array, data: Array, demo?: true, error?: string}>}
@@ -111,8 +170,8 @@ export async function loadDeposits(base = DEFAULT_DATA_BASE, { fetchImpl, demo =
   let json = null;
   let error = null;
   try {
-    json = await getCached(`${baseDir(base)}deposits.json`, fetchImpl, 'json', 2);
-    if (!json || typeof json !== 'object' || !Array.isArray(json.data)) throw new Error('неверный формат deposits.json');
+    json = unpackDeposits(await getCached(`${baseDir(base)}deposits.json`, fetchImpl, 'json', 2));
+    if (!json || !Array.isArray(json.data)) throw new Error('неверный формат deposits.json');
   } catch (e) {
     json = null;
     error = `Не удалось загрузить данные о вкладах (deposits.json): ${(e && e.message) || String(e)}`;

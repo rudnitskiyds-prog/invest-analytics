@@ -244,7 +244,57 @@ const PAYLOAD = {
   data: [R('x', { rate: 0.16, term_days: 181, capitalization: 'monthly' }), R('y', { rate: 0.16, term_days: 181 })],
 };
 
+// компактный формат (format 2): одна строка; повреждения — индексы за границами
+const PACKED = {
+  format: 2, updated: '2026-11-30T06:00:00+03:00', region: 'Москва',
+  sources: [{ id: 'banki', name: 'Банки.ру', url: 'https://www.banki.ru/products/deposits/', ok: true, count: 1, updated: null, error: null }],
+  banks: [{ name: 'Банк А', inn: null, logo: 'img/banks/bank-a.svg' }],
+  strings: ['Старт', '/products/deposits/deposit/1/', 'Для новых клиентов'],
+  fields: ['id', 'bank', 'name', 'term_days', 'rate', 'rate_min', 'amount_min', 'amount_max', 'capitalization', 'payout',
+    'replenish', 'withdraw', 'early_close', 'online', 'new_clients_only', 'conditions', 'sources', 'rate_mismatch'],
+  rows: [[null, 0, 0, 91, 0.15, null, 10000, null, 'none', 'end', 1, 0, null, 1, null, [2], [[0, 1, 0.15]], 0]],
+};
+const withRow = (i, v) => { const p = structuredClone(PACKED); p.rows[0][i] = v; return p; };
+
+describe('unpackDeposits', () => {
+  test('компактная строка разворачивается в объект контракта', () => {
+    const d = D.unpackDeposits(PACKED);
+    assert.deepEqual(d.data, [{
+      id: 'bank-a-start-91', bank: 'Банк А', bank_inn: null, bank_logo: 'img/banks/bank-a.svg', name: 'Старт', term_days: 91,
+      rate: 0.15, rate_min: null, amount_min: 10000, amount_max: null, capitalization: 'none', payout: 'end',
+      replenish: true, withdraw: false, early_close: null, online: true, new_clients_only: null,
+      conditions: ['Для новых клиентов'],
+      sources: [{ id: 'banki', url: 'https://www.banki.ru/products/deposits/deposit/1/', rate: 0.15 }], rate_mismatch: false,
+    }]);
+  });
+  test('индексы за границами (вкл. отрицательные) — Error', () => {
+    const bad = [withRow(1, 999), withRow(1, -1), withRow(2, -1), withRow(2, 3), withRow(15, [-1]), withRow(16, [[5, 1, 0.1]]),
+      withRow(16, [[0, 99, 0.1]]), withRow(16, [[-1, 1, 0.1]]), withRow(1, true), withRow(1, '0'), withRow(16, ['x'])];
+    for (const p of bad) assert.throws(() => D.unpackDeposits(p), /deposits\.json/, JSON.stringify(p.rows[0]));
+  });
+  test('старый формат — как есть; не объект — null', () => {
+    const old = { data: [] };
+    assert.equal(D.unpackDeposits(old), old);
+    assert.equal(D.unpackDeposits(null), null);
+  });
+});
+
 describe('loadDeposits', () => {
+  test('компактный файл развёрнут, eff_* посчитаны', async () => {
+    const res = await D.loadDeposits('packed/', { fetchImpl: routeFetch(() => PACKED) });
+    assert.equal(res.data.length, 1);
+    assert.equal(res.data[0].id, 'bank-a-start-91');
+    near(res.data[0].eff_simple, 0.15);
+  });
+  test('повреждённый компактный файл — data: [] и error; в демо — встроенный набор', async () => {
+    const res = await D.loadDeposits('broken/', { fetchImpl: routeFetch(() => withRow(1, 999)) });
+    assert.deepEqual(res.data, []);
+    assert.match(res.error, /deposits\.json/);
+    const demo = await D.loadDeposits('broken-demo/', { fetchImpl: routeFetch(() => withRow(16, [[-1, 1, 0.1]])), demo: true });
+    assert.equal(demo.demo, true);
+    assert.equal(demo.data.length, D.DEMO_DEPOSITS.length);
+  });
+
   test('файл есть: updated/region/sources как в файле, eff_* добавлены', async () => {
     const f = routeFetch((url) => (url === 'data/deposits.json' ? PAYLOAD : undefined));
     const res = await D.loadDeposits('data', { fetchImpl: f });
@@ -313,6 +363,14 @@ describe('loadDeposits', () => {
     const body = fs.readFileSync(p, 'utf8');
     const res = await D.loadDeposits('pub/', { fetchImpl: async () => response(body) });
     assert.ok(res.data.length > 0);
+    // компактный формат развёрнут: ключи строк по контракту, id уникальны, логотипы — локальные пути
+    assert.equal(JSON.parse(body).format, 2);
+    assert.equal(new Set(res.data.map((r) => r.id)).size, res.data.length);
+    for (const r of res.data) {
+      assert.deepEqual(Object.keys(r).slice(0, 20), FIELDS, r.id);
+      assert.ok(r.bank_logo === null || /^img\/banks\/[a-z0-9-]+\.(svg|png|jpg|webp)$/.test(r.bank_logo), r.bank_logo);
+      assert.ok(r.sources.every((s) => s.url.startsWith('https://')), r.id);
+    }
     for (const r of res.data) {
       assert.ok(Number.isFinite(r.eff_simple) && Number.isFinite(r.eff_apy), r.id);
       // m·T < 1 (срок короче периода капитализации) — по контракту степень без округления, eff_simple чуть ниже r

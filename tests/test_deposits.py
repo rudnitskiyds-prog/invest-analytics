@@ -593,7 +593,12 @@ ROW_TYPES = {
 }
 
 
-def _check_rows(rows):
+LOCAL_LOGO = re.compile(r"img/banks/[a-z0-9-]+\.(svg|png|jpg|webp)")
+
+
+def _check_rows(rows, web_dir=None):
+    """Строки по контракту. web_dir=None — стадия merge (bank_logo — https-URL агрегатора или None);
+    иначе — файл сборщика: bank_logo — None или путь img/banks/<slug>.<ext>, файл существует в web_dir."""
     ids = set()
     for r in rows:
         assert list(r) == dep.FIELDS, r.get("id")
@@ -616,8 +621,11 @@ def _check_rows(rows):
         for a in (r["amount_min"], r["amount_max"]):
             assert a is None or 0 < a < dep.AMOUNT_UNLIMITED
         assert all(isinstance(c, str) and c for c in r["conditions"])
-        if r["bank_logo"] is not None:
+        if r["bank_logo"] is not None and web_dir is None:
             assert r["bank_logo"].startswith("https://"), r["id"]
+        elif r["bank_logo"] is not None:
+            assert LOCAL_LOGO.fullmatch(r["bank_logo"]), (r["id"], r["bank_logo"])
+            assert (web_dir / r["bank_logo"]).is_file(), (r["id"], r["bank_logo"])
         if r["bank_inn"] is not None:
             assert re.fullmatch(r"\d{10}", r["bank_inn"]), (r["id"], r["bank_inn"])
         assert r["sources"], r["id"]
@@ -636,7 +644,7 @@ def _check_rows(rows):
 def _public():
     if not PUBLIC.exists():
         pytest.skip("public/data/deposits.json ещё не собран")
-    return json.loads(PUBLIC.read_text(encoding="utf-8"))
+    return dep.unpack_deposits(json.loads(PUBLIC.read_text(encoding="utf-8")))
 
 
 def test_public_deposits_json_contract():
@@ -651,7 +659,8 @@ def test_public_deposits_json_contract():
         assert (s["error"] is None) == s["ok"]
         assert s["count"] == sum(any(x["id"] == s["id"] for x in r["sources"]) for r in d["data"])
     assert len(d["data"]) >= 300
-    _check_rows(d["data"])
+    _check_rows(d["data"], web_dir=ROOT / "web")
+    assert sum(r["bank_logo"] is not None for r in d["data"]) > len(d["data"]) / 2, "логотипы почти у всех банков"
 
 
 def test_public_deposits_json_rate_is_lead_nominal_source_rate():
@@ -819,6 +828,7 @@ def _fixture_records():
 def collector(tmp_path, monkeypatch):
     """OUT -> tmp; сессия и сеть подменены; min_rows снижены под фикстуры. Возвращает (state, run)."""
     monkeypatch.setattr(cd, "OUT", tmp_path)
+    monkeypatch.setattr(cd, "DEPOSITS_WEB_DIR", tmp_path / "web")      # логотипы — не в репозиторий
     monkeypatch.setattr(cd, "_deposits_session", lambda: "fake-session")
     spec = {**cd.SOURCES["deposits"], "min_rows": {"sravni": 1, "banki": 1, "finuslugi": 1, "total": 1}}
     monkeypatch.setattr(cd, "SOURCES", {**cd.SOURCES, "deposits": spec})
@@ -834,21 +844,23 @@ def collector(tmp_path, monkeypatch):
     def run():
         code = cd.main(["--only", "deposits"])
         path = tmp_path / "deposits.json"
-        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        data = dep.unpack_deposits(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else None
         status = json.loads((tmp_path / "status.json").read_text(encoding="utf-8"))
         return code, data, status
     return state, run, tmp_path
 
 
 def test_collector_all_ok(collector):
-    state, run, _ = collector
+    state, run, path = collector
     code, d, status = run()
     assert code == 0
     assert [c[0] for c in state["calls"]] == ["sravni", "banki", "finuslugi"]
     assert all(c[1] == "fake-session" for c in state["calls"])
     assert set(d) == {"updated", "region", "sources", "data"} and d["region"] == "Москва"
     assert all(s["ok"] and s["error"] is None and s["updated"] for s in d["sources"])
-    _check_rows(d["data"])
+    _check_rows(d["data"], web_dir=path / "web")
+    raw = json.loads((path / "deposits.json").read_text(encoding="utf-8"))
+    assert raw["format"] == dep.PACK_FORMAT and "data" not in raw     # на диске — компактный формат
     for s in d["sources"]:
         assert s["count"] == sum(any(x["id"] == s["id"] for x in r["sources"]) for r in d["data"]) > 0
     assert status["deposits"]["ok"] is True and status["deposits"]["failed"] == []
