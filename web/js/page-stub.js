@@ -81,7 +81,7 @@ export function onShow(route) {
   $("#stub-title").textContent = s.title;
   const screeners = kind.startsWith("screener/")
     ? h("nav", { class: "tool-nav stub-nav", "aria-label": "Скринеры" },
-      [["screener/stocks", "Акции"], ["screener/funds", "Фонды"], ["screener/bonds", "Облигации"]].map(([k, t]) =>
+      [["screener/stocks", "Акции"], ["screener/funds", "Фонды"], ["screener/bonds", "Облигации"], ["screener/deposits", "Вклады"]].map(([k, t]) =>
         h("a", { href: href(`/${k}`), "aria-current": k === kind ? "page" : null }, t)))
     : null;
   const parts = [

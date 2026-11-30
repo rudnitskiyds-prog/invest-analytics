@@ -116,5 +116,15 @@
   "stale": [],
   "errors": {},
   "checked": "2026-11-29T17:34:32+00:00"
+ },
+ "deposits": {
+  "ok": true,
+  "rows": 2773,
+  "last": "2026-11-30",
+  "sravni": 986,
+  "banki": 2403,
+  "finuslugi": 131,
+  "failed": [],
+  "checked": "2026-11-30T17:40:38+00:00"
  }
 }

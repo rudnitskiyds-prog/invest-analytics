@@ -1,0 +1,316 @@
+{
+ "data": [
+  {
+   "tags": [
+    {
+     "type": "advertising",
+     "displayValue": "Для новых клиентов;Для новых клиентов;"
+    },
+    {
+     "type": "online",
+     "displayValue": "Можно онлайн"
+    }
+   ],
+   "bankDetail": {
+    "bankId": "5bb4f767245bc22a520a60ab",
+    "bankName": "ДОМ.РФ Банк",
+    "bankFullName": "АО «Банк ДОМ.РФ»",
+    "genitiveName": "ДОМ.РФ Банка",
+    "alias": "bank-domrf",
+    "logotypes": {
+     "web": "https://s91588.cdn.ngenix.net/organizations/logotypes/web/5bb4f767245bc22a520a60ab.svg",
+     "square": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a60ab.svg",
+     "android": "https://s91588.cdn.ngenix.net/organizations/logotypes/android/5bb4f767245bc22a520a60ab.svg",
+     "ios": "https://s91588.cdn.ngenix.net/organizations/logotypes/ios/5bb4f767245bc22a520a60ab.pdf"
+    },
+    "isPremiumPartner": false,
+    "type": "bank",
+    "partnerCard": true,
+    "inn": "7725038124",
+    "status": "active"
+   },
+   "product": {
+    "seedPeriodDays": 91,
+    "id": "532a656c-4fed-42db-b63a-23e221aca3ea",
+    "version": 96,
+    "name": "Мой Дом",
+    "alias": "moy-dom",
+    "fromMarketPlace": false,
+    "options": [],
+    "details": [
+     {
+      "label": "Ставка",
+      "displayValue": "14,5 %",
+      "value": 14.5,
+      "isMain": true,
+      "type": "rate",
+      "tooltip": "Для выбранной суммы и срока расчет учитывает условия вклада: номинальную/базовую минимальную ставку, проценты и количество капитализаций, дополнительные бонусы (если есть) и пересчитывает полученный % за год (365 дней)"
+     },
+     {
+      "label": "Доход за 3 мес",
+      "displayValue": "+18 075 ₽",
+      "type": "term"
+     },
+     {
+      "label": "В конце срока",
+      "displayValue": "518 075 ₽",
+      "type": "amount"
+     }
+    ],
+    "termLabel": "",
+    "depositType": "deposit"
+   }
+  },
+  {
+   "tags": [
+    {
+     "type": "online",
+     "displayValue": "Можно онлайн"
+    },
+    {
+     "type": "capitalization",
+     "displayValue": "Есть капитализация"
+    },
+    {
+     "type": "operations",
+     "displayValue": "Можно пополнять"
+    }
+   ],
+   "bankDetail": {
+    "bankId": "5bb4f76b245bc22a520a6709",
+    "bankName": "Ozon Банк",
+    "bankFullName": "ООО «ОЗОН Банк»",
+    "genitiveName": "Ozon Банка",
+    "alias": "ozon-bank",
+    "logotypes": {
+     "web": "https://s91588.cdn.ngenix.net/organizations/logotypes/web/5bb4f76b245bc22a520a6709.svg",
+     "square": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f76b245bc22a520a6709.svg",
+     "android": "https://s91588.cdn.ngenix.net/organizations/logotypes/android/5bb4f76b245bc22a520a6709.svg",
+     "ios": "https://s91588.cdn.ngenix.net/organizations/logotypes/ios/5bb4f76b245bc22a520a6709.pdf"
+    },
+    "isPremiumPartner": false,
+    "type": "bank",
+    "partnerCard": true,
+    "inn": "9703077050",
+    "status": "active"
+   },
+   "product": {
+    "seedPeriodDays": 91,
+    "id": "e986d1bd-3570-471d-9369-341957bebec5",
+    "version": 38,
+    "name": "Срочный",
+    "alias": "srochniy",
+    "fromMarketPlace": false,
+    "options": [],
+    "details": [
+     {
+      "label": "Ставка",
+      "displayValue": "13,7 %",
+      "value": 13.7,
+      "isMain": true,
+      "type": "rate",
+      "tooltip": "Для выбранной суммы и срока расчет учитывает условия вклада: номинальную/базовую минимальную ставку, проценты и количество капитализаций, дополнительные бонусы (если есть) и пересчитывает полученный % за год (365 дней)"
+     },
+     {
+      "label": "Доход за 3 мес",
+      "displayValue": "+17 084 ₽",
+      "type": "term"
+     },
+     {
+      "label": "В конце срока",
+      "displayValue": "517 084 ₽",
+      "type": "amount"
+     }
+    ],
+    "termLabel": "",
+    "depositType": "deposit"
+   }
+  },
+  {
+   "tags": [
+    {
+     "type": "default",
+     "displayValue": "Открытие в отделении"
+    }
+   ],
+   "bankDetail": {
+    "bankId": "5bb4f767245bc22a520a6021",
+    "bankName": "БСПБ",
+    "bankFullName": "ПАО «Банк \"Санкт-Петербург\"»",
+    "genitiveName": "Банка БСПБ",
+    "alias": "bank-sankt-peterburg",
+    "logotypes": {
+     "web": "https://s91588.cdn.ngenix.net/organizations/logotypes/web/5bb4f767245bc22a520a6021.svg?v=0.ca",
+     "square": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a6021.svg",
+     "android": "https://s91588.cdn.ngenix.net/organizations/logotypes/android/5bb4f767245bc22a520a6021.svg",
+     "ios": "https://s91588.cdn.ngenix.net/organizations/logotypes/ios/5bb4f767245bc22a520a6021.pdf"
+    },
+    "isPremiumPartner": false,
+    "type": "bank",
+    "partnerCard": true,
+    "inn": "7831000027",
+    "status": "active"
+   },
+   "product": {
+    "seedPeriodDays": 31,
+    "id": "a14ed73b-c238-47cc-a156-ab8869ee4641",
+    "version": 27,
+    "name": "Пенсионный ",
+    "alias": "pensionnyy-osobyy",
+    "fromMarketPlace": false,
+    "options": [],
+    "details": [
+     {
+      "label": "Ставка",
+      "displayValue": "15,5 %",
+      "value": 15.5,
+      "isMain": true,
+      "type": "rate",
+      "tooltip": "Для выбранной суммы и срока расчет учитывает условия вклада: номинальную/базовую минимальную ставку, проценты и количество капитализаций, дополнительные бонусы (если есть) и пересчитывает полученный % за год (365 дней)"
+     },
+     {
+      "label": "Доход за 1 мес",
+      "displayValue": "+6 582 ₽",
+      "type": "term"
+     },
+     {
+      "label": "В конце срока",
+      "displayValue": "506 582 ₽",
+      "type": "amount"
+     }
+    ],
+    "termLabel": "",
+    "depositType": "deposit"
+   }
+  },
+  {
+   "tags": [
+    {
+     "type": "online",
+     "displayValue": "Можно онлайн"
+    },
+    {
+     "type": "preferentialEarlyTerminationRate",
+     "displayValue": "Льготное расторжение"
+    }
+   ],
+   "bankDetail": {
+    "bankId": "5bb4f767245bc22a520a609f",
+    "bankName": "МТС Банк",
+    "bankFullName": "ПАО «МТС-Банк»",
+    "genitiveName": "МТС Банк",
+    "alias": "mts-bank",
+    "logotypes": {
+     "web": "https://s91588.cdn.ngenix.net/organizations/logotypes/web/5bb4f767245bc22a520a609f.svg",
+     "square": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f767245bc22a520a609f.svg",
+     "android": "https://s91588.cdn.ngenix.net/organizations/logotypes/android/5bb4f767245bc22a520a609f.svg?v=0.94",
+     "ios": "https://s91588.cdn.ngenix.net/organizations/logotypes/ios/5bb4f767245bc22a520a609f.pdf"
+    },
+    "isPremiumPartner": false,
+    "type": "bank",
+    "partnerCard": true,
+    "inn": "7702045051",
+    "status": "active"
+   },
+   "product": {
+    "seedPeriodDays": 91,
+    "id": "14f27d15-4c92-4ca6-85f7-7ca1277d9f9d",
+    "version": 36,
+    "name": "МТС Деньги",
+    "alias": "mts-dengi",
+    "fromMarketPlace": false,
+    "options": [],
+    "details": [
+     {
+      "label": "Ставка",
+      "displayValue": "14,5 %",
+      "value": 14.5,
+      "isMain": true,
+      "type": "rate",
+      "tooltip": "Для выбранной суммы и срока расчет учитывает условия вклада: номинальную/базовую минимальную ставку, проценты и количество капитализаций, дополнительные бонусы (если есть) и пересчитывает полученный % за год (365 дней)"
+     },
+     {
+      "label": "Доход за 3 мес",
+      "displayValue": "+18 075 ₽",
+      "type": "term"
+     },
+     {
+      "label": "В конце срока",
+      "displayValue": "518 075 ₽",
+      "type": "amount"
+     }
+    ],
+    "termLabel": "",
+    "depositType": "deposit"
+   }
+  },
+  {
+   "tags": [
+    {
+     "type": "depositTypeAccumulative",
+     "displayValue": "Накопительный счет"
+    },
+    {
+     "type": "online",
+     "displayValue": "Можно онлайн"
+    },
+    {
+     "type": "operations",
+     "displayValue": "Пополнение и снятие"
+    }
+   ],
+   "bankDetail": {
+    "bankId": "5bb4f769245bc22a520a6419",
+    "bankName": "Яндекс Банк",
+    "bankFullName": "АО «Яндекс Банк»",
+    "genitiveName": "Яндекс Банка",
+    "alias": "yandex-bank",
+    "logotypes": {
+     "web": "https://s91588.cdn.ngenix.net/organizations/logotypes/web/5bb4f769245bc22a520a6419.svg",
+     "square": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a6419.svg?v=0.01",
+     "android": "https://s91588.cdn.ngenix.net/organizations/logotypes/android/5bb4f769245bc22a520a6419.svg?v=0.d0",
+     "ios": "https://s91588.cdn.ngenix.net/organizations/logotypes/ios/5bb4f769245bc22a520a6419.pdf?v=0.51"
+    },
+    "isPremiumPartner": false,
+    "type": "bank",
+    "partnerCard": true,
+    "inn": "7750004168",
+    "status": "active"
+   },
+   "product": {
+    "seedPeriodDays": 62,
+    "id": "399e39ad-d40d-462e-8c5c-ed58924346b0",
+    "version": 3,
+    "name": "Сейв (накопительный)",
+    "alias": "seyv-",
+    "fromMarketPlace": false,
+    "options": [],
+    "details": [
+     {
+      "label": "Ставка",
+      "displayValue": "15 %",
+      "value": 15,
+      "isMain": true,
+      "type": "rate",
+      "tooltip": "Для выбранной суммы и срока расчет учитывает условия накопительного счета: номинальную/базовую минимальную ставку, проценты и количество капитализаций, дополнительные бонусы (если есть) и пересчитываем полученный % за год (365 дней)"
+     },
+     {
+      "label": "Доход за 2 мес",
+      "displayValue": "+12 740 ₽",
+      "type": "term"
+     },
+     {
+      "label": "В конце срока",
+      "displayValue": "512 740 ₽",
+      "type": "amount"
+     }
+    ],
+    "termLabel": "",
+    "depositType": "accumulative"
+   }
+  }
+ ],
+ "total": 5,
+ "limit": 500,
+ "offset": 0
+}

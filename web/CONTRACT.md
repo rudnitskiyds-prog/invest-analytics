@@ -873,3 +873,92 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 - Каталог: чипы тем, крупная featured-карточка (только на «Все») и сетка 3/2/1 колонки; карточки одной высоты (заголовок и описание — по 3 строки, line-clamp), обложки `width/height` + `aspect-ratio`, первая — eager, остальные lazy, `alt` = заголовок.
 - Статья: колонка ≤760 px, Montserrat; мета, h1, лид, блок `figures`, обложка, тело, «Первичные источники», соседние статьи (`nav`). Заголовки/мета/описания — только `textContent`. `body_html` вставляется один раз через `<template>` и `sanitize()`: убираются script/style/iframe/object/embed/link/meta/base/form, on*-атрибуты, `style`, `srcdoc`, ссылки `javascript:`/`vbscript:`/`data:`; внешним ссылкам `rel="noopener noreferrer" target="_blank"`; таблицы — в скролл-контейнере `.table-scroll`.
 - Тесты: `tests/test_web_blog.py`, блоки v5 в `tests/test_web_home.py`.
+
+## Вклады `/screener/deposits` (ветка `feature/dmitrij-vklady`)
+
+Витрина банковских вкладов: данные трёх агрегаторов (Сравни, Банки.ру, Финуслуги — с разрешения владельцев,
+некоммерческое использование, ссылка на источник обязательна) собирает сборщик раз в сутки; браузер только
+фильтрует, сортирует и считает эффективную ставку и доход по формулам ниже.
+
+### Данные: `public/data/deposits.json` (api, сборщик `--only deposits`)
+
+```
+{ updated: "2026-11-30T06:00:00+03:00",
+  region: "Москва",
+  sources: [ {id: "sravni"|"banki"|"finuslugi", name: "Сравни", url: "https://www.sravni.ru/vklady/",
+              ok: true, count: 412, updated: "...", error: null} ],
+  data: [ {
+    id: "sber-luchshiy-181",          // стабильный: slug(банк)-slug(вклад)-term_days
+    bank: "Сбербанк", bank_inn: "7707083893" | null, bank_logo: "https://…" | null,
+    name: "Лучший %",
+    term_days: 181,                   // срок, дни (целое)
+    rate: 0.165,                      // НОМИНАЛЬНАЯ годовая ставка, доля; максимум по сумме для этого срока
+    rate_min: 0.15 | null,            // минимальная по сумме (если у источника есть сетка)
+    amount_min: 10000 | null, amount_max: 30000000 | null,   // ₽
+    capitalization: "none"|"daily"|"monthly"|"quarterly"|"semiannual"|"annual",
+    payout: "end"|"monthly"|"quarterly"|"semiannual"|"annual"|null,  // выплата процентов (если не капитализация)
+    replenish: true|false|null, withdraw: true|false|null,   // пополнение / частичное снятие
+    early_close: "rate_kept"|"reduced"|null,                  // досрочное закрытие
+    online: true|false|null, new_clients_only: true|false|null,
+    conditions: ["Для новых клиентов", "При подписке"],       // прочие условия текстом
+    sources: [ {id: "sravni", url: "https://…/vklad/…", rate: 0.165,     // где найден; rate — как у источника
+                rate_kind: "effective"} ],    // "nominal"|"effective"; нет поля — номинальная. "effective" —
+                                              // у Сравни для вкладов с капитализацией (номинальной ставки у неё нет):
+                                              // такая ставка не входит в rate и rate_mismatch
+                // capitalization: "monthly"… — необязательно: номинальная ставка источника при ЕГО капитализации,
+                // отличной от capitalization строки; в rate/rate_min не входит, но при отличии от rate > 0,1 п.п.
+                // rate_mismatch = true
+    rate_mismatch: false               // true, если ставки источников по этому вкладу расходятся > 0.1 п.п.
+  } ] }
+```
+
+* Объединение дублей: банк (по лицензии, ИНН или нормализованному названию), нормализованное название вклада
+  и срок, отличающийся не больше чем на 3 дня (или попадающий в диапазон срока строки Банки.ру); `term_days` —
+  по приоритету источников (Банки.ру, Финуслуги, Сравни). `capitalization` — по тому же приоритету; `rate` —
+  максимум номинальных ставок источников с той же капитализацией (ставка Сравни без капитализации при итоговой
+  капитализации ≠ none — `rate_kind: "effective"`, в `rate` не входит); все источники — в `sources[]`,
+  `rate_mismatch` — при расхождении этих ставок больше 0,1 п.п. Номинальная ставка Банки.ру/Финуслуг при другой
+  капитализации — в `sources[]` с полем `capitalization` (своя капитализация источника), в `rate` не входит;
+  если она отличается от `rate` больше 0,1 п.п. — тоже `rate_mismatch: true`.
+* Только рублёвые вклады. Регион — Москва (у источников, где ставка зависит от региона).
+* Если источник упал — его записи берутся из прошлого `deposits.json` (`ok: false`, `error` — кратко, `updated` —
+  прежний), остальные обновляются; в `rate` восстанавливаются только ставки без `rate_kind: "effective"`. Если
+  прошлым данным источника больше 14 дней — они не переносятся (источник выпадает из витрины до восстановления). Ноль записей у всех источников — сборщик не перезаписывает файл (как `_check`).
+
+### Расчёт: `core/analytics/deposits.py` (Python, api) ≡ `web/lib/deposits.js` (JS, api)
+
+Обозначения: r — номинальная ставка (доля), T = term_days / 365, m — капитализаций в год
+(daily 365, monthly 12, quarterly 4, semiannual 2, annual 1; none → без капитализации).
+
+* Множитель за срок G: с капитализацией `(1 + r/m)^(m·T)`; без капитализации `1 + r·T`.
+* Эффективная ставка «за срок, в пересчёте на год» (как у банков): `eff_simple = (G − 1) / T`.
+* Эффективная ставка «сложная годовая» (APY): `eff_apy = G^(1/T) − 1`.
+* Доход на сумму S: `S·(G − 1)`, итог `S·G`. Налог не учитывается (отмечено в методике).
+* Дробное число периодов капитализации (`m·T` не целое) — по формуле со степенью, без округления.
+
+| Python (`core/analytics/deposits.py`) | JS (`web/lib/deposits.js`) | Что делает |
+|---|---|---|
+| `CAP_PER_YEAR: dict` | `CAP_PER_YEAR` | {"daily":365,…,"none":0} |
+| `growth_factor(rate, term_days, capitalization) -> float` | `growthFactor(rate, termDays, cap)` | G |
+| `effective_rate_simple(rate, term_days, capitalization) -> float` | `effectiveRateSimple(…)` | eff_simple |
+| `effective_rate_apy(rate, term_days, capitalization) -> float` | `effectiveRateApy(…)` | eff_apy |
+| `deposit_income(amount, rate, term_days, capitalization) -> float` | `depositIncome(…)` | S·(G−1) |
+| — | `loadDeposits(base = DEFAULT_DATA_BASE) -> {updated, region, sources, data}` | загрузка, к каждой записи добавляет `eff_simple`, `eff_apy` |
+| — | `filterDeposits(rows, f) -> rows` | f: `{amount, termMin, termMax, rateMin, capitalization:[…], payout:[…], replenish, withdraw, online, hideNewClientsOnly, banks:[…], sources:[…], q}`; `amount` отсекает по amount_min/amount_max; null-поля при фильтре «да» не проходят |
+| — | `TERM_BUCKETS` | [{key:"1m",label:"до 1 мес.",min:1,max:45}, 3m 46–135, 6m 136–270, 1y 271–450, 2y 451–900, 3y+ 901+] |
+| — | `COLUMNS_DEPOSITS` | колонки для таблицы (key, label, type: text/pct/rub/days/bool, group) |
+
+Сортировка — общей `sortRows` из `web/lib/screener.js`.
+
+### Интерфейс (site): вкладка «Вклады» в `screenerTabs`, маршрут `#/screener/deposits`
+
+* Сверху: сумма вклада (по умолчанию 500 000 ₽), срок (кнопки TERM_BUCKETS + «любой»), мин. ставка,
+  условия-переключатели (капитализация, пополнение, снятие, онлайн, скрыть «для новых клиентов»), банк, источник, поиск.
+* Ключевые цифры: лучшая ставка по выбранному сроку, медиана, число вкладов и банков, ключевая ставка ЦБ (`key_rate.json`) для сравнения.
+* Таблица: банк (логотип), вклад, срок, ставка, эфф. за срок, эфф. APY, капитализация, выплата, пополнение/снятие,
+  мин. сумма, доход и итог на введённую сумму, источники (ссылки). Сортировка, пагинация, CSV, выбор колонок, состояние — в query.
+* Интерактив: диаграмма «срок — ставка» (точки = вклады, наведение → банк и вклад, клик → строка); лучшая ставка по каждому сроку.
+* Плашка: «Данные: Сравни, Банки.ру, Финуслуги (ссылки), обновлено …; ставки — справочно, уточняйте в банке; не является рекомендацией».
+  Если у источника `ok: false` — пометка «не обновился, данные на …».
+* Методика (`web/index.html`, вкладка «Методика», и `tab-method.js` при необходимости): обе формулы эффективной ставки с пояснением.
+* Демо-режим `?demo=1`: если `deposits.json` нет — небольшой встроенный набор из `web/lib/deposits.js` (`DEMO_DEPOSITS`).

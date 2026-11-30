@@ -1,0 +1,1587 @@
+{
+ "boundaryValues": {
+  "maxAmount": 9999999999999.99,
+  "maxPeriod": 1110,
+  "minAmount": 0,
+  "minPeriod": 0,
+  "pageNumber": 0,
+  "pageSize": 50,
+  "totalElements": 7,
+  "totalPages": 1
+ },
+ "products": [
+  {
+   "active": true,
+   "activeFrom": "2025-10-28T14:25:29.450Z",
+   "activeTo": "2028-12-30T21:00:00Z",
+   "archive": false,
+   "asSavingAccount": false,
+   "bankFullName": "АО \"АЛЬФА-БАНК\"",
+   "bankDisplayName": "Альфа-Банк",
+   "bic": "044525593",
+   "exclusive": false,
+   "finuslugiBonusAllowed": true,
+   "id": "42601",
+   "ignoreAsvLimit": false,
+   "internalUrl": "alfa-vklad-kapital-42601",
+   "name": "Альфа-Вклад Капитал",
+   "options": [
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 9999999999999.99,
+       "minimumBalance": 50000,
+       "minimumPrimaryBalance": 50000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 92
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 92
+         },
+         "maximumRate": 12.16,
+         "minGarantRate": 12.295,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 92
+         },
+         "minimumRate": 12.16
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 92,
+      "minimum": 92,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "BX1RURT35000000",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "interestPaymentDateType": "LAST_CALENDAR_DAY_OF_PERIOD",
+       "method": "CAPITALISATION",
+       "periods": [
+        {
+         "type": "MONTHLY"
+        }
+       ]
+      }
+     ],
+     "name": "Альфа-Вклад Капитал",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 9999999999999.99,
+       "minimumBalance": 50000,
+       "minimumPrimaryBalance": 50000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 184
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 184
+         },
+         "maximumRate": 12.24,
+         "minGarantRate": 12.565,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 184
+         },
+         "minimumRate": 12.24
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 184,
+      "minimum": 184,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "BX2RURT65000000",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "interestPaymentDateType": "LAST_CALENDAR_DAY_OF_PERIOD",
+       "method": "CAPITALISATION",
+       "periods": [
+        {
+         "type": "MONTHLY"
+        }
+       ]
+      }
+     ],
+     "name": "Альфа-Вклад Капитал",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 9999999999999.99,
+       "minimumBalance": 50000,
+       "minimumPrimaryBalance": 50000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 276
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 276
+         },
+         "maximumRate": 11.67,
+         "minGarantRate": 12.142,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 276
+         },
+         "minimumRate": 11.67
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 276,
+      "minimum": 276,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "BX3RURT95000000",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "interestPaymentDateType": "LAST_CALENDAR_DAY_OF_PERIOD",
+       "method": "CAPITALISATION",
+       "periods": [
+        {
+         "type": "MONTHLY"
+        }
+       ]
+      }
+     ],
+     "name": "Альфа-Вклад Капитал",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    }
+   ],
+   "prolonging": true,
+   "promo": false,
+   "providerId": "2328",
+   "providerProductId": "f6ec6576-3d02-44e3-9967-4dfe950d7032",
+   "updatedAt": "2026-10-13T21:10:17.186666Z",
+   "visibleOnYandexSc": false,
+   "isReplenishmentPeriodRestricted": true,
+   "shadowBlock": false
+  },
+  {
+   "active": true,
+   "activeFrom": "2026-11-24T21:00:00Z",
+   "activeTo": "2027-11-24T21:00:00Z",
+   "archive": false,
+   "asSavingAccount": false,
+   "bankFullName": "АО \"Свой Банк\"",
+   "bankDisplayName": "АО \"Свой Банк\"",
+   "bic": "044525827",
+   "exclusive": false,
+   "finuslugiBonusAllowed": true,
+   "id": "36251",
+   "ignoreAsvLimit": false,
+   "internalUrl": "svoy-vklad-finuslugi-36251",
+   "name": "Свой Вклад Финуслуги",
+   "options": [
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 30000000,
+       "maximumPrimaryBalance": 30000000,
+       "minimumBalance": 30000,
+       "minimumPrimaryBalance": 30000,
+       "minimumReduceBalance": {
+        "type": "MIN"
+       },
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 30000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 91
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 30000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 30000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 91
+         },
+         "maximumRate": 13.3,
+         "minGarantRate": 13.3,
+         "minimumAmount": 30000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 91
+         },
+         "minimumRate": 13.3
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 91,
+      "minimum": 91,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "17",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "Свой Вклад Финуслуги",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 30000000,
+       "maximumPrimaryBalance": 30000000,
+       "minimumBalance": 30000,
+       "minimumPrimaryBalance": 30000,
+       "minimumReduceBalance": {
+        "type": "MIN"
+       },
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 30000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 121
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 30000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 30000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 121
+         },
+         "maximumRate": 13.3,
+         "minGarantRate": 13.3,
+         "minimumAmount": 30000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 121
+         },
+         "minimumRate": 13.3
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 121,
+      "minimum": 121,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "18",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "Свой Вклад Финуслуги",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 30000000,
+       "maximumPrimaryBalance": 30000000,
+       "minimumBalance": 30000,
+       "minimumPrimaryBalance": 30000,
+       "minimumReduceBalance": {
+        "type": "MIN"
+       },
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 30000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 181
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 30000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 30000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 181
+         },
+         "maximumRate": 13.3,
+         "minGarantRate": 13.3,
+         "minimumAmount": 30000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 181
+         },
+         "minimumRate": 13.3
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 181,
+      "minimum": 181,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "19",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "Свой Вклад Финуслуги",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    }
+   ],
+   "prolonging": true,
+   "promo": false,
+   "providerId": "12447",
+   "providerProductId": "4",
+   "updatedAt": "2026-11-25T14:03:08.446854Z",
+   "visibleOnYandexSc": false,
+   "isReplenishmentPeriodRestricted": false,
+   "shadowBlock": false
+  },
+  {
+   "active": true,
+   "activeFrom": "2026-01-12T21:01:00Z",
+   "activeTo": "2027-01-15T21:00:00Z",
+   "archive": false,
+   "asSavingAccount": true,
+   "bankFullName": "ПАО \"МОСКОВСКИЙ КРЕДИТНЫЙ БАНК\"",
+   "bankDisplayName": "Московский Кредитный Банк",
+   "bic": "044525659",
+   "exclusive": false,
+   "finuslugiBonusAllowed": false,
+   "id": "18151",
+   "ignoreAsvLimit": false,
+   "internalUrl": "mkb-nakopitelnyy-schet-18151",
+   "name": "МКБ. Накопительный счет",
+   "options": [
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 50000000,
+       "minimumBalance": 0,
+       "minimumPrimaryBalance": 0,
+       "minimumReduceBalance": {
+        "type": "MIN"
+       },
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 50000000,
+         "maximumRate": 3.5,
+         "minimumAmount": 0,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 3.5
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "TERMLESS",
+      "term": "NO"
+     },
+     "earlyTermination": "WITHOUT_RECALCULATION_OF_INTEREST",
+     "id": "MKB_SAV_ACC",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "interestPaymentDateType": "LAST_CALENDAR_DAY_OF_PERIOD",
+       "method": "CAPITALISATION",
+       "periods": [
+        {
+         "type": "MONTHLY"
+        }
+       ]
+      }
+     ],
+     "name": "МКБ. Накопительный счет",
+     "partialWithdrawal": [
+      {
+       "type": "NO_RESTRICTIONS"
+      }
+     ],
+     "rateType": "FIXED",
+     "replenishment": [
+      {
+       "type": "NO_RESTRICTIONS"
+      }
+     ],
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_CURRENT_BANK_CUSTOMER_ACCOUNT"
+      },
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    }
+   ],
+   "prolonging": false,
+   "promo": false,
+   "providerId": "2254",
+   "providerProductId": "MKB_SAV_ACC",
+   "updatedAt": "2026-09-15T08:05:25.203539Z",
+   "visibleOnYandexSc": false,
+   "isReplenishmentPeriodRestricted": false,
+   "shadowBlock": false
+  },
+  {
+   "active": true,
+   "activeFrom": "2026-09-24T21:00:00Z",
+   "activeTo": "2079-06-05T21:00:00Z",
+   "archive": false,
+   "asSavingAccount": false,
+   "bankFullName": "КБ \"ЛОКО-Банк\" (АО)",
+   "bankDisplayName": "КБ \"ЛОКО-Банк\" (АО)",
+   "bic": "044525161",
+   "exclusive": false,
+   "finuslugiBonusAllowed": false,
+   "id": "55001",
+   "ignoreAsvLimit": false,
+   "internalUrl": "loko-vklad-finuslugi-start-55001",
+   "name": "Локо-Вклад. Финуслуги Старт",
+   "options": [
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 600000,
+       "maximumPrimaryBalance": 600000,
+       "minimumBalance": 100000,
+       "minimumPrimaryBalance": 100000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 600000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 182
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 100000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 600000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 182
+         },
+         "maximumRate": 16,
+         "minGarantRate": 16,
+         "minimumAmount": 100000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 182
+         },
+         "minimumRate": 16
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 182,
+      "minimum": 182,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "2743",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "Локо-Вклад. Финуслуги Старт. 182 дня",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    }
+   ],
+   "prolonging": false,
+   "promo": true,
+   "providerId": "2208",
+   "providerProductId": "267",
+   "tags": [
+    {
+     "description": "Данный вклад является специальным предложением для новых клиентов, то есть для тех, кто впервые открывает вклад на Финуслугах.",
+     "rank": 1,
+     "title": "Промо"
+    }
+   ],
+   "updatedAt": "2026-11-29T21:02:41.365408Z",
+   "visibleOnYandexSc": false,
+   "isReplenishmentPeriodRestricted": true,
+   "shadowBlock": false
+  },
+  {
+   "active": true,
+   "activeFrom": "2026-11-01T20:46:00Z",
+   "activeTo": "2027-11-01T20:46:31.956Z",
+   "archive": false,
+   "asSavingAccount": false,
+   "bankFullName": "АО \"Банк ДОМ.РФ\"",
+   "bankDisplayName": "АО \"Банк ДОМ.РФ\"",
+   "bic": "044525266",
+   "exclusive": false,
+   "finuslugiBonusAllowed": true,
+   "id": "20451",
+   "ignoreAsvLimit": false,
+   "internalUrl": "nadezhnyy-20451",
+   "name": "Надёжный",
+   "options": [
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 15000000,
+       "maximumPrimaryBalance": 15000000,
+       "minimumBalance": 10000,
+       "minimumPrimaryBalance": 10000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 15000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 31
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 1499999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 31
+         },
+         "maximumRate": 9.5,
+         "minGarantRate": 9.5,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 31
+         },
+         "minimumRate": 9.5
+        },
+        {
+         "currency": "RUB",
+         "maximumAmount": 15000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 31
+         },
+         "maximumRate": 9.5,
+         "minGarantRate": 9.5,
+         "minimumAmount": 1500000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 31
+         },
+         "minimumRate": 9.5
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 31,
+      "minimum": 31,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "84d9f3f3-52ae-4e52-9178-f46a1d3da891",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": true,
+       "method": "TO_CURRENT_BANK_CUSTOMER_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      },
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "Надёжный 31 в рублях",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": true,
+       "method": "TO_CURRENT_BANK_CUSTOMER_ACCOUNT"
+      },
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 15000000,
+       "maximumPrimaryBalance": 15000000,
+       "minimumBalance": 10000,
+       "minimumPrimaryBalance": 10000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 15000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 61
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 1499999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 61
+         },
+         "maximumRate": 12.2,
+         "minGarantRate": 12.2,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 61
+         },
+         "minimumRate": 12.2
+        },
+        {
+         "currency": "RUB",
+         "maximumAmount": 15000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 61
+         },
+         "maximumRate": 12.2,
+         "minGarantRate": 12.2,
+         "minimumAmount": 1500000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 61
+         },
+         "minimumRate": 12.2
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 61,
+      "minimum": 61,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "115c2763-94d3-4067-9073-0ba6f7f0a36b",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": true,
+       "method": "TO_CURRENT_BANK_CUSTOMER_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      },
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "Надёжный 61 в рублях",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": true,
+       "method": "TO_CURRENT_BANK_CUSTOMER_ACCOUNT"
+      },
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 15000000,
+       "maximumPrimaryBalance": 15000000,
+       "minimumBalance": 10000,
+       "minimumPrimaryBalance": 10000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 15000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 91
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 1499999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 91
+         },
+         "maximumRate": 12.8,
+         "minGarantRate": 12.8,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 91
+         },
+         "minimumRate": 12.8
+        },
+        {
+         "currency": "RUB",
+         "maximumAmount": 15000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 91
+         },
+         "maximumRate": 12.8,
+         "minGarantRate": 12.8,
+         "minimumAmount": 1500000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 91
+         },
+         "minimumRate": 12.8
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 91,
+      "minimum": 91,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "87dcf624-56fd-431d-96fd-fe239d2b7306",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": true,
+       "method": "TO_CURRENT_BANK_CUSTOMER_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      },
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "Надёжный 91 в рублях",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": true,
+       "method": "TO_CURRENT_BANK_CUSTOMER_ACCOUNT"
+      },
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    }
+   ],
+   "prolonging": true,
+   "promo": false,
+   "providerId": "1395",
+   "providerProductId": "0cdf913f-97e2-3ee8-10c3-845a3b9f6110",
+   "updatedAt": "2026-11-01T20:46:35.938977Z",
+   "visibleOnYandexSc": false,
+   "isReplenishmentPeriodRestricted": false,
+   "shadowBlock": false
+  },
+  {
+   "active": true,
+   "activeFrom": "2026-07-13T21:01:00Z",
+   "activeTo": "2300-01-01T20:59:00Z",
+   "archive": false,
+   "asSavingAccount": false,
+   "bankFullName": "ПАО \"МОСКОВСКИЙ КРЕДИТНЫЙ БАНК\"",
+   "bankDisplayName": "Московский Кредитный Банк",
+   "bic": "044525659",
+   "exclusive": false,
+   "finuslugiBonusAllowed": true,
+   "id": "48551",
+   "ignoreAsvLimit": false,
+   "internalUrl": "mkb-perspektiva-48551",
+   "name": "МКБ. Перспектива",
+   "options": [
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 3000000,
+       "maximumPrimaryBalance": 3000000,
+       "minimumBalance": 10000,
+       "minimumPrimaryBalance": 10000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 3000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 95
+         },
+         "maximumRate": 0.1,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.1
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 3000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 95
+         },
+         "maximumRate": 12,
+         "minGarantRate": 12,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 95
+         },
+         "minimumRate": 12
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 95,
+      "minimum": 95,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "DPOS_FPM_END_95",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "МКБ. Перспектива",
+     "rateType": "FLOATING",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 3000000,
+       "maximumPrimaryBalance": 3000000,
+       "minimumBalance": 10000,
+       "minimumPrimaryBalance": 10000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 3000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 185
+         },
+         "maximumRate": 0.1,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.1
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 3000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 185
+         },
+         "maximumRate": 12,
+         "minGarantRate": 12,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 185
+         },
+         "minimumRate": 12
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 185,
+      "minimum": 185,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "DPOS_FPM_END_185",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "МКБ. Перспектива",
+     "rateType": "FLOATING",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 3000000,
+       "maximumPrimaryBalance": 3000000,
+       "minimumBalance": 10000,
+       "minimumPrimaryBalance": 10000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 3000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 370
+         },
+         "maximumRate": 0.1,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.1
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 3000000,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 370
+         },
+         "maximumRate": 11.5,
+         "minGarantRate": 11.5,
+         "minimumAmount": 10000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 370
+         },
+         "minimumRate": 11.5
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 370,
+      "minimum": 370,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "DPOS_FPM_END_370",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT",
+       "periods": [
+        {
+         "type": "IN_THE_END"
+        }
+       ]
+      }
+     ],
+     "name": "МКБ. Перспектива",
+     "rateType": "FLOATING",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    }
+   ],
+   "prolonging": true,
+   "promo": false,
+   "providerId": "2254",
+   "providerProductId": "DPOS_FPM_END",
+   "tags": [
+    {
+     "description": "Повышенная ставка устанавливается и действует при условии совершения операций по оплате товаров и услуг с использованием карт Банка или при активной подписке \"Просто\" банка МКБ",
+     "rank": 0,
+     "title": "Спец условия"
+    }
+   ],
+   "updatedAt": "2026-09-15T08:05:24.785281Z",
+   "visibleOnYandexSc": false,
+   "isReplenishmentPeriodRestricted": true,
+   "shadowBlock": false,
+   "floatingRateInformations": [
+    {
+     "bankInfluenceEvent": "SALARY_OR_PENSION",
+     "influenceEventHintText": "Применяется, если тратить на покупки от 20 000 Р в месяц с карты МКБ или если есть подписка «Просто». Карту можно оформить на сайте МКБ. Обслуживание — бесплатно, если на вкладе от 50 000 Р",
+     "bonusPercentageValue": 2,
+     "minimumSumSpending": 20000
+    }
+   ]
+  },
+  {
+   "active": true,
+   "activeFrom": "2025-10-28T14:25:29.450Z",
+   "activeTo": "2028-12-30T21:00:00Z",
+   "archive": false,
+   "asSavingAccount": false,
+   "bankFullName": "АО \"АЛЬФА-БАНК\"",
+   "bankDisplayName": "Альфа-Банк",
+   "bic": "044525593",
+   "exclusive": false,
+   "finuslugiBonusAllowed": true,
+   "id": "999999",
+   "ignoreAsvLimit": false,
+   "internalUrl": "regionalnyy-999999",
+   "name": "Региональный (без Москвы)",
+   "options": [
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 9999999999999.99,
+       "minimumBalance": 50000,
+       "minimumPrimaryBalance": 50000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 92
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 92
+         },
+         "maximumRate": 12.16,
+         "minGarantRate": 12.295,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 92
+         },
+         "minimumRate": 12.16
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 92,
+      "minimum": 92,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "BX1RURT35000000",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "interestPaymentDateType": "LAST_CALENDAR_DAY_OF_PERIOD",
+       "method": "CAPITALISATION",
+       "periods": [
+        {
+         "type": "MONTHLY"
+        }
+       ]
+      }
+     ],
+     "name": "Альфа-Вклад Капитал",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 9999999999999.99,
+       "minimumBalance": 50000,
+       "minimumPrimaryBalance": 50000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 184
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 184
+         },
+         "maximumRate": 12.24,
+         "minGarantRate": 12.565,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 184
+         },
+         "minimumRate": 12.24
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 184,
+      "minimum": 184,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "BX2RURT65000000",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "interestPaymentDateType": "LAST_CALENDAR_DAY_OF_PERIOD",
+       "method": "CAPITALISATION",
+       "periods": [
+        {
+         "type": "MONTHLY"
+        }
+       ]
+      }
+     ],
+     "name": "Альфа-Вклад Капитал",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    },
+    {
+     "active": true,
+     "currencies": [
+      {
+       "currency": "RUB",
+       "maximumBalance": 9999999999999.99,
+       "minimumBalance": 50000,
+       "minimumPrimaryBalance": 50000,
+       "penaltyRates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 276
+         },
+         "maximumRate": 0.01,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 0
+         },
+         "minimumRate": 0.01
+        }
+       ],
+       "rates": [
+        {
+         "currency": "RUB",
+         "maximumAmount": 9999999999999.99,
+         "maximumPeriod": {
+          "type": "DAY",
+          "value": 276
+         },
+         "maximumRate": 11.67,
+         "minGarantRate": 12.142,
+         "minimumAmount": 50000,
+         "minimumPeriod": {
+          "type": "DAY",
+          "value": 276
+         },
+         "minimumRate": 11.67
+        }
+       ]
+      }
+     ],
+     "duration": {
+      "duration": "DAY",
+      "maximum": 276,
+      "minimum": 276,
+      "term": "FIXED"
+     },
+     "earlyTermination": "ON_DEMAND",
+     "id": "BX3RURT95000000",
+     "interestAccrualBasis": "DAILY_BALANCE",
+     "interestPayments": [
+      {
+       "accountFromCustomer": false,
+       "interestPaymentDateType": "LAST_CALENDAR_DAY_OF_PERIOD",
+       "method": "CAPITALISATION",
+       "periods": [
+        {
+         "type": "MONTHLY"
+        }
+       ]
+      }
+     ],
+     "name": "Альфа-Вклад Капитал",
+     "rateType": "FIXED",
+     "withdrawalAccounts": [
+      {
+       "accountFromCustomer": false,
+       "method": "TO_NOMINAL_ACCOUNT"
+      }
+     ]
+    }
+   ],
+   "prolonging": true,
+   "promo": false,
+   "providerId": "2328",
+   "providerProductId": "f6ec6576-3d02-44e3-9967-4dfe950d7032",
+   "updatedAt": "2026-10-13T21:10:17.186666Z",
+   "visibleOnYandexSc": false,
+   "isReplenishmentPeriodRestricted": true,
+   "shadowBlock": false,
+   "regions": [
+    2,
+    16,
+    23
+   ]
+  }
+ ]
+}
