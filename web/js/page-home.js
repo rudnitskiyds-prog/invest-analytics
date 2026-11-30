@@ -11,6 +11,16 @@ import { fmtNum, fmtPct, fmtRub } from "./format.js";
 import { btGeom, JOURNEY, SCREENS, signedStr, V } from "./home-screens.js";
 // В герое пока три готовых экрана: Блог, Скринеры, Бэктест (остальные — «на доработке»).
 const HERO_SCREENS = ["kb", "sc", "bt"].map((k) => JOURNEY.find((s) => s.k === k));
+// Слайдшоу героя: реальные скриншоты платформы (как в презентации), web/img/screens/*.jpg
+const HERO_SHOTS = [
+  { img: "bt-chart", name: "Бэктест: стоимость портфелей", u: "/tools/backtest" },
+  { img: "frontier", name: "Граница эффективности Марковица", u: "/tools/frontier" },
+  { img: "my-cmp", name: "Мой портфель: сравнение со стратегиями", u: "/my" },
+  { img: "screener", name: "Скринер акций", u: "/screener/stocks" },
+  { img: "bt-metrics", name: "Бэктест: показатели эффективности", u: "/tools/backtest" },
+  { img: "my-pos", name: "Мой портфель: позиции", u: "/my" },
+  { img: "blog", name: "Блог", u: "/blog" },
+];
 import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
 import { coverEl, loadBlog } from "./page-blog.js";
 import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indices.js";
@@ -100,10 +110,12 @@ function buildHero() {
   const root = $("#home-hero");
   const fit = $("#hero-fit");
   const stage = $("#hero-scr");
-  const panes = HERO_SCREENS.map((s) => { const p = paneOf(s.k, s.soon); p.classList.add("s"); p.setAttribute("aria-label", s.name); return p; });
+  const panes = HERO_SHOTS.map((s, i) => h("div", { class: "s shot", "aria-label": s.name },
+    h("img", { src: `img/screens/${s.img}.jpg`, alt: s.name, decoding: "async", loading: "eager" })));
+  fit.classList.add("shots");
   fit.replaceChildren(...panes);
   heroPanes = panes;
-  const buttons = HERO_SCREENS.map((s, i) => h("button", { type: "button", class: "hs-b", "aria-current": "false", "aria-label": `${i + 1}. ${s.name}` }, h("i")));
+  const buttons = HERO_SHOTS.map((s, i) => h("button", { type: "button", class: "hs-b", "aria-current": "false", "aria-label": `${i + 1}. ${s.name}` }, h("i")));
   $("#hero-seg").replaceChildren(...buttons);
   const scale = () => {   // экраны верстаются в DESIGN_W × 322 px (размер и пропорции экрана — в CSS) и вписываются в окно по ширине
     const k = stage.clientWidth / DESIGN_W;
@@ -112,14 +124,14 @@ function buildHero() {
   new ResizeObserver(scale).observe(stage);
   scale();
   const meta = (i) => {
-    $("#hero-url").textContent = urlOf(HERO_SCREENS[i].u);
-    countUp(panes[i]);
+    $("#hero-url").textContent = urlOf(HERO_SHOTS[i].u);
   };
   heroCycle = createCycle({ root, buttons, panes, toggle: $("#hero-toggle"), onSet: meta });
 }
 
 /** Данные пришли (бэктест / скринер / блог): перерисовать экраны слайдшоу. */
 function refreshScreens() {
+  if (heroPanes[0]?.classList.contains("shot")) return;   // в герое — готовые скриншоты, перерисовывать нечего
   heroPanes.forEach((p, i) => {
     const soon = HERO_SCREENS[i].soon ? '<span class="soon-flag">Скоро · пример экрана</span>' : "";
     p.innerHTML = SCREENS[HERO_SCREENS[i].k]() + soon;
