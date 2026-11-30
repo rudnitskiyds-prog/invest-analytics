@@ -474,8 +474,8 @@ def test_merge_by_bank_name():
     ])
     assert len(rows) == 1
     r = rows[0]
-    assert r["rate"] == 0.1655                                   # максимум
-    assert r["rate_mismatch"] is True                            # 0,16 vs 0,1655 > 0,1 п.п.
+    assert r["rate"] == 0.165                                    # ставка Банки.ру — первый по приоритету
+    assert r["rate_mismatch"] is True                            # Сравни 0,16 отличается от 0,165 > 0,1 п.п.
     assert r["bank"] == "Сбербанк" and r["name"] == "Вклад «Лучший»"   # имя вклада — по приоритету Банки.ру
     assert {s["id"]: s["rate"] for s in r["sources"]} == {"sravni": 0.16, "banki": 0.165, "finuslugi": 0.1655}
 
@@ -528,6 +528,8 @@ def test_merge_sravni_capitalized_with_nominal_source():
 
 
 def test_merge_conditions_amounts_rate_min():
+    """rate, rate_min, amount_min/amount_max — ведущей записи (Банки.ру), даже если у Финуслуг ставка выше
+    и границы сумм шире; условия — по приоритету Банки.ру, пустое значение — от следующего."""
     rows = dep.merge_deposits([
         _rec("finuslugi", "Банк А", rate=0.15, rate_min=0.12, amount_min=10_000, amount_max=1_000_000,
              payout="end", replenish=False, conditions=["Промо"]),
@@ -535,7 +537,9 @@ def test_merge_conditions_amounts_rate_min():
              payout="monthly", replenish=None, conditions=["На новые деньги", "Промо"]),
     ])
     r = rows[0]
-    assert (r["rate"], r["rate_min"], r["amount_min"], r["amount_max"]) == (0.15, 0.12, 10_000, 1_000_000)
+    assert (r["rate"], r["rate_min"], r["amount_min"]) == (0.14, 0.13, 50_000)
+    assert r["amount_max"] == 1_000_000        # у ведущей записи нет — первое известное у остальных
+    assert r["rate_mismatch"] is True          # 0,15 против 0,14
     assert r["payout"] == "monthly"            # приоритет Банки.ру
     assert r["replenish"] is False             # у Банки.ру None -> следующий по приоритету
     assert r["conditions"] == ["На новые деньги", "Промо"]
@@ -620,7 +624,8 @@ def _check_rows(rows):
         src_ids = [s["id"] for s in r["sources"]]
         assert len(src_ids) == len(set(src_ids)) and set(src_ids) <= set(dep.SOURCE_ORDER), r["id"]
         for s in r["sources"]:
-            assert {"id", "url", "rate"} <= set(s) <= {"id", "url", "rate", "rate_kind"}, r["id"]
+            assert {"id", "url", "rate"} <= set(s) <= {"id", "url", "rate", "rate_kind", "capitalization"}, r["id"]
+            assert s.get("capitalization", r["capitalization"]) in dep.CAP_PER_YEAR, (r["id"], s)
             assert s.get("rate_kind", "nominal") in ("nominal", "effective"), (r["id"], s)
             if s.get("rate_kind") == "effective":
                 assert s["id"] == "sravni", (r["id"], s)
@@ -649,19 +654,26 @@ def test_public_deposits_json_contract():
     _check_rows(d["data"])
 
 
-def test_public_deposits_json_rate_is_max_nominal_source_rate():
-    """rate = максимум ставок источников без rate_kind "effective"; в строках с капитализацией нет источника
-    sravni без rate_kind "effective" (ставка Сравни при капитализации — эффективная, не номинальная)."""
+def test_public_deposits_json_rate_is_lead_nominal_source_rate():
+    """rate = ставка первого по приоритету (Банки.ру → Финуслуги → Сравни) источника без rate_kind "effective" и без
+    поля capitalization; в строках с капитализацией нет Сравни без rate_kind "effective"; rate_mismatch — любая
+    номинальная ставка источника (вкл. с полем capitalization) отличается от rate > 0,1 п.п."""
     d = _public()
     for r in d["data"]:
-        nominal = [s["rate"] for s in r["sources"] if s.get("rate_kind") != "effective"]
-        assert nominal, (r["id"], r["sources"])
-        assert abs(max(nominal) - r["rate"]) < 1e-9, (r["id"], r["rate"], r["sources"])
+        by = {s["id"]: s for s in r["sources"]}
+        compatible = [by[k] for k in dep.FIELD_PRIORITY
+                      if k in by and by[k].get("rate_kind") != "effective" and "capitalization" not in by[k]]
+        assert compatible, (r["id"], r["sources"])
+        assert abs(compatible[0]["rate"] - r["rate"]) < 1e-9, (r["id"], r["rate"], r["sources"])
         if r["capitalization"] != "none":
             assert not any(s["id"] == "sravni" and s.get("rate_kind") != "effective" for s in r["sources"]), \
                 (r["id"], r["sources"])
-        mism = len(nominal) > 1 and max(nominal) - min(nominal) > dep.MISMATCH + 1e-9
-        assert r["rate_mismatch"] is mism, (r["id"], r["rate_mismatch"], r["sources"])
+        for s in r["sources"]:
+            if "capitalization" in s:
+                assert s["capitalization"] in dep.CAP_PER_YEAR and s["capitalization"] != r["capitalization"], (r["id"], s)
+        nominal = [s["rate"] for s in r["sources"] if s.get("rate_kind") != "effective"]
+        mism = any(abs(x - r["rate"]) > dep.MISMATCH + 1e-9 for x in nominal)
+        assert r["rate_mismatch"] is mism, (r["id"], r["rate"], r["rate_mismatch"], r["sources"])
 
 
 # ================================================================ сеть источников (фейковая сессия)
@@ -962,8 +974,8 @@ def test_merge_same_capitalization_sravni_stays_nominal():
         _rec("banki", "Банк А", rate=0.10, capitalization="none"),
     ])
     r = rows[0]
-    assert r["rate"] == 0.12 and r["rate_mismatch"] is True
-    assert all("rate_kind" not in s for s in r["sources"])
+    assert r["rate"] == 0.10 and r["rate_mismatch"] is True     # ставка Банки.ру; Сравни расходится
+    assert all("rate_kind" not in s and "capitalization" not in s for s in r["sources"])
 
 
 def test_merge_capitalization_priority_finuslugi_over_sravni():
@@ -985,19 +997,26 @@ def test_merge_rate_min_only_from_matching_capitalization():
 
 
 def test_merge_capitalization_conflict_between_nominal_sources():
-    """Банки.ру «ежемесячно» 10 % и Финуслуги «без капитализации» 20 % на один вклад. Ставка Финуслуг в rate не
-    входит (капитализация другая) — тогда в sources[] она должна быть помечена (или расхождение отмечено),
-    иначе витрина показывает 10 % при «номинальных» 20 % у источника без пометки и без rate_mismatch.
-    Инвариант тот же, что для public/data: rate == максимум ставок источников без rate_kind "effective"."""
+    """Банки.ру «ежемесячно» 10 % и Финуслуги «без капитализации» 20 %: rate — Банки.ру; ставка Финуслуг — в
+    sources[] со своей капитализацией (поле capitalization), в rate не входит, но даёт rate_mismatch."""
     rows = dep.merge_deposits([
         _rec("banki", "Банк А", rate=0.10, capitalization="monthly"),
-        _rec("finuslugi", "Банк А", rate=0.20, capitalization="none"),
+        _rec("finuslugi", "Банк А", rate=0.20, capitalization="none", rate_min=0.05, amount_min=1),
     ])
     assert len(rows) == 1
     r = rows[0]
-    assert r["capitalization"] == "monthly" and r["rate"] == 0.10
-    nominal = [s["rate"] for s in r["sources"] if s.get("rate_kind") != "effective"]
-    assert max(nominal) == r["rate"] or r["rate_mismatch"], r["sources"]
+    assert (r["capitalization"], r["rate"], r["rate_min"], r["rate_mismatch"]) == ("monthly", 0.10, None, True)
+    by = {s["id"]: s for s in r["sources"]}
+    assert by["finuslugi"]["capitalization"] == "none" and by["finuslugi"]["rate"] == 0.20
+    assert "capitalization" not in by["banki"]
+
+
+def test_merge_capitalization_conflict_close_rates_no_mismatch():
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", rate=0.10, capitalization="monthly"),
+        _rec("finuslugi", "Банк А", rate=0.1005, capitalization="none"),
+    ])
+    assert rows[0]["rate"] == 0.10 and rows[0]["rate_mismatch"] is False
 
 
 # ================================================================ второй круг: соседние сроки
@@ -1292,3 +1311,80 @@ def test_bank_logo_falls_back_to_https_from_other_source():
         _rec("sravni", "Банк Тест", name="Тестовый", logo="http://sravni.example/l.png"),
     ])
     assert rows[0]["bank_logo"] == "https://banki.example/l.png"
+
+
+
+# ================================================================ третий круг: ставка ведущей записи
+def test_merge_uralsib_like_lead_rate_and_mismatch():
+    """Сравни 20 % (номинальная, без капитализации) + Банки.ру 13,71 % без капитализации: rate — Банки.ру,
+    расхождение отмечено (а не «максимум» 20 %)."""
+    rows = dep.merge_deposits([
+        _rec("sravni", "Уралсиб", name="Прогноз отличный", term=181, rate=0.20, inn="0274062111"),
+        _rec("banki", "Банк УРАЛСИБ", name="Прогноз отличный", term=181, rate=0.1371, license="30"),
+    ])
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["rate"], r["rate_mismatch"], r["capitalization"]) == (0.1371, True, "none")
+    assert {s["id"]: s["rate"] for s in r["sources"]} == {"sravni": 0.20, "banki": 0.1371}
+    assert r["bank"] == "Уралсиб"                                # название банка — приоритет Сравни
+
+
+def test_merge_finuslugi_and_sravni_without_banki():
+    rows = dep.merge_deposits([
+        _rec("sravni", "Банк А", rate=0.155, amount_min=1),
+        _rec("finuslugi", "Банк А", rate=0.15, rate_min=0.14, amount_min=10_000, amount_max=3_000_000),
+    ])
+    r = rows[0]
+    assert (r["rate"], r["rate_min"], r["amount_min"], r["amount_max"]) == (0.15, 0.14, 10_000, 3_000_000)
+    assert r["rate_mismatch"] is True                            # 0,155 − 0,15 = 0,5 п.п.
+
+
+def test_merge_only_sravni_nominal():
+    rows = dep.merge_deposits([_rec("sravni", "Банк А", rate=0.155)])
+    assert rows[0]["rate"] == 0.155 and rows[0]["rate_mismatch"] is False
+
+
+def test_merge_one_platform_grid_rows_not_mismatch():
+    """Несколько строк сетки одной площадки (разные суммы) на один срок: rate — большая из них, это не расхождение;
+    другая площадка в пределах 0,1 п.п. от rate — тоже нет."""
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", rate=0.14, rate_min=0.12, amount_min=10_000),
+        _rec("banki", "Банк А", rate=0.16, rate_min=0.15, amount_min=1_000_000),
+        _rec("sravni", "Банк А", rate=0.1595),
+    ])
+    r = rows[0]
+    assert (r["rate"], r["rate_min"], r["amount_min"], r["rate_mismatch"]) == (0.16, 0.15, 1_000_000, False)
+    assert {s["id"]: s["rate"] for s in r["sources"]} == {"sravni": 0.1595, "banki": 0.16}
+
+
+def test_merge_conditions_from_selected_capitalization_first():
+    """Банки.ру (monthly) ведёт, у его записи условия не заполнены — они берутся из остальных по приоритету
+    (Финуслуги раньше Сравни)."""
+    rows = dep.merge_deposits([
+        _rec("finuslugi", "Банк А", rate=0.15, capitalization="none", payout="end", replenish=False,
+             early_close="rate_kept", online=True),
+        _rec("sravni", "Банк А", rate=None, src_rate=0.16, capitalization=None, replenish=True, online=False),
+        _rec("banki", "Банк А", rate=0.14, capitalization="monthly", payout=None, replenish=None,
+             early_close=None, online=None),
+    ])
+    r = rows[0]
+    assert r["capitalization"] == "monthly" and r["rate"] == 0.14
+    # payout у записи с monthly нет -> из остальных по приоритету (Финуслуги)
+    assert r["payout"] == "end"
+    assert r["early_close"] == "rate_kept"
+    assert (r["replenish"], r["online"]) == (False, True)
+
+
+def test_merge_conditions_prefer_compatible_record_over_priority():
+    """Финуслуги ведут (у Банки.ру номинальной ставки нет), капитализация monthly — условия из записи
+    Финуслуг, а не из записи Банки.ру без ставки (Банки.ру выше по приоритету, но несовместима)."""
+    banki = dep._record("banki", bank="Банк А", name="Старт", term_days=91, rate=None, url="https://banki.example/a",
+                        capitalization="none", payout="end", replenish=False, online=False)
+    rows = dep.merge_deposits([
+        banki,
+        _rec("finuslugi", "Банк А", rate=0.15, capitalization="monthly", payout=None, replenish=True, online=True),
+    ])
+    r = rows[0]
+    assert r["capitalization"] == "monthly" and r["rate"] == 0.15
+    assert (r["replenish"], r["online"]) == (True, True)
+    assert r["payout"] == "end"                 # у совместимой записи нет — первое известное у остальных

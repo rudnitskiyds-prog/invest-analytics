@@ -550,26 +550,47 @@ function bankCell(r) {
 }
 const initials = (name) => h("span", { class: "dep-logo dep-logo-txt", "aria-hidden": "true" }, String(name || "?").replace(/^(банк|ПАО|АО)\s+/i, "").slice(0, 1).toUpperCase());
 
-/** Ставка источника: эффективная (rate_kind: "effective", у Сравни при капитализации) — с пометкой «(эфф.)». */
-const srcRate = (s) => `${fmtPct(s.rate, 2)}${s.rate_kind === "effective" ? " (эфф.)" : ""}`;
+/** Приоритет площадок при расхождении ставок: в строке — номинальная ставка первой по списку (web/CONTRACT.md). */
+const SOURCE_PRIORITY = ["banki", "finuslugi", "sravni"];
+const PRIORITY_TEXT = "Банки.ру → Финуслуги → Сравни";
+const srcName = (id) => SOURCE_INFO[id]?.name || st?.data?.sources?.find((x) => x.id === id)?.name || id;
+
+/**
+ * Ставка источника с пометками: «(эфф.)» — эффективная (rate_kind: "effective", у Сравни при капитализации);
+ * «(при капитализации …)» — номинальная ставка при своей капитализации источника.
+ */
+const srcRate = (s) => `${fmtPct(s.rate, 2)}${s.rate_kind === "effective" ? " (эфф.)" : ""}${s.capitalization ? ` (капитализация ${CAP_RU[s.capitalization] || s.capitalization})` : ""}`;
+
+/** Источник, чья ставка в строке: первый по приоритету без rate_kind "effective" и без своей капитализации, со ставкой = rate строки. */
+function rateSource(r) {
+  const cand = (r.sources || []).filter((s) => s && s.rate_kind !== "effective" && !("capitalization" in s) && isNum(s.rate))
+    .sort((a, b) => (SOURCE_PRIORITY.indexOf(a.id) + 1 || 99) - (SOURCE_PRIORITY.indexOf(b.id) + 1 || 99));
+  return cand.find((s) => isNum(r.rate) && Math.abs(s.rate - r.rate) < 1e-9) || null;
+}
 
 function sourcesCell(r) {
   const list = (r.sources || []).filter((s) => s?.url || s?.id);
+  const main = list.length > 1 ? rateSource(r) : null;
   const links = list.map((s) => {
-    const name = SOURCE_INFO[s.id]?.name || st.data.sources?.find((x) => x.id === s.id)?.name || s.id;
-    const label = isNum(s.rate) ? `${name}: ${srcRate(s)}` : name;
-    return s.url ? h("a", { href: s.url, target: "_blank", rel: "noopener", title: label, "aria-label": `${label} — страница вклада` }, name) : h("span", {}, name);
+    const name = srcName(s.id);
+    const isMain = s === main;
+    const label = `${isNum(s.rate) ? `${name}: ${srcRate(s)}` : name}${isMain ? " — ставка в таблице" : ""}`;
+    const text = isMain ? h("b", {}, `${name} ✓`) : name;
+    return s.url ? h("a", { href: s.url, target: "_blank", rel: "noopener", title: label, "aria-label": `${label} — страница вклада` }, text) : h("span", { title: label }, text);
   });
   const out = [];
   links.forEach((a, i) => { if (i) out.push(", "); out.push(a); });
   if (r.rate_mismatch) {
     const id = `dep-mm-${String(r.id).replace(/[^\w-]/g, "")}`;
-    const detail = list.filter((s) => isNum(s.rate)).map((s) => `${SOURCE_INFO[s.id]?.name || s.id} — ${srcRate(s)}`).join("; ");
-    const hasEff = list.some((s) => s.rate_kind === "effective");
+    const others = list.filter((s) => s !== main && isNum(s.rate)).map((s) => `${srcName(s.id)} — ${srcRate(s)}`).join("; ");
     out.push(" ", h("span", { class: "gl dep-mm" },
       h("button", { type: "button", class: "gl-btn dep-mm-btn", popovertarget: id, "aria-label": "Ставки источников расходятся — подробнее" }, "!"),
       h("span", { id, popover: "auto", class: "gl-pop" },
-        h("b", {}, "Ставки у источников расходятся."), ` ${detail}. В таблице — максимальная из номинальных ставок${hasEff ? " (эффективная ставка с учётом капитализации в сравнение не входит)" : ""}; уточните ставку в банке.`)));
+        h("b", {}, "Ставки у площадок расходятся."), " ",
+        main ? ["В таблице — ставка ", h("b", {}, `${srcName(main.id)} ✓ ${srcRate(main)}`), ` (приоритет: ${PRIORITY_TEXT})`]
+          : `В таблице — номинальная ставка по приоритету площадок: ${PRIORITY_TEXT}`,
+        others ? `; у других площадок — ${others}.` : ".",
+        " Уточните ставку в банке.")));
   }
   return out.length ? out : "—";
 }

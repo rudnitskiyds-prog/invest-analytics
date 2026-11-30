@@ -648,14 +648,15 @@ def merge_deposits(records: Iterable[dict]) -> list[dict]:
     названию (bank_key) любой из записей — связи транзитивны. Дубль — тот же банк и name_key(вклада)
     и срок, отличающийся не больше чем на TERM_TOLERANCE дней (или попадающий в диапазон срока строки
     Банки.ру); term_days — по приоритету источников. Капитализация — по приоритету Банки.ру, Финуслуги,
-    Сравни среди записей с номинальной ставкой; rate — максимум номинальных ставок записей с ТОЙ ЖЕ
-    капитализацией (ставка Сравни без капитализации при итоговой капитализации ≠ none — эффективная:
+    Сравни среди записей с номинальной ставкой; rate — номинальная ставка источника с наивысшим
+    приоритетом (Банки.ру → Финуслуги → Сравни) среди записей с ТОЙ ЖЕ капитализацией (ставка Сравни без капитализации при итоговой капитализации ≠ none — эффективная:
     rate_kind "effective", в rate не входит; номинальная ставка Банки.ру/Финуслуг при другой капитализации —
     поле capitalization в элементе sources[], в rate тоже не входит); sources[] — по одной записи на источник;
-    rate_mismatch — ставки источников с итоговой капитализацией расходятся больше чем на 0,1 п.п. или ставка
-    источника с другой капитализацией отличается от rate больше чем на 0,1 п.п. Прочие условия — первое известное значение
-    по приоритету Банки.ру, Финуслуги, Сравни; amount_min — минимум, amount_max — максимум
-    известных; rate_min — минимум известных. Группа без номинальной ставки (только Сравни
+    rate_mismatch — любая номинальная ставка источника (с итоговой или другой капитализацией) отличается
+    от rate больше чем на 0,1 п.п. rate_min, amount_min, amount_max — той же (ведущей) записи (суммы,
+    если у неё нет, — первое известное у остальных). Прочие условия (выплата, пополнение, снятие…) — первое
+    известное значение по приоритету Банки.ру, Финуслуги, Сравни сначала среди записей с выбранной
+    капитализацией, потом среди остальных. Группа без номинальной ставки (только Сравни
     с капитализацией) отбрасывается. Название банка, ИНН и логотип — единые для банка
     (приоритет Сравни, Банки.ру, Финуслуги). id — slug(банк)-slug(вклад)-term_days, уникальный."""
     recs = [r for r in records or [] if isinstance(r, dict) and r.get("bank") and r.get("term_days")]
@@ -693,10 +694,15 @@ def merge_deposits(records: Iterable[dict]) -> list[dict]:
         if cap not in CAP_PER_YEAR:
             continue
         ok = [r for r in g if r.get("rate") is not None and r.get("capitalization") == cap]
-        nominal = [r["rate"] for r in ok]
+        prio = {src: i for i, src in enumerate(FIELD_PRIORITY)}
+        # ставка строки — у записи источника с наивысшим приоритетом (Банки.ру → Финуслуги → Сравни) среди
+        # номинальных записей с итоговой капитализацией; внутри одного источника — с большей ставкой
+        lead = min(ok, key=lambda r: (prio.get(r["_source"], 9), -r["rate"]))
+        rate = lead["rate"]
+        rest = ok + [r for r in g if r not in ok]      # условия: сначала записи с выбранной капитализацией
         term = _first(ok, "term_days")
         best_by_src: dict[str, dict] = {}
-        for r in sorted(g, key=lambda r: (r in ok, r["sources"][0].get("rate") or 0)):
+        for r in sorted(g, key=lambda r: (r in ok, r is lead, r["sources"][0].get("rate") or 0)):
             for s0 in r["sources"]:
                 e = dict(s0)
                 if r not in ok:
@@ -704,32 +710,36 @@ def merge_deposits(records: Iterable[dict]) -> list[dict]:
                         e["rate_kind"] = "effective"  # ставка Сравни при другой капитализации — эффективная
                     elif r.get("rate") is not None and r.get("capitalization") in CAP_PER_YEAR:
                         e["capitalization"] = r["capitalization"]   # номинальная, но при своей капитализации
-                best_by_src[e["id"]] = e              # последний = совместимый и с большей ставкой
+                best_by_src[e["id"]] = e              # последний = ведущая запись / совместимый с большей ставкой
         sources = [best_by_src[s0] for s0 in SOURCE_ORDER if s0 in best_by_src]
-        nominal_by_src: dict[str, float] = {}
+        # расхождение: любая совместимая номинальная ставка или номинальная ставка другой капитализации
+        # отличается от rate больше чем на 0,1 п.п.
+        # (по одной ставке на источник — несколько строк сетки одного источника расхождением не считаются)
+        by_src: dict[str, float] = {}
         for r in ok:
-            nominal_by_src[r["_source"]] = max(nominal_by_src.get(r["_source"], 0.0), r["rate"])
-        mismatch = len(nominal_by_src) > 1 and \
-            (max(nominal_by_src.values()) - min(nominal_by_src.values())) > MISMATCH + 1e-9
-        # номинальная ставка источника с другой капитализацией в rate не входит, но расхождение видно
-        if any("capitalization" in e and e.get("rate") is not None and abs(e["rate"] - max(nominal)) > MISMATCH + 1e-9
-               for e in sources):
-            mismatch = True
-        rate_mins = [r["rate_min"] for r in ok if r.get("rate_min") is not None]
-        amins = [r["amount_min"] for r in g if r.get("amount_min") is not None]
-        amaxs = [r["amount_max"] for r in g if r.get("amount_max") is not None]
-        rate = max(nominal)
-        rate_min = min(rate_mins) if rate_mins else None
+            if r["_source"] != lead["_source"]:
+                by_src[r["_source"]] = max(by_src.get(r["_source"], 0.0), r["rate"])
+        others = list(by_src.values()) + [e["rate"] for e in sources
+                                          if "capitalization" in e and e.get("rate") is not None]
+        mismatch = any(abs(x - rate) > MISMATCH + 1e-9 for x in others)
+        rate_min = lead.get("rate_min")
+        amount_min = lead.get("amount_min") if lead.get("amount_min") is not None else _first(rest, "amount_min")
+        amount_max = lead.get("amount_max") if lead.get("amount_max") is not None else _first(rest, "amount_max")
         name = _first(g, "name", ("banki", "finuslugi", "sravni"))
+
+        def cond(field: str) -> Any:
+            v = _first(ok, field)
+            return v if v is not None else _first(g, field)
+
         row = {
             "id": "", **bank_attr[b], "name": name, "term_days": term,
             "rate": round(rate, 6), "rate_min": round(min(rate_min, rate), 6) if rate_min is not None else None,
-            "amount_min": min(amins) if amins else None, "amount_max": max(amaxs) if amaxs else None,
+            "amount_min": amount_min, "amount_max": amount_max,
             "capitalization": cap,
-            "payout": _first(g, "payout"),
-            "replenish": _first(g, "replenish"), "withdraw": _first(g, "withdraw"),
-            "early_close": _first(g, "early_close"), "online": _first(g, "online"),
-            "new_clients_only": _first(g, "new_clients_only"),
+            "payout": cond("payout"),
+            "replenish": cond("replenish"), "withdraw": cond("withdraw"),
+            "early_close": cond("early_close"), "online": cond("online"),
+            "new_clients_only": cond("new_clients_only"),
             "conditions": _uniq(c for src in FIELD_PRIORITY for r in g if r["_source"] == src
                                 for c in r.get("conditions") or []),
             "sources": sources, "rate_mismatch": bool(mismatch),
