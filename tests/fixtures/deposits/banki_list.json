@@ -1,0 +1,590 @@
+{
+ "grouped_table": [
+  {
+   "id": 191928,
+   "products_type": "deposits",
+   "deposit_result_rows": [
+    {
+     "id": 24653,
+     "is_sponsor": false,
+     "rate_id": 2890225,
+     "rate_min": 14.2,
+     "rate_max": 14.2,
+     "profit": null,
+     "amount_from": 10000,
+     "amount_to": null,
+     "amount_string": null,
+     "period_from": 120,
+     "period_to": 134,
+     "period_string": null,
+     "product_name": "Отличный старт",
+     "product_url": "/products/deposits/deposit/24653/",
+     "bank_id": 191928,
+     "bank_name": "БыстроБанк",
+     "deposit_name": "Отличный старт",
+     "bank_logo": "https://cdn.banki.ru/cdn/bank/191928_modern_logo_url.svg",
+     "mobile_bank_logo": "https://cdn.banki.ru/cdn/bank/191928_mobile_logo_url.png",
+     "bank_url": "/banks/bank/bystrobank/",
+     "bank_licence": "1745",
+     "request_count": 0,
+     "is_cpc": false,
+     "currency_code": "RUB",
+     "currency_symbol": "₽",
+     "is_special_offer": false,
+     "is_saving_account": false,
+     "is_children_deposit": false,
+     "is_pension_deposit": false,
+     "special_offer_days_left": null,
+     "feature_list": {
+      "Выплата ежемесячно": false,
+      "Частичное снятие": false,
+      "Капитализация": false,
+      "Пополнение": false,
+      "Льготное расторжение": false
+     },
+     "special_type_list_names": [],
+     "special_types": [
+      "deposit"
+     ],
+     "efficient_rate": 14.2,
+     "is_efficient_rate_actual": false,
+     "capitalization_periods": null,
+     "is_for_bank_client": false,
+     "special_action": null,
+     "spin_off": null,
+     "has_spin_off": false,
+     "special_offer_countdown": 0,
+     "is_partial_withdrawal_possible": false,
+     "is_replenishment_possible": false,
+     "is_prolongation_possible": false,
+     "prolongation_max": null,
+     "prolongation_comment": null,
+     "slogan": "",
+     "is_in_office_opening_possible": true,
+     "is_online_opening_possible": true,
+     "online_opening_method_list": {
+      "2": "через интернет-банк"
+     },
+     "minimum_balance": null,
+     "rates_extremum": {
+      "min_rate": 13.6,
+      "max_rate": 14.2,
+      "min_amount": 10000,
+      "max_amount": null,
+      "min_period": 120,
+      "max_period": 380,
+      "additional_rate": null,
+      "rates_table": [
+       {
+        "rate": 14.2,
+        "from_notation": "120d",
+        "to_notation": "134d"
+       },
+       {
+        "rate": 14.2,
+        "from_notation": "181d",
+        "to_notation": "195d"
+       },
+       {
+        "rate": 13.6,
+        "from_notation": "366d",
+        "to_notation": "380d"
+       }
+      ]
+     },
+     "is_action_active": false,
+     "button_text": null,
+     "promo_code_supplement": null,
+     "is_rate_increase_possible": false,
+     "rate_increase_type_ids": [],
+     "is_marketplace": false,
+     "bonus_amount": null,
+     "percent_calculation": null,
+     "is_new_client": true,
+     "new_client_comment": "Подойдет, если у вас не было вкладов в этом банке последние 91 день",
+     "is_new_money": false,
+     "new_money_comment": null,
+     "is_key_rate_linked": false,
+     "is_card_spending": false,
+     "key_rate_linked_comment": null,
+     "savings_account_comment": null,
+     "special_conditions": null,
+     "tags": [],
+     "parameters": [],
+     "extra_bonus": null,
+     "promo_type": null,
+     "partial_withdrawal_restriction_list": [],
+     "replenishment_restriction_list": [],
+     "payment_period_list": {
+      "1": "в конце срока"
+     },
+     "payment_method_list": [],
+     "capitalization": {
+      "name": "нет",
+      "id": 3
+     },
+     "early_termination_method": {
+      "name": "по ставке до востребования",
+      "id": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": 619,
+   "products_type": "deposits",
+   "deposit_result_rows": [
+    {
+     "id": 19675,
+     "is_sponsor": false,
+     "rate_id": 2683847,
+     "rate_min": 12.27,
+     "rate_max": 12.27,
+     "profit": null,
+     "amount_from": 30000,
+     "amount_to": null,
+     "amount_string": null,
+     "period_from": 370,
+     "period_to": 370,
+     "period_string": null,
+     "product_name": "Классический с пролонгацией",
+     "product_url": "/products/deposits/deposit/19675/",
+     "bank_id": 619,
+     "bank_name": "Банк Жилищного Финансирования",
+     "deposit_name": "Классический с пролонгацией",
+     "bank_logo": "https://cdn.banki.ru/cdn/bank/619_modern_logo_url.svg",
+     "mobile_bank_logo": "https://cdn.banki.ru/cdn/bank/619_mobile_logo_url.png",
+     "bank_url": "/banks/bank/bgfbank/",
+     "bank_licence": "3138",
+     "request_count": 0,
+     "is_cpc": false,
+     "currency_code": "RUB",
+     "currency_symbol": "₽",
+     "is_special_offer": false,
+     "is_saving_account": false,
+     "is_children_deposit": false,
+     "is_pension_deposit": false,
+     "special_offer_days_left": null,
+     "feature_list": {
+      "Выплата ежемесячно": true,
+      "Частичное снятие": false,
+      "Капитализация": true,
+      "Пополнение": false,
+      "Льготное расторжение": true
+     },
+     "special_type_list_names": [],
+     "special_types": [
+      "deposit"
+     ],
+     "efficient_rate": 13,
+     "is_efficient_rate_actual": true,
+     "capitalization_periods": {
+      "3": "ежемесячно"
+     },
+     "is_for_bank_client": false,
+     "special_action": null,
+     "spin_off": null,
+     "has_spin_off": false,
+     "special_offer_countdown": 0,
+     "is_partial_withdrawal_possible": false,
+     "is_replenishment_possible": false,
+     "is_prolongation_possible": true,
+     "prolongation_max": null,
+     "prolongation_comment": null,
+     "slogan": "",
+     "is_in_office_opening_possible": true,
+     "is_online_opening_possible": false,
+     "online_opening_method_list": [],
+     "minimum_balance": null,
+     "rates_extremum": {
+      "min_rate": 7.03,
+      "max_rate": 13,
+      "min_amount": 30000,
+      "max_amount": null,
+      "min_period": 370,
+      "max_period": 1110,
+      "additional_rate": null,
+      "rates_table": [
+       {
+        "rate": 12.27,
+        "from_notation": "370d",
+        "to_notation": "370d"
+       },
+       {
+        "rate": 6.7,
+        "from_notation": "550d",
+        "to_notation": "550d"
+       },
+       {
+        "rate": 8.8,
+        "from_notation": "730d",
+        "to_notation": "730d"
+       },
+       {
+        "rate": 8.18,
+        "from_notation": "1110d",
+        "to_notation": "1110d"
+       }
+      ]
+     },
+     "is_action_active": false,
+     "button_text": null,
+     "promo_code_supplement": null,
+     "is_rate_increase_possible": false,
+     "rate_increase_type_ids": [],
+     "is_marketplace": false,
+     "bonus_amount": null,
+     "percent_calculation": null,
+     "is_new_client": false,
+     "new_client_comment": null,
+     "is_new_money": false,
+     "new_money_comment": null,
+     "is_key_rate_linked": false,
+     "is_card_spending": false,
+     "key_rate_linked_comment": null,
+     "savings_account_comment": null,
+     "special_conditions": null,
+     "tags": [],
+     "parameters": [],
+     "extra_bonus": null,
+     "promo_type": null,
+     "partial_withdrawal_restriction_list": [],
+     "replenishment_restriction_list": [],
+     "payment_period_list": {
+      "5": "ежемесячно"
+     },
+     "payment_method_list": {
+      "3": "на счёт до востребования"
+     },
+     "capitalization": {
+      "name": "по выбору клиента",
+      "id": 2
+     },
+     "early_termination_method": {
+      "name": "на льготных условиях",
+      "id": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": 193292,
+   "products_type": "deposits",
+   "deposit_result_rows": [
+    {
+     "id": 25619,
+     "is_sponsor": false,
+     "rate_id": 256190501,
+     "rate_min": 5.05,
+     "rate_max": 5.05,
+     "profit": null,
+     "amount_from": 10000,
+     "amount_to": 5000000,
+     "amount_string": null,
+     "period_from": 1825,
+     "period_to": 1825,
+     "period_string": null,
+     "product_name": "Отличная стратегия+",
+     "product_url": "/products/deposits/deposit/25619/",
+     "bank_id": 193292,
+     "bank_name": "Норвик Банк",
+     "deposit_name": "Отличная стратегия+",
+     "bank_logo": "https://cdn.banki.ru/cdn/bank/193292_modern_logo_url.svg",
+     "mobile_bank_logo": "https://cdn.banki.ru/cdn/bank/193292_mobile_logo_url.png",
+     "bank_url": "/banks/bank/norvik-bank/",
+     "bank_licence": "902",
+     "request_count": 0,
+     "is_cpc": false,
+     "currency_code": "RUB",
+     "currency_symbol": "₽",
+     "is_special_offer": false,
+     "is_saving_account": false,
+     "is_children_deposit": false,
+     "is_pension_deposit": false,
+     "special_offer_days_left": null,
+     "feature_list": {
+      "Выплата ежемесячно": false,
+      "Частичное снятие": false,
+      "Капитализация": true,
+      "Пополнение": false,
+      "Льготное расторжение": true
+     },
+     "special_type_list_names": [],
+     "special_types": [
+      "deposit"
+     ],
+     "efficient_rate": 5.66,
+     "is_efficient_rate_actual": true,
+     "capitalization_periods": {
+      "5": "раз в полгода"
+     },
+     "is_for_bank_client": false,
+     "special_action": null,
+     "spin_off": null,
+     "has_spin_off": false,
+     "special_offer_countdown": 0,
+     "is_partial_withdrawal_possible": false,
+     "is_replenishment_possible": false,
+     "is_prolongation_possible": false,
+     "prolongation_max": null,
+     "prolongation_comment": null,
+     "slogan": "",
+     "is_in_office_opening_possible": true,
+     "is_online_opening_possible": true,
+     "online_opening_method_list": {
+      "2": "через интернет-банк"
+     },
+     "minimum_balance": null,
+     "rates_extremum": {
+      "min_rate": 5.66,
+      "max_rate": 5.66,
+      "min_amount": 10000,
+      "max_amount": 5000000,
+      "min_period": 1825,
+      "max_period": 1825,
+      "additional_rate": null,
+      "rates_table": [
+       {
+        "rate": 5.05,
+        "from_notation": "1825d",
+        "to_notation": "1825d"
+       }
+      ]
+     },
+     "is_action_active": false,
+     "button_text": null,
+     "promo_code_supplement": null,
+     "is_rate_increase_possible": false,
+     "rate_increase_type_ids": [],
+     "is_marketplace": false,
+     "bonus_amount": null,
+     "percent_calculation": null,
+     "is_new_client": false,
+     "new_client_comment": null,
+     "is_new_money": false,
+     "new_money_comment": null,
+     "is_key_rate_linked": false,
+     "is_card_spending": false,
+     "key_rate_linked_comment": null,
+     "savings_account_comment": null,
+     "special_conditions": null,
+     "tags": [],
+     "parameters": [],
+     "extra_bonus": null,
+     "promo_type": null,
+     "partial_withdrawal_restriction_list": [],
+     "replenishment_restriction_list": [],
+     "payment_period_list": {
+      "7": "раз в полгода"
+     },
+     "payment_method_list": {
+      "1": "на текущий счёт"
+     },
+     "capitalization": {
+      "name": "есть",
+      "id": 1
+     },
+     "early_termination_method": {
+      "name": "на льготных условиях",
+      "id": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": 322,
+   "products_type": "deposits",
+   "deposit_result_rows": [
+    {
+     "id": 23255,
+     "is_sponsor": false,
+     "rate_id": 2854706,
+     "rate_min": 13.25,
+     "rate_max": 13.25,
+     "profit": null,
+     "amount_from": 100000,
+     "amount_to": null,
+     "amount_string": null,
+     "period_from": 91,
+     "period_to": 91,
+     "period_string": null,
+     "product_name": "Лучший % (ежемесячно)",
+     "product_url": "/products/deposits/deposit/23255/",
+     "bank_id": 322,
+     "bank_name": "Сбербанк",
+     "deposit_name": "Лучший % (ежемесячно)",
+     "bank_logo": "https://cdn.banki.ru/cdn/bank/322_modern_logo_url.svg",
+     "mobile_bank_logo": "https://cdn.banki.ru/cdn/bank/322_mobile_logo_url.png",
+     "bank_url": "/banks/bank/sberbank/",
+     "bank_licence": "1481",
+     "request_count": 0,
+     "is_cpc": false,
+     "currency_code": "RUB",
+     "currency_symbol": "₽",
+     "is_special_offer": false,
+     "is_saving_account": false,
+     "is_children_deposit": false,
+     "is_pension_deposit": false,
+     "special_offer_days_left": null,
+     "feature_list": {
+      "Выплата ежемесячно": true,
+      "Частичное снятие": false,
+      "Капитализация": false,
+      "Пополнение": false,
+      "Льготное расторжение": false
+     },
+     "special_type_list_names": [],
+     "special_types": [
+      "deposit"
+     ],
+     "efficient_rate": 13.25,
+     "is_efficient_rate_actual": false,
+     "capitalization_periods": null,
+     "is_for_bank_client": false,
+     "special_action": null,
+     "spin_off": null,
+     "has_spin_off": false,
+     "special_offer_countdown": 0,
+     "is_partial_withdrawal_possible": false,
+     "is_replenishment_possible": false,
+     "is_prolongation_possible": true,
+     "prolongation_max": null,
+     "prolongation_comment": "* на условиях «СберВклада» без опции пополнения с учетом надбавок, действующих на дату продления",
+     "slogan": "",
+     "is_in_office_opening_possible": true,
+     "is_online_opening_possible": true,
+     "online_opening_method_list": {
+      "2": "через интернет-банк",
+      "3": "через мобильный банк"
+     },
+     "minimum_balance": null,
+     "rates_extremum": {
+      "min_rate": 5.95,
+      "max_rate": 13.25,
+      "min_amount": 100000,
+      "max_amount": null,
+      "min_period": 30,
+      "max_period": 1095,
+      "additional_rate": null,
+      "rates_table": [
+       {
+        "rate": 12.4,
+        "from_notation": "1m",
+        "to_notation": "1m"
+       },
+       {
+        "rate": 12.4,
+        "from_notation": "2m",
+        "to_notation": "2m"
+       },
+       {
+        "rate": 13.25,
+        "from_notation": "3m",
+        "to_notation": "3m"
+       },
+       {
+        "rate": 13.25,
+        "from_notation": "4m",
+        "to_notation": "4m"
+       },
+       {
+        "rate": 13.2,
+        "from_notation": "5m",
+        "to_notation": "5m"
+       },
+       {
+        "rate": 13.1,
+        "from_notation": "6m",
+        "to_notation": "6m"
+       },
+       {
+        "rate": 13,
+        "from_notation": "7m",
+        "to_notation": "7m"
+       },
+       {
+        "rate": 11.55,
+        "from_notation": "8m",
+        "to_notation": "8m"
+       },
+       {
+        "rate": 11.5,
+        "from_notation": "9m",
+        "to_notation": "9m"
+       },
+       {
+        "rate": 10.5,
+        "from_notation": "10m",
+        "to_notation": "10m"
+       },
+       {
+        "rate": 10.5,
+        "from_notation": "11m",
+        "to_notation": "11m"
+       },
+       {
+        "rate": 9.5,
+        "from_notation": "1y",
+        "to_notation": "1y"
+       },
+       {
+        "rate": 7.85,
+        "from_notation": "1y6m",
+        "to_notation": "1y6m"
+       },
+       {
+        "rate": 7.85,
+        "from_notation": "2y",
+        "to_notation": "2y"
+       },
+       {
+        "rate": 5.95,
+        "from_notation": "3y",
+        "to_notation": "3y"
+       }
+      ]
+     },
+     "is_action_active": false,
+     "button_text": null,
+     "promo_code_supplement": null,
+     "is_rate_increase_possible": false,
+     "rate_increase_type_ids": [],
+     "is_marketplace": false,
+     "bonus_amount": null,
+     "percent_calculation": null,
+     "is_new_client": false,
+     "new_client_comment": null,
+     "is_new_money": true,
+     "new_money_comment": "Ставки для денег, которых не было на счетах и вкладах банка последние 2 месяца",
+     "is_key_rate_linked": false,
+     "is_card_spending": false,
+     "key_rate_linked_comment": null,
+     "savings_account_comment": null,
+     "special_conditions": null,
+     "tags": [],
+     "parameters": [],
+     "extra_bonus": null,
+     "promo_type": null,
+     "partial_withdrawal_restriction_list": [],
+     "replenishment_restriction_list": [],
+     "payment_period_list": {
+      "5": "ежемесячно"
+     },
+     "payment_method_list": [],
+     "capitalization": {
+      "name": "нет",
+      "id": 3
+     },
+     "early_termination_method": {
+      "name": "по ставке до востребования",
+      "id": 1
+     }
+    }
+   ]
+  }
+ ],
+ "total": 4,
+ "items_count": 4,
+ "page": 1,
+ "per_page": 100
+}

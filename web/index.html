@@ -58,6 +58,7 @@
             <li><a href="#/screener/stocks">Акции</a></li>
             <li><a href="#/screener/funds">Фонды</a></li>
             <li><a href="#/screener/bonds">Облигации</a></li>
+            <li><a href="#/screener/deposits">Вклады</a></li>
             <li><a href="#/screener/indices">Индексы</a></li>
             <li><a href="#/npf">НПФ</a></li>
           </ul>
@@ -295,6 +296,9 @@
 <div id="screener-root"></div></section>
 <section class="panel" id="panel-my" hidden><div id="my-root"></div></section>
 <section class="panel" id="panel-rebalance" hidden><div id="rebalance-root"></div></section>
+<section class="panel" id="panel-deposits" hidden>
+  <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/screener/stocks">Скринеры</a> <span aria-hidden="true">›</span> <span aria-current="page">Вклады</span></nav>
+<div id="deposits-root"></div></section>
 <section class="panel" id="panel-indices" hidden><div id="indices-root"></div></section>
 <section class="panel" id="panel-npf" hidden><div id="npf-root"></div></section>
 <section class="panel" id="panel-portfolios" hidden><div id="portfolios-root"></div></section>
@@ -601,6 +605,33 @@
       <math display="block"><msub><mi>TR</mi><mi>t</mi></msub><mo>=</mo><msub><mi>TR</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>·</mo><mfrac><mrow><msub><mi>P</mi><mi>t</mi></msub><mo>+</mo><msub><mi>D</mi><mi>t</mi></msub></mrow><msub><mi>P</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub></mfrac></math></div>
   </div>
 
+  <h3 class="section-title" id="method-deposits">Эффективная ставка вклада</h3>
+  <div class="formula-list" id="formula-list-deposits">
+    <div class="formula"><div class="f-name">Множитель за срок<small>r — номинальная годовая ставка (доля), T = срок в днях / 365, m — капитализаций в год: ежедневно 365, ежемесячно 12, ежеквартально 4, раз в полгода 2, раз в год 1. Дробное число периодов m·T не округляется</small></div>
+      <math display="block"><mi>G</mi><mo>=</mo><msup><mrow><mo>(</mo><mn>1</mn><mo>+</mo><mfrac><mi>r</mi><mi>m</mi></mfrac><mo>)</mo></mrow><mrow><mi>m</mi><mo>·</mo><mi>T</mi></mrow></msup><mspace width="0.6em"></mspace><mtext>с капитализацией,</mtext></math>
+      <math display="block"><mi>G</mi><mo>=</mo><mn>1</mn><mo>+</mo><mi>r</mi><mo>·</mo><mi>T</mi><mspace width="0.6em"></mspace><mtext>без капитализации</mtext></math></div>
+    <div class="formula"><div class="f-name">Эффективная ставка за срок в пересчёте на год<small>Так её показывают банки: доход за срок, делённый на срок в годах. На диаграмме и в «лучшей ставке» витрины — она</small></div>
+      <math display="block"><msub><mi>r</mi><mtext>эфф</mtext></msub><mo>=</mo><mfrac><mrow><mi>G</mi><mo>−</mo><mn>1</mn></mrow><mi>T</mi></mfrac></math></div>
+    <div class="formula"><div class="f-name">Эффективная ставка сложная годовая (APY)<small>На сколько выросла бы сумма ровно за год при тех же условиях; удобна для сравнения вкладов разных сроков</small></div>
+      <math display="block"><msub><mi>r</mi><mtext>APY</mtext></msub><mo>=</mo><msup><mi>G</mi><mrow><mn>1</mn><mo>/</mo><mi>T</mi></mrow></msup><mo>−</mo><mn>1</mn></math></div>
+    <div class="formula"><div class="f-name">Доход и итог на сумму S<small>Считается по ставке из таблицы; если у вклада есть минимальная ставка ниже, для вашей суммы ставка может быть ниже</small></div>
+      <math display="block"><mtext>Доход</mtext><mo>=</mo><mi>S</mi><mo>·</mo><mo>(</mo><mi>G</mi><mo>−</mo><mn>1</mn><mo>)</mo><mo>,</mo><mspace width="1em"></mspace><mtext>Итог</mtext><mo>=</mo><mi>S</mi><mo>·</mo><mi>G</mi></math></div>
+  </div>
+  <div class="card prose">
+    <p><b>Пример.</b> Вклад на 181 день под 16&nbsp;% годовых с ежемесячной капитализацией, сумма 500&nbsp;000&nbsp;₽:
+      T&nbsp;=&nbsp;181/365&nbsp;≈&nbsp;0,4959, m·T&nbsp;≈&nbsp;5,95, G&nbsp;=&nbsp;(1&nbsp;+&nbsp;0,16/12)<sup>5,95</sup>&nbsp;≈&nbsp;1,0820.
+      Эффективная ставка за срок — 0,0820&nbsp;/&nbsp;0,4959&nbsp;≈&nbsp;16,54&nbsp;%, APY&nbsp;≈&nbsp;17,23&nbsp;%,
+      доход&nbsp;≈&nbsp;41&nbsp;004&nbsp;₽. Тот же вклад без капитализации: G&nbsp;≈&nbsp;1,0793, эффективная ставка за срок — 16,00&nbsp;%,
+      APY&nbsp;≈&nbsp;16,65&nbsp;%, доход&nbsp;≈&nbsp;39&nbsp;671&nbsp;₽.</p>
+    <p><b>Налог не учитывается:</b> НДФЛ с процентов по вкладам сверх необлагаемого лимита платится отдельно, витрина показывает доход до налога.
+      Ставки — справочные данные агрегаторов (Сравни, Банки.ру, Финуслуги) на дату обновления; в таблице — максимальная по сумме ставка
+      для срока. Если площадки дают разные ставки (значок «!»), в таблице — номинальная ставка площадки с наивысшим приоритетом
+      среди записей с той же капитализацией: Банки.ру → Финуслуги → Сравни; её источник отмечен «✓», ставки других площадок —
+      в подсказке. Эффективная ставка Сравни (с учётом капитализации) в выбор не входит.
+      Вклад на Финуслугах объединяется с одноимённым вкладом банка на других площадках, только если ставка совпадает
+      (расхождение до 0,1&nbsp;п.&nbsp;п.); иначе показывается отдельной строкой с пометкой «через Финуслуги». Уточняйте условия в банке.</p>
+  </div>
+
   <h3 class="section-title">Граница Марковица</h3>
   <div class="card prose">
     <math display="block"><munder><mi>min</mi><mi>w</mi></munder><mspace width="0.3em"></mspace><msup><mi>w</mi><mo>⊤</mo></msup><mi>Σ</mi><mi>w</mi><mspace width="1em"></mspace><mtext>при</mtext><mspace width="0.5em"></mspace><msup><mi>w</mi><mo>⊤</mo></msup><mi>μ</mi><mo>=</mo><msup><mi>r</mi><mo>*</mo></msup><mo>,</mo><mspace width="0.5em"></mspace><mo>∑</mo><msub><mi>w</mi><mi>i</mi></msub><mo>=</mo><mn>1</mn><mo>,</mo><mspace width="0.5em"></mspace><msub><mi>w</mi><mi>min</mi></msub><mo>≤</mo><msub><mi>w</mi><mi>i</mi></msub><mo>≤</mo><msub><mi>w</mi><mi>max</mi></msub></math>
@@ -656,6 +687,7 @@
         <li><a href="https://www.cbr.ru/" rel="noopener">Банк России</a> — ставки и учётная цена золота</li>
         <li>T-Invest API — дивиденды, мультипликаторы, логотипы</li>
         <li><a href="https://rusetfs.com/" rel="noopener">RusETFs</a> — комиссии, УК и СЧА фондов</li>
+        <li><a href="https://www.sravni.ru/vklady/" rel="noopener">Сравни</a>, <a href="https://www.banki.ru/products/deposits/" rel="noopener">Банки.ру</a>, <a href="https://finuslugi.ru/vklady" rel="noopener">Финуслуги</a> — ставки вкладов</li>
       </ul>
     </div>
   </div>

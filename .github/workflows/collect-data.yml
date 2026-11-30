@@ -130,13 +130,22 @@ jobs:
         timeout-minutes: 10
         run: python -m scripts.collect_data --only indices
 
+      - name: Вклады
+        # витрина вкладов (public/data/deposits.json): Сравни, Банки.ру, Финуслуги — JSON их страниц и
+        # эндпоинтов фронтенда (с разрешения владельцев, ~12 запросов с паузами, ≤ 100 с на агрегатор). Упавший агрегатор —
+        # его записи из прошлого файла (ok:false); не ответил ни один — прежний файл не трогается
+        if: success() || failure()
+        timeout-minutes: 10      # бюджет сборщика — до 100 с на каждый из трёх агрегаторов
+        run: python -m scripts.collect_data --only deposits
+
       - name: Сохранить изменения
         if: always()          # уже записанные файлы (ЦБ, status.json) коммитим и при сбое/таймауте сбора и рейтингов
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -f public/data/*.tmp public/data/.*.tmp
+          rm -f public/data/*.tmp public/data/.*.tmp web/img/banks/.*.tmp
           git add public/data
+          git add web/img/banks 2>/dev/null || true   # логотипы банков витрины вкладов (шаг «Вклады»)
           if git diff --cached --quiet; then
             echo "Данные не изменились"
           else

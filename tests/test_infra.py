@@ -1,6 +1,7 @@
 """Выкладка в Yandex Cloud: infra/gateway.yaml, .github/workflows/deploy-yc.yml, infra/setup.sh; секретов в коде нет."""
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -122,10 +123,13 @@ def test_workflow_envsubst_same_variables():
 
 
 def test_workflow_envsubst_real(tmp_path):
-    if not shutil.which("envsubst"):
+    envsubst = shutil.which("envsubst")
+    if not envsubst:
         pytest.skip("нет envsubst (gettext)")
-    env = {"BUCKET": "bkt", "ASSISTANT_FUNCTION_ID": "fa", "AUTH_FUNCTION_ID": "fb", "ISS_PROXY_FUNCTION_ID": "fi", "SA_ID": "sa"}
-    r = subprocess.run(["envsubst", " ".join("${%s}" % v for v in sorted(SUBST))],
+    # PATH из окружения: на macOS envsubst живёт в /opt/homebrew/bin, а без PATH его не найти
+    env = {"PATH": os.environ.get("PATH", ""),
+           "BUCKET": "bkt", "ASSISTANT_FUNCTION_ID": "fa", "AUTH_FUNCTION_ID": "fb", "ISS_PROXY_FUNCTION_ID": "fi", "SA_ID": "sa"}
+    r = subprocess.run([envsubst, " ".join("${%s}" % v for v in sorted(SUBST))],
                        input=GATEWAY.read_text(encoding="utf-8"), env=env, capture_output=True, text=True)
     assert r.returncode == 0
     assert not re.search(r"\$\{[A-Z_]*\}", r.stdout)

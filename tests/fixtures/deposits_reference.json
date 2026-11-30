@@ -1,0 +1,193 @@
+{
+ "_note": "генератор: python -m tests.web.make_deposits_reference (core/analytics/deposits.py)",
+ "cap_per_year": {
+  "daily": 365,
+  "monthly": 12,
+  "quarterly": 4,
+  "semiannual": 2,
+  "annual": 1,
+  "none": 0
+ },
+ "cases": [
+  {
+   "rate": 0.16,
+   "term_days": 181,
+   "capitalization": "monthly",
+   "amount": 500000,
+   "growth": 1.0820075640844284,
+   "eff_simple": 0.16537436956252144,
+   "eff_apy": 0.17227079825887692,
+   "income": 41003.78204221422
+  },
+  {
+   "rate": 0.16,
+   "term_days": 181,
+   "capitalization": "none",
+   "amount": 500000,
+   "growth": 1.0793424657534247,
+   "eff_simple": 0.16000000000000017,
+   "eff_apy": 0.1664553777730846,
+   "income": 39671.23287671237
+  },
+  {
+   "rate": 0.16,
+   "term_days": 365,
+   "capitalization": "annual",
+   "amount": 100000,
+   "growth": 1.16,
+   "eff_simple": 0.15999999999999992,
+   "eff_apy": 0.15999999999999992,
+   "income": 15999.999999999993
+  },
+  {
+   "rate": 0.16,
+   "term_days": 365,
+   "capitalization": "monthly",
+   "amount": 100000,
+   "growth": 1.172270798258877,
+   "eff_simple": 0.17227079825887692,
+   "eff_apy": 0.17227079825887692,
+   "income": 17227.079825887693
+  },
+  {
+   "rate": 0.16,
+   "term_days": 365,
+   "capitalization": "daily",
+   "amount": 100000,
+   "growth": 1.1734697304775654,
+   "eff_simple": 0.17346973047756542,
+   "eff_apy": 0.17346973047756542,
+   "income": 17346.973047756543
+  },
+  {
+   "rate": 0.145,
+   "term_days": 91,
+   "capitalization": "quarterly",
+   "amount": 1000000,
+   "growth": 1.03614891114212,
+   "eff_simple": 0.14499288535026172,
+   "eff_apy": 0.15307664082275374,
+   "income": 36148.91114212004
+  },
+  {
+   "rate": 0.145,
+   "term_days": 91,
+   "capitalization": "none",
+   "amount": 1000000,
+   "growth": 1.0361506849315067,
+   "eff_simple": 0.1449999999999996,
+   "eff_apy": 0.1530845583696192,
+   "income": 36150.68493150675
+  },
+  {
+   "rate": 0.12,
+   "term_days": 31,
+   "capitalization": "monthly",
+   "amount": 10000,
+   "growth": 1.0101927549365268,
+   "eff_simple": 0.1200114694139449,
+   "eff_apy": 0.12682503013197066,
+   "income": 101.92754936526826
+  },
+  {
+   "rate": 0.12,
+   "term_days": 1,
+   "capitalization": "daily",
+   "amount": 10000,
+   "growth": 1.0003287671232877,
+   "eff_simple": 0.11999999999999789,
+   "eff_apy": 0.12747461563840012,
+   "income": 3.2876712328766544
+  },
+  {
+   "rate": 0.0505,
+   "term_days": 1825,
+   "capitalization": "semiannual",
+   "amount": 10000,
+   "growth": 1.2832101306091135,
+   "eff_simple": 0.056642026121822696,
+   "eff_apy": 0.0511375624999999,
+   "income": 2832.101306091135
+  },
+  {
+   "rate": 0.0818,
+   "term_days": 1110,
+   "capitalization": "monthly",
+   "amount": 30000,
+   "growth": 1.2813543630887168,
+   "eff_simple": 0.0925174257003438,
+   "eff_apy": 0.08493758380381089,
+   "income": 8440.630892661502
+  },
+  {
+   "rate": 0.1227,
+   "term_days": 370,
+   "capitalization": "monthly",
+   "amount": 30000,
+   "growth": 1.131732027225319,
+   "eff_simple": 0.1299518646952472,
+   "eff_apy": 0.1298410282287228,
+   "income": 3951.960816759572
+  },
+  {
+   "rate": 0.11,
+   "term_days": 1095,
+   "capitalization": "annual",
+   "amount": 250000,
+   "growth": 1.3676310000000003,
+   "eff_simple": 0.12254366666666676,
+   "eff_apy": 0.1100000000000001,
+   "income": 91907.75000000007
+  },
+  {
+   "rate": 0.135,
+   "term_days": 61,
+   "capitalization": "daily",
+   "amount": 3000000,
+   "growth": 1.0228138161477627,
+   "eff_simple": 0.13650889990054715,
+   "eff_apy": 0.14450821752839915,
+   "income": 68441.44844328803
+  },
+  {
+   "rate": 0.2,
+   "term_days": 548,
+   "capitalization": "quarterly",
+   "amount": 123456.78,
+   "growth": 1.340453954197649,
+   "eff_simple": 0.2267622140185071,
+   "eff_apy": 0.21550625000000023,
+   "income": 42031.34892350923
+  },
+  {
+   "rate": 0.0,
+   "term_days": 181,
+   "capitalization": "monthly",
+   "amount": 500000,
+   "growth": 1.0,
+   "eff_simple": 0.0,
+   "eff_apy": 0.0,
+   "income": 0.0
+  },
+  {
+   "rate": 0.0,
+   "term_days": 181,
+   "capitalization": "none",
+   "amount": 500000,
+   "growth": 1.0,
+   "eff_simple": 0.0,
+   "eff_apy": 0.0,
+   "income": 0.0
+  },
+  {
+   "rate": 0.6,
+   "term_days": 3660,
+   "capitalization": "daily",
+   "amount": 1,
+   "growth": 408.0944941358814,
+   "eff_simple": 40.59822140972588,
+   "eff_apy": 0.8212214258342294,
+   "income": 407.0944941358814
+  }
+ ]
+}
