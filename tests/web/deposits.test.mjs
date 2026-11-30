@@ -216,7 +216,7 @@ describe('COLUMNS_DEPOSITS', () => {
 
 // ---------------------------------------------------------------- DEMO_DEPOSITS и loadDeposits
 const FIELDS = ['id', 'bank', 'bank_inn', 'bank_logo', 'name', 'term_days', 'rate', 'rate_min', 'amount_min', 'amount_max',
-  'capitalization', 'payout', 'replenish', 'withdraw', 'early_close', 'online', 'new_clients_only', 'conditions', 'sources', 'rate_mismatch'];
+  'capitalization', 'payout', 'replenish', 'withdraw', 'early_close', 'online', 'new_clients_only', 'conditions', 'sources', 'rate_mismatch', 'via'];
 
 describe('DEMO_DEPOSITS', () => {
   test('записи по контракту, id уникальны, все корзины сроков представлены', () => {
@@ -234,6 +234,20 @@ describe('DEMO_DEPOSITS', () => {
     }
     for (const b of D.TERM_BUCKETS) {
       assert.ok(D.DEMO_DEPOSITS.some((r) => r.term_days >= b.min && (b.max === null || r.term_days <= b.max)), b.key);
+    }
+    // via: null у прямых строк; ровно одна строка «…-181-finuslugi» — тот же вклад через Финуслуги, рядом прямая
+    assert.ok(D.DEMO_DEPOSITS.every((r) => r.via === null || r.via === 'finuslugi'));
+    const suffixed = D.DEMO_DEPOSITS.filter((r) => r.id.endsWith('-finuslugi'));
+    assert.equal(suffixed.length, 1);
+    const [f] = suffixed;
+    assert.match(f.id, /-181-finuslugi$/);
+    assert.equal(f.via, 'finuslugi');
+    assert.deepEqual(f.sources.map((s) => s.id), ['finuslugi']);
+    const direct = D.DEMO_DEPOSITS.find((r) => r.id === f.id.replace(/-finuslugi$/, ''));
+    assert.ok(direct && direct.via === null && direct.bank === f.bank && direct.name === f.name && direct.term_days === f.term_days);
+    assert.ok(!direct.sources.some((s) => s.id === 'finuslugi'));
+    for (const r of D.DEMO_DEPOSITS.filter((x) => x.via === 'finuslugi')) {
+      assert.ok(r.sources.every((s) => s.id === 'finuslugi'), r.id);
     }
   });
 });
@@ -265,12 +279,20 @@ describe('unpackDeposits', () => {
       replenish: true, withdraw: false, early_close: null, online: true, new_clients_only: null,
       conditions: ['Для новых клиентов'],
       sources: [{ id: 'banki', url: 'https://www.banki.ru/products/deposits/deposit/1/', rate: 0.15 }], rate_mismatch: false,
+      via: null,                                   // формат 2 без колонки via -> null
     }]);
   });
   test('индексы за границами (вкл. отрицательные) — Error', () => {
     const bad = [withRow(1, 999), withRow(1, -1), withRow(2, -1), withRow(2, 3), withRow(15, [-1]), withRow(16, [[5, 1, 0.1]]),
       withRow(16, [[0, 99, 0.1]]), withRow(16, [[-1, 1, 0.1]]), withRow(1, true), withRow(1, '0'), withRow(16, ['x'])];
     for (const p of bad) assert.throws(() => D.unpackDeposits(p), /deposits\.json/, JSON.stringify(p.rows[0]));
+  });
+  test('колонка via: значение переносится; без колонки — null', () => {
+    const p = structuredClone(PACKED);
+    p.fields = [...p.fields, 'via'];
+    p.rows[0] = [...p.rows[0], 'finuslugi'];
+    assert.equal(D.unpackDeposits(p).data[0].via, 'finuslugi');
+    assert.equal(D.unpackDeposits(PACKED).data[0].via, null);
   });
   test('старый формат — как есть; не объект — null', () => {
     const old = { data: [] };
@@ -367,7 +389,7 @@ describe('loadDeposits', () => {
     assert.equal(JSON.parse(body).format, 2);
     assert.equal(new Set(res.data.map((r) => r.id)).size, res.data.length);
     for (const r of res.data) {
-      assert.deepEqual(Object.keys(r).slice(0, 20), FIELDS, r.id);
+      assert.deepEqual(Object.keys(r).slice(0, 21), FIELDS, r.id);
       assert.ok(r.bank_logo === null || /^img\/banks\/[a-z0-9-]+\.(svg|png|jpg|webp)$/.test(r.bank_logo), r.bank_logo);
       assert.ok(r.sources.every((s) => s.url.startsWith('https://')), r.id);
     }

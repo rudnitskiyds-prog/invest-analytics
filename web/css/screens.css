@@ -82,6 +82,9 @@ details.card > summary { cursor: pointer; }
 .dep-logo { width: 24px; height: 24px; flex: none; border-radius: 50%; object-fit: contain; background: var(--surface-2); }
 .dep-logo-txt { display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--brand-strong); background: var(--brand-soft); }
 .dep-links { white-space: nowrap; }
+.dep-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dep-via-btn { font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.2; padding: 2px 8px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.dep-via-btn:hover, .dep-via-btn:focus-visible { border-color: var(--brand-strong); }
 .dep-links a { color: var(--brand-strong); }
 .dep-mm-btn { color: var(--sand-strong); border-color: var(--sand); background: var(--sand-soft); }
 .dep-table tr.is-hl > * { background: var(--sand-soft); }

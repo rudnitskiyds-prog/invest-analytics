@@ -117,7 +117,7 @@ def test_pack_source_urls_relative_to_source_host():
     assert any(u.startswith("/") for u in urls)
     assert not any(u.startswith("https://www.banki.ru/") for u in urls)
     marks = [e[3] for r in packed["rows"] for e in r[dep.PACK_FIELDS.index("sources")] if len(e) > 3]
-    assert "effective" in marks and "none" in marks
+    assert "effective" in marks and set(marks) == {"effective"}      # sources[].capitalization больше не возникает
 
 
 def test_public_file_size():
@@ -774,3 +774,37 @@ def test_collector_corrupted_previous_all_down_keeps_file(collector):
     state["fail"] = {"sravni", "banki", "finuslugi"}
     code = cd.main(["--only", "deposits"])
     assert code == 1 and (path / "deposits.json").read_text(encoding="utf-8") == bad
+
+
+# ================================================================ via в компактном формате
+def test_pack_via_column_roundtrip():
+    payload = _fixture_payload()
+    assert {r["via"] for r in payload["data"]} == {None, "finuslugi"}
+    packed = dep.pack_deposits(payload)
+    assert dep.PACK_FIELDS[-1] == "via" and dep.FIELDS[-1] == "via"
+    vi = dep.PACK_FIELDS.index("via")
+    assert {r[vi] for r in packed["rows"]} == {None, "finuslugi"}
+    back = dep.unpack_deposits(packed)
+    assert [r["via"] for r in back["data"]] == [r["via"] for r in payload["data"]]
+    fu = [r for r in back["data"] if r["id"].endswith("-finuslugi")]
+    assert fu and all(r["via"] == "finuslugi" for r in fu)
+
+
+def test_unpack_format2_without_via_column(tmp_path):
+    """Файл формата 2, записанный до появления via (fields без via, строки короче) — via = null."""
+    packed = dep.pack_deposits(_fixture_payload())
+    vi = packed["fields"].index("via")
+    old = {**packed, "fields": [f for f in packed["fields"] if f != "via"],
+           "rows": [r[:vi] + r[vi + 1:] for r in packed["rows"]]}
+    back = dep.unpack_deposits(old)
+    assert all(r["via"] is None for r in back["data"])
+    assert [list(r) for r in back["data"]] == [dep.FIELDS] * len(back["data"])
+    fresh = {k: v for k, v in dep.unpack_deposits(packed).items()}
+    assert [{**r, "via": None} for r in fresh["data"]] == back["data"]
+    assert _node_unpack(tmp_path, old) == json.loads(json.dumps(back, ensure_ascii=False))
+
+
+def test_js_unpack_with_via_matches_python(tmp_path):
+    packed = dep.pack_deposits(_fixture_payload())
+    js = _node_unpack(tmp_path, packed)
+    assert [r["via"] for r in js["data"]] == [r["via"] for r in dep.unpack_deposits(packed)["data"]]

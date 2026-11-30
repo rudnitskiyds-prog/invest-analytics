@@ -119,19 +119,19 @@
  },
  "deposits": {
   "ok": true,
-  "rows": 2773,
-  "last": "2026-11-30",
-  "sravni": 986,
+  "rows": 2779,
+  "last": "2026-12-01",
+  "sravni": 982,
   "banki": 2403,
   "finuslugi": 131,
   "logos": {
-   "downloaded": 1,
-   "cached": 125,
+   "downloaded": 0,
+   "cached": 126,
    "failed": 6,
    "skipped_budget": 0,
    "with_logo": 126
   },
   "failed": [],
-  "checked": "2026-11-30T18:28:12+00:00"
+  "checked": "2026-11-30T23:09:17+00:00"
  }
 }

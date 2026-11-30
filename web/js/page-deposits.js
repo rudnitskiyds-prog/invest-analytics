@@ -485,7 +485,7 @@ function renderScatter() {
             backgroundColor: "rgba(255,255,255,.98)", titleColor: t.text, bodyColor: t.text, borderColor: t.grid, borderWidth: 1, padding: 10,
             filter: (it) => it.datasetIndex === 0,
             callbacks: {
-              title: (items) => { const r = items[0]?.raw?.r; return r ? `${r.bank} — ${r.name}` : ""; },
+              title: (items) => { const r = items[0]?.raw?.r; return r ? `${r.bank} — ${r.name}${r.via === "finuslugi" ? " (через Финуслуги)" : ""}` : ""; },
               label: (it) => {
                 const r = it.raw.r;
                 return [
@@ -595,9 +595,22 @@ function sourcesCell(r) {
   return out.length ? out : "—";
 }
 
+const VIA_NOTE = "Вклад оформляется на платформе Финуслуги; условия могут отличаться от вклада в отделении или приложении банка.";
+let viaSeq = 0;
+
+/** Бейдж «через Финуслуги» (via === "finuslugi") с пояснением по нажатию; без поля via — ничего. */
+function viaBadge(r) {
+  if (r.via !== "finuslugi") return null;
+  const id = `dep-via-${++viaSeq}`;
+  return h("span", { class: "dep-via" },
+    h("button", { type: "button", class: "badge badge-brand dep-via-btn", popovertarget: id, "aria-label": `Через Финуслуги: ${VIA_NOTE}` }, "через Финуслуги"),
+    h("span", { id, popover: "auto", class: "gl-pop" }, h("b", {}, "Через Финуслуги."), ` ${VIA_NOTE}`));
+}
+
 function cellValue(c, r) {
   const v = r[c.key];
   if (c.key === "bank") return bankCell(r);
+  if (c.key === "name") return r.via === "finuslugi" ? h("span", { class: "dep-name" }, v ?? "—", " ", viaBadge(r)) : (v ?? "—");
   if (c.key === "sources") return sourcesCell(r);
   if (c.key === "capitalization") return CAP_RU[v] || (v ?? "—");
   if (c.key === "payout") return v ? PAYOUT_RU[v] || v : (r.capitalization && r.capitalization !== "none" ? "капитализация" : "—");
@@ -669,7 +682,11 @@ function exportCsv() {
   const { rows } = selectedRows();
   const cols = st.columns.filter((c, i) => i === 0 || st.cols.has(c.key));
   const headOf = (c) => (c.type === "rub" && !c.label.includes("₽") ? `${c.label}, ₽` : c.type === "days" ? `${c.label}, дн.` : csvHead(c));
-  downloadCsv("vklady.csv", [cols.map(headOf), ...rows.map((r) => cols.map((c) => csvValue(c, r)))]);
+  // «Канал»: Финуслуги (via === "finuslugi") или банк — сразу после названия вклада
+  const at = Math.max(1, cols.findIndex((c) => c.key === "name") + 1);
+  const withVia = (arr, v) => [...arr.slice(0, at), v, ...arr.slice(at)];
+  downloadCsv("vklady.csv", [withVia(cols.map(headOf), "Канал"),
+    ...rows.map((r) => withVia(cols.map((c) => csvValue(c, r)), r.via === "finuslugi" ? "Финуслуги" : "банк"))]);
 }
 
 // Данные берутся из public/data — engine (web/lib) для показа не нужен.

@@ -102,7 +102,7 @@ const list = (x) => (Array.isArray(x) && x.length ? x : null);
 
 const ORDER = ['id', 'bank', 'bank_inn', 'bank_logo', 'name', 'term_days', 'rate', 'rate_min', 'amount_min',
   'amount_max', 'capitalization', 'payout', 'replenish', 'withdraw', 'early_close', 'online', 'new_clients_only',
-  'conditions', 'sources', 'rate_mismatch'];
+  'conditions', 'sources', 'rate_mismatch', 'via'];
 const BOOLS = new Set(['replenish', 'withdraw', 'online', 'new_clients_only', 'rate_mismatch']);
 const origin = (url) => { const m = /^(https?:\/\/[^/]+)/.exec(String(url || '')); return m ? m[1] : ''; };
 
@@ -253,7 +253,7 @@ const demo = (bank, name, term, rate, extra) => ({
   bank, bank_inn: null, bank_logo: null, name, term_days: term, rate, rate_min: null,
   amount_min: 10000, amount_max: null, capitalization: 'none', payout: 'end',
   replenish: false, withdraw: false, early_close: 'reduced', online: true, new_clients_only: false,
-  conditions: [], sources: [S('banki', rate)], rate_mismatch: false, ...extra,
+  conditions: [], sources: [S('banki', rate)], rate_mismatch: false, via: null, ...extra,
 });
 
 export const DEMO_DEPOSITS = Object.freeze([
@@ -263,8 +263,12 @@ export const DEMO_DEPOSITS = Object.freeze([
   demo('Демо-банк Городской', 'Доходный', 91, 0.149, { amount_min: 50000, sources: [S('sravni', 0.15), S('banki', 0.149)], rate_mismatch: true }),
   demo('Демо-банк Городской', 'Доходный', 367, 0.131, { amount_min: 50000, payout: 'monthly' }),
   demo('Демо-банк Городской', 'Копилка', 120, 0.128, { replenish: true, withdraw: true, capitalization: 'monthly', payout: null }),
-  demo('Демо-банк Речной', 'Классический', 181, 0.137, { online: false, early_close: 'rate_kept', sources: [S('finuslugi', 0.137)] }),
-  demo('Демо-банк Речной', 'Классический', 367, 0.127, { online: false, capitalization: 'quarterly', payout: null, sources: [S('finuslugi', 0.127)] }),
+  demo('Демо-банк Речной', 'Классический', 181, 0.137, { online: false, early_close: 'rate_kept' }),
+  // тот же вклад через платформу Финуслуг — свои условия, отдельная строка (via, id с суффиксом -finuslugi)
+  { ...demo('Демо-банк Речной', 'Классический', 181, 0.145, { sources: [S('finuslugi', 0.145)], via: 'finuslugi',
+    conditions: ['Промо для новых клиентов Финуслуг'], new_clients_only: true }),
+  id: 'demo-bank-rechnoy-klassicheskiy-181-finuslugi' },
+  demo('Демо-банк Речной', 'Классический', 367, 0.127, { online: false, capitalization: 'quarterly', payout: null, sources: [S('finuslugi', 0.127)], via: 'finuslugi' }),
   demo('Демо-банк Речной', 'Долгий', 730, 0.115, { capitalization: 'annual', payout: null, amount_min: 100000, sources: [S('finuslugi', 0.115), S('banki', 0.115)] }),
   demo('Демо-банк Степной', 'Ключевой', 1095, 0.11, { payout: 'monthly', conditions: ['Ставка привязана к ключевой'], sources: [S('sravni', 0.11), S('banki', 0.11)] }),
   demo('Демо-банк Степной', 'Пополняемый', 548, 0.112, { replenish: true, capitalization: 'monthly', payout: null, sources: [S('sravni', 0.112)] }),

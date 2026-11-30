@@ -91,7 +91,7 @@ AMOUNT_UNLIMITED = 1e11             # ₽; не меньше — «без огр
 
 FIELDS = ["id", "bank", "bank_inn", "bank_logo", "name", "term_days", "rate", "rate_min",
           "amount_min", "amount_max", "capitalization", "payout", "replenish", "withdraw",
-          "early_close", "online", "new_clients_only", "conditions", "sources", "rate_mismatch"]
+          "early_close", "online", "new_clients_only", "conditions", "sources", "rate_mismatch", "via"]
 
 _PERIOD_WORDS = (
     ("ежедн", "daily"), ("день", "daily"), ("daily", "daily"),
@@ -658,7 +658,15 @@ def merge_deposits(records: Iterable[dict]) -> list[dict]:
     известное значение по приоритету Банки.ру, Финуслуги, Сравни сначала среди записей с выбранной
     капитализацией, потом среди остальных. Группа без номинальной ставки (только Сравни
     с капитализацией) отбрасывается. Название банка, ИНН и логотип — единые для банка
-    (приоритет Сравни, Банки.ру, Финуслуги). id — slug(банк)-slug(вклад)-term_days, уникальный."""
+    (приоритет Сравни, Банки.ру, Финуслуги). id — slug(банк)-slug(вклад)-term_days, уникальный.
+
+    Финуслуги (вклады платформы) в кластеризацию по сроку не входят: запись прикрепляется к ближайшему кластеру прямых
+    площадок (±TERM_TOLERANCE дней или диапазон Банки.ру) и склеивается с его строкой, только если её номинальная
+    ставка — при той же капитализации и отличается от ставки прямой строки не больше MISMATCH; тогда Финуслуги —
+    только ссылка в sources[] (ставка, суммы, условия и rate_mismatch строки — от прямых источников). Иначе —
+    отдельная строка via = "finuslugi" с id «…-finuslugi» и sources[] только из Финуслуг.
+    Строка, где Финуслуги — единственный источник номинальной ставки, тоже via = "finuslugi" (id без суффикса);
+    у прочих строк via = None."""
     recs = [r for r in records or [] if isinstance(r, dict) and r.get("bank") and r.get("term_days")]
     dsu = _DSU()
     for r in recs:
@@ -682,17 +690,36 @@ def merge_deposits(records: Iterable[dict]) -> list[dict]:
     by_name: dict[tuple, list[dict]] = {}
     for r, b in zip(recs, bank_of):
         by_name.setdefault((b, name_key(r["name"])), []).append(r)
-    groups: list[tuple[str, list[dict]]] = [(b, g) for (b, _nk), recs_n in by_name.items()
-                                            for g in _term_clusters(recs_n)]
+    # по сроку кластеризуются только прямые площадки (Банки.ру, Сравни); записи Финуслуг прикрепляются к ближайшему
+    # кластеру (срок ±TERM_TOLERANCE или в диапазоне строки Банки.ру) и не разрывают склейку прямых
+    groups: list[tuple[str, list[dict], list[list[dict]]]] = []   # (банк, прямой кластер, кластеры Финуслуг)
+    for (b, _nk), recs_n in by_name.items():
+        direct_cl = _term_clusters([r for r in recs_n if r["_source"] != "finuslugi"])
+        attached: list[list[list[dict]]] = [[] for _ in direct_cl]
+        loose: list[list[dict]] = []
+        for fc in _term_clusters([r for r in recs_n if r["_source"] == "finuslugi"]):
+            t = min(r["term_days"] for r in fc)
+            best, dist = None, None
+            for i, c in enumerate(direct_cl):
+                lo = min(x["term_days"] for x in c)
+                hi = max(max(x["term_days"], x.get("_term_to") or 0) for x in c)
+                if abs(t - lo) <= TERM_TOLERANCE or lo <= t <= hi:
+                    d = 0 if lo <= t <= hi else abs(t - lo)
+                    if dist is None or d < dist:
+                        best, dist = i, d
+            if best is None:
+                loose.append(fc)
+            else:
+                attached[best].append(fc)    # кластеры Финуслуг не сливаются: разные сроки — разные предложения
+        groups += [(b, c, f) for c, f in zip(direct_cl, attached)] + [(b, [], [f]) for f in loose]
 
-    rows = []
-    for b, g in groups:
+    def build(b: str, g: list[dict]) -> Optional[dict]:
         # капитализация строки — по приоритету источников среди записей с номинальной ставкой;
         # в rate и rate_mismatch идут только записи с той же капитализацией (иначе ставка одного
         # источника сложилась бы с капитализацией другого)
         cap = _first([r for r in g if r.get("rate") is not None and r.get("capitalization")], "capitalization")
         if cap not in CAP_PER_YEAR:
-            continue
+            return None
         ok = [r for r in g if r.get("rate") is not None and r.get("capitalization") == cap]
         prio = {src: i for i, src in enumerate(FIELD_PRIORITY)}
         # ставка строки — у записи источника с наивысшим приоритетом (Банки.ру → Финуслуги → Сравни) среди
@@ -744,12 +771,52 @@ def merge_deposits(records: Iterable[dict]) -> list[dict]:
                                 for c in r.get("conditions") or []),
             "sources": sources, "rate_mismatch": bool(mismatch),
         }
-        rows.append(row)
+        return row
 
-    rows.sort(key=lambda r: (str(r["bank"]).lower(), str(r["name"]).lower(), r["term_days"]))
+    rows = []
+    for b, rest, fu_clusters in groups:
+        # Финуслуги склеиваются с прямой строкой других площадок, только если их номинальная ставка — при той же
+        # капитализации и отличается от ставки прямой строки не больше чем на MISMATCH; тогда они — только ссылка
+        # в sources[] (ставка, суммы, условия, rate_mismatch — от прямых источников). Иначе — отдельная строка
+        # via "finuslugi" на каждый свой кластер срока (вклад, оформляемый через платформу, со своими условиями)
+        direct = build(b, rest) if rest else None
+        if direct is None:                       # прямой строки нет: Финуслуги — единственный источник ставки
+            fu = [r for fc in fu_clusters for r in fc]
+            # каждый кластер Финуслуг — своя строка; записи прямых площадок без номинальной ставки (Сравни
+            # с капитализацией) — ссылкой при каждой из них
+            parts = [rest + list(fc) for fc in fu_clusters] or [rest]
+            for part in parts:
+                row = build(b, part)
+                if row is not None:
+                    lead_fu = bool(fu) and all(s0["id"] == "finuslugi" for s0 in row["sources"]
+                                               if s0.get("rate_kind") != "effective")
+                    row["via"] = "finuslugi" if lead_fu else None
+                    row["_suffix"] = ""
+                    rows.append(row)
+            continue
+        joined: list[dict] = []
+        for fc in fu_clusters:
+            join = [r for r in fc if r.get("rate") is not None and r.get("capitalization") == direct["capitalization"]
+                    and abs(r["rate"] - direct["rate"]) <= MISMATCH + 1e-9]
+            joined += join
+            sep = [r for r in fc if r not in join]
+            if sep:
+                srow = build(b, sep)
+                if srow is not None:
+                    srow["via"], srow["_suffix"] = "finuslugi", "-finuslugi"
+                    rows.append(srow)
+        if joined:
+            best = max(joined, key=lambda r: r["rate"])
+            have = {s0["id"]: s0 for s0 in direct["sources"]}
+            have["finuslugi"] = dict(best["sources"][0])
+            direct["sources"] = [have[x] for x in SOURCE_ORDER if x in have]
+        direct["via"], direct["_suffix"] = None, ""
+        rows.append(direct)
+
+    rows.sort(key=lambda r: (str(r["bank"]).lower(), str(r["name"]).lower(), r["term_days"], r["_suffix"]))
     seen: dict[str, int] = {}
     for r in rows:
-        base = f"{slug(r['bank'])}-{slug(r['name'])}-{r['term_days']}"
+        base = f"{slug(r['bank'])}-{slug(r['name'])}-{r['term_days']}{r['_suffix']}"
         n = seen.get(base, 0) + 1
         seen[base] = n
         r["id"] = base if n == 1 else f"{base}-{n}"
@@ -764,7 +831,7 @@ PACK_FORMAT = 2
 # (полный, если хост другой); пометка — "effective" (rate_kind) или капитализация источника (поле capitalization)
 PACK_FIELDS = ["id", "bank", "name", "term_days", "rate", "rate_min", "amount_min", "amount_max", "capitalization",
                "payout", "replenish", "withdraw", "early_close", "online", "new_clients_only", "conditions",
-               "sources", "rate_mismatch"]
+               "sources", "rate_mismatch", "via"]
 _BOOL_FIELDS = {"replenish", "withdraw", "online", "new_clients_only", "rate_mismatch"}
 
 

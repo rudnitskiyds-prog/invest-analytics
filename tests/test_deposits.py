@@ -493,11 +493,14 @@ def test_merge_different_terms_and_banks_not_glued():
     (0.15, 0.1491, False),    # 0,09 п.п.
     (0.15, 0.149, False),     # ровно 0,1 п.п. — не «больше»
     (0.15, 0.15, False),
+    (0.15, 0.1511, True),     # ставка Сравни выше на 0,11 п.п.
 ])
 def test_rate_mismatch_threshold(a, b, mismatch):
-    rows = dep.merge_deposits([_rec("banki", "Банк А", rate=a), _rec("finuslugi", "Банк А", rate=b)])
+    """Банки.ру + Сравни (номинальная): rate — Банки.ру, расхождение — > 0,1 п.п. (Финуслуги — по своему правилу,
+    см. test_finuslugi_*)."""
+    rows = dep.merge_deposits([_rec("banki", "Банк А", rate=a), _rec("sravni", "Банк А", rate=b)])
     assert len(rows) == 1
-    assert rows[0]["rate_mismatch"] is mismatch and rows[0]["rate"] == max(a, b)
+    assert rows[0]["rate_mismatch"] is mismatch and rows[0]["rate"] == a and rows[0]["via"] is None
 
 
 def test_merge_one_source_several_records_no_mismatch():
@@ -528,14 +531,15 @@ def test_merge_sravni_capitalized_with_nominal_source():
 
 
 def test_merge_conditions_amounts_rate_min():
-    """rate, rate_min, amount_min/amount_max — ведущей записи (Банки.ру), даже если у Финуслуг ставка выше
+    """rate, rate_min, amount_min/amount_max — ведущей записи (Банки.ру), даже если у Сравни ставка выше
     и границы сумм шире; условия — по приоритету Банки.ру, пустое значение — от следующего."""
     rows = dep.merge_deposits([
-        _rec("finuslugi", "Банк А", rate=0.15, rate_min=0.12, amount_min=10_000, amount_max=1_000_000,
+        _rec("sravni", "Банк А", rate=0.15, rate_min=0.12, amount_min=10_000, amount_max=1_000_000,
              payout="end", replenish=False, conditions=["Промо"]),
         _rec("banki", "Банк А", rate=0.14, rate_min=0.13, amount_min=50_000, amount_max=None,
              payout="monthly", replenish=None, conditions=["На новые деньги", "Промо"]),
     ])
+    assert len(rows) == 1
     r = rows[0]
     assert (r["rate"], r["rate_min"], r["amount_min"]) == (0.14, 0.13, 50_000)
     assert r["amount_max"] == 1_000_000        # у ведущей записи нет — первое известное у остальных
@@ -616,6 +620,10 @@ def _check_rows(rows, web_dir=None):
         assert r["capitalization"] in dep.CAP_PER_YEAR
         assert r["payout"] in (None, *dep.PAYOUTS)
         assert r["early_close"] in (None, "rate_kept", "reduced")
+        assert r["via"] in (None, "finuslugi"), (r["id"], r["via"])
+        if r["via"] == "finuslugi":
+            assert all(x["id"] == "finuslugi" for x in r["sources"] if x.get("rate_kind") != "effective"), r["id"]
+        assert r["id"].endswith("-finuslugi") <= (r["via"] == "finuslugi"), r["id"]
         if r["amount_min"] is not None and r["amount_max"] is not None:
             assert r["amount_min"] <= r["amount_max"], r["id"]
         for a in (r["amount_min"], r["amount_max"]):
@@ -990,14 +998,31 @@ def test_merge_same_capitalization_sravni_stays_nominal():
     assert all("rate_kind" not in s and "capitalization" not in s for s in r["sources"])
 
 
-def test_merge_capitalization_priority_finuslugi_over_sravni():
+def test_merge_capitalization_priority_banki_quarterly_over_sravni():
+    rows = dep.merge_deposits([
+        _rec("sravni", "Банк А", rate=0.15, capitalization="none"),
+        _rec("banki", "Банк А", rate=0.13, capitalization="quarterly", rate_min=0.11),
+    ])
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["rate"], r["rate_min"], r["capitalization"], r["rate_mismatch"]) == (0.13, 0.11, "quarterly", False)
+    assert {s["id"]: s.get("rate_kind") for s in r["sources"]} == {"sravni": "effective", "banki": None}
+
+
+def test_merge_finuslugi_other_capitalization_separate_from_sravni():
+    """Сравни без капитализации 15 % (прямая строка) + Финуслуги ежеквартально 13 %: капитализация разная —
+    Финуслуги отдельной строкой via finuslugi, в прямой строке их нет."""
     rows = dep.merge_deposits([
         _rec("sravni", "Банк А", rate=0.15, capitalization="none"),
         _rec("finuslugi", "Банк А", rate=0.13, capitalization="quarterly", rate_min=0.11),
     ])
-    r = rows[0]
-    assert (r["rate"], r["rate_min"], r["capitalization"], r["rate_mismatch"]) == (0.13, 0.11, "quarterly", False)
-    assert {s["id"]: s.get("rate_kind") for s in r["sources"]} == {"sravni": "effective", "finuslugi": None}
+    by = {r["id"]: r for r in rows}
+    assert set(by) == {"bank-a-start-91", "bank-a-start-91-finuslugi"}
+    d, f = by["bank-a-start-91"], by["bank-a-start-91-finuslugi"]
+    assert (d["rate"], d["capitalization"], d["via"], d["rate_mismatch"]) == (0.15, "none", None, False)
+    assert [s["id"] for s in d["sources"]] == ["sravni"]
+    assert (f["rate"], f["rate_min"], f["capitalization"], f["via"]) == (0.13, 0.11, "quarterly", "finuslugi")
+    assert [s["id"] for s in f["sources"]] == ["finuslugi"]
 
 
 def test_merge_rate_min_only_from_matching_capitalization():
@@ -1009,18 +1034,31 @@ def test_merge_rate_min_only_from_matching_capitalization():
 
 
 def test_merge_capitalization_conflict_between_nominal_sources():
-    """Банки.ру «ежемесячно» 10 % и Финуслуги «без капитализации» 20 %: rate — Банки.ру; ставка Финуслуг — в
-    sources[] со своей капитализацией (поле capitalization), в rate не входит, но даёт rate_mismatch."""
+    """Банки.ру «ежемесячно» 10 % и Финуслуги «без капитализации» 20 %: две строки — прямая (Банки.ру) и
+    via finuslugi; поле sources[].capitalization больше не возникает."""
     rows = dep.merge_deposits([
         _rec("banki", "Банк А", rate=0.10, capitalization="monthly"),
         _rec("finuslugi", "Банк А", rate=0.20, capitalization="none", rate_min=0.05, amount_min=1),
     ])
+    by = {r["id"]: r for r in rows}
+    d, f = by["bank-a-start-91"], by["bank-a-start-91-finuslugi"]
+    assert (d["capitalization"], d["rate"], d["rate_min"], d["rate_mismatch"], d["via"]) == ("monthly", 0.10, None, False, None)
+    assert [s["id"] for s in d["sources"]] == ["banki"]
+    assert (f["capitalization"], f["rate"], f["rate_min"], f["amount_min"], f["via"]) == ("none", 0.20, 0.05, 1, "finuslugi")
+    assert all("capitalization" not in s for r in rows for s in r["sources"])
+
+
+def test_merge_same_source_two_capitalizations_no_capitalization_mark():
+    """Две записи Банки.ру на один срок с разной капитализацией: строка одна (капитализация первой номинальной),
+    в sources[] — запись с выбранной капитализацией, без поля capitalization; одна площадка — не расхождение."""
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", rate=0.10, capitalization="monthly"),
+        _rec("banki", "Банк А", rate=0.12, capitalization="none"),
+    ])
     assert len(rows) == 1
     r = rows[0]
-    assert (r["capitalization"], r["rate"], r["rate_min"], r["rate_mismatch"]) == ("monthly", 0.10, None, True)
-    by = {s["id"]: s for s in r["sources"]}
-    assert by["finuslugi"]["capitalization"] == "none" and by["finuslugi"]["rate"] == 0.20
-    assert "capitalization" not in by["banki"]
+    assert (r["capitalization"], r["rate"], r["rate_mismatch"]) == ("monthly", 0.10, False)
+    assert r["sources"] == [{"id": "banki", "url": "https://banki.example/bank-a/start", "rate": 0.10}]
 
 
 def test_merge_capitalization_conflict_close_rates_no_mismatch():
@@ -1038,14 +1076,32 @@ def test_term_tolerance_constant():
 
 @pytest.mark.parametrize("t2,rows_n", [(181, 1), (182, 1), (184, 1), (185, 2), (178, 1), (177, 2)])
 def test_merge_neighbor_terms_tolerance(t2, rows_n):
+    """Банки.ру 181 + Сравни на соседнем сроке: в пределах 3 дней — одна строка, срок — от Банки.ру (приоритет)."""
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", term=181, rate=0.15),
+        _rec("sravni", "Банк А", term=t2, rate=0.15),
+    ])
+    assert len(rows) == rows_n
+    if rows_n == 1:
+        assert rows[0]["term_days"] == 181
+        assert [s["id"] for s in rows[0]["sources"]] == ["sravni", "banki"]
+
+
+@pytest.mark.parametrize("t2,rows_n", [(181, 1), (182, 1), (184, 1), (185, 2), (178, 1), (177, 2)])
+def test_merge_neighbor_terms_finuslugi_attached_to_direct(t2, rows_n):
+    """Финуслуги 181 + Сравни на соседнем сроке, ставки равны: Финуслуги прикрепляются к кластеру Сравни, срок
+    строки — от прямого источника (Сравни); дальше 3 дней — своя строка (единственный источник, без суффикса)."""
     rows = dep.merge_deposits([
         _rec("finuslugi", "Банк А", term=181, rate=0.15),
         _rec("sravni", "Банк А", term=t2, rate=0.15),
     ])
     assert len(rows) == rows_n
     if rows_n == 1:
-        assert rows[0]["term_days"] == 181                       # приоритет Финуслуг над Сравни
+        assert rows[0]["term_days"] == t2 and rows[0]["via"] is None
         assert [s["id"] for s in rows[0]["sources"]] == ["sravni", "finuslugi"]
+    else:
+        assert {(r["term_days"], r["via"]) for r in rows} == {(t2, None), (181, "finuslugi")}
+        assert not any(r["id"].endswith("-finuslugi") for r in rows)
 
 
 def test_merge_neighbor_terms_term_from_priority_source():
@@ -1342,13 +1398,30 @@ def test_merge_uralsib_like_lead_rate_and_mismatch():
 
 
 def test_merge_finuslugi_and_sravni_without_banki():
+    """Сравни 15,5 % + Финуслуги 15 % без Банки.ру: прямая строка — Сравни; Финуслуги отличаются на 0,5 п.п. —
+    отдельная строка со своими rate_min и суммами."""
     rows = dep.merge_deposits([
         _rec("sravni", "Банк А", rate=0.155, amount_min=1),
         _rec("finuslugi", "Банк А", rate=0.15, rate_min=0.14, amount_min=10_000, amount_max=3_000_000),
     ])
+    by = {r["id"]: r for r in rows}
+    d, f = by["bank-a-start-91"], by["bank-a-start-91-finuslugi"]
+    assert (d["rate"], d["amount_min"], d["rate_mismatch"], d["via"]) == (0.155, 1, False, None)
+    assert (f["rate"], f["rate_min"], f["amount_min"], f["amount_max"], f["via"]) == (0.15, 0.14, 10_000, 3_000_000, "finuslugi")
+
+
+def test_merge_finuslugi_and_sravni_close_rates_glued():
+    """Сравни 15,05 % + Финуслуги 15 % (≤ 0,1 п.п.): одна строка целиком от Сравни (ставка, суммы, rate_min),
+    Финуслуги — только ссылка в sources[]."""
+    rows = dep.merge_deposits([
+        _rec("sravni", "Банк А", rate=0.1505, amount_min=1),
+        _rec("finuslugi", "Банк А", rate=0.15, rate_min=0.14, amount_min=10_000, amount_max=3_000_000),
+    ])
+    assert len(rows) == 1
     r = rows[0]
-    assert (r["rate"], r["rate_min"], r["amount_min"], r["amount_max"]) == (0.15, 0.14, 10_000, 3_000_000)
-    assert r["rate_mismatch"] is True                            # 0,155 − 0,15 = 0,5 п.п.
+    assert (r["rate"], r["rate_min"], r["amount_min"], r["amount_max"]) == (0.1505, None, 1, None)
+    assert (r["rate_mismatch"], r["via"], r["id"]) == (False, None, "bank-a-start-91")
+    assert {s["id"]: s["rate"] for s in r["sources"]} == {"sravni": 0.1505, "finuslugi": 0.15}
 
 
 def test_merge_only_sravni_nominal():
@@ -1370,21 +1443,36 @@ def test_merge_one_platform_grid_rows_not_mismatch():
 
 
 def test_merge_conditions_from_selected_capitalization_first():
-    """Банки.ру (monthly) ведёт, у его записи условия не заполнены — они берутся из остальных по приоритету
-    (Финуслуги раньше Сравни)."""
+    """Банки.ру (monthly) ведёт, у его записи условия не заполнены — они берутся у остальных (Сравни без
+    капитализации: её ставка — эффективная, условия — годятся как запасные)."""
     rows = dep.merge_deposits([
-        _rec("finuslugi", "Банк А", rate=0.15, capitalization="none", payout="end", replenish=False,
+        _rec("sravni", "Банк А", rate=0.15, capitalization="none", payout="end", replenish=False,
              early_close="rate_kept", online=True),
-        _rec("sravni", "Банк А", rate=None, src_rate=0.16, capitalization=None, replenish=True, online=False),
         _rec("banki", "Банк А", rate=0.14, capitalization="monthly", payout=None, replenish=None,
              early_close=None, online=None),
     ])
+    assert len(rows) == 1
     r = rows[0]
     assert r["capitalization"] == "monthly" and r["rate"] == 0.14
-    # payout у записи с monthly нет -> из остальных по приоритету (Финуслуги)
-    assert r["payout"] == "end"
-    assert r["early_close"] == "rate_kept"
+    assert r["payout"] == "end" and r["early_close"] == "rate_kept"
     assert (r["replenish"], r["online"]) == (False, True)
+    assert {s["id"]: s.get("rate_kind") for s in r["sources"]} == {"sravni": "effective", "banki": None}
+
+
+def test_merge_glued_finuslugi_do_not_supply_conditions():
+    """Финуслуги той же капитализации в пределах 0,1 п.п. склеены, но условия строки — только от прямых источников:
+    пустые у Банки.ру берутся у Сравни, а не у Финуслуг."""
+    rows = dep.merge_deposits([
+        _rec("sravni", "Банк А", rate=0.15, capitalization="none", replenish=False, online=False),
+        _rec("finuslugi", "Банк А", rate=0.1405, capitalization="monthly", replenish=True, online=True,
+             conditions=["Промо"], new_clients_only=True),
+        _rec("banki", "Банк А", rate=0.14, capitalization="monthly", replenish=None, online=None),
+    ])
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["rate"], r["via"], r["rate_mismatch"]) == (0.14, None, False)
+    assert (r["replenish"], r["online"], r["new_clients_only"], r["conditions"]) == (False, False, None, [])
+    assert [s["id"] for s in r["sources"]] == ["sravni", "banki", "finuslugi"]
 
 
 def test_merge_conditions_prefer_compatible_record_over_priority():
@@ -1400,3 +1488,252 @@ def test_merge_conditions_prefer_compatible_record_over_priority():
     assert r["capitalization"] == "monthly" and r["rate"] == 0.15
     assert (r["replenish"], r["online"]) == (True, True)
     assert r["payout"] == "end"                 # у совместимой записи нет — первое известное у остальных
+
+
+
+# ================================================================ Финуслуги: склейка или отдельная строка (via)
+def _by_id(rows):
+    return {r["id"]: r for r in rows}
+
+
+@pytest.mark.parametrize("fu_rate", [0.15, 0.1495, 0.1505, 0.149, 0.151])
+def test_finuslugi_within_threshold_glued(fu_rate):
+    rows = dep.merge_deposits([_rec("banki", "Банк А", rate=0.15), _rec("finuslugi", "Банк А", rate=fu_rate)])
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["id"], r["via"], r["rate"], r["rate_mismatch"]) == ("bank-a-start-91", None, 0.15, False)
+    assert {x["id"]: x["rate"] for x in r["sources"]} == {"banki": 0.15, "finuslugi": fu_rate}
+
+
+@pytest.mark.parametrize("fu_rate", [0.1489, 0.1511, 0.2, 0.05])
+def test_finuslugi_beyond_threshold_separate_row(fu_rate):
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", rate=0.15, amount_min=10_000),
+        _rec("finuslugi", "Банк А", rate=fu_rate, amount_min=50_000, rate_min=0.01, conditions=["Промо"]),
+    ])
+    by = _by_id(rows)
+    assert list(by) == ["bank-a-start-91", "bank-a-start-91-finuslugi"]       # прямая строка — первой
+    d, f = by["bank-a-start-91"], by["bank-a-start-91-finuslugi"]
+    assert (d["via"], d["rate"], d["amount_min"], d["rate_min"], d["rate_mismatch"]) == (None, 0.15, 10_000, None, False)
+    assert [x["id"] for x in d["sources"]] == ["banki"] and d["conditions"] == []
+    assert (f["via"], f["rate"], f["amount_min"], f["rate_mismatch"]) == ("finuslugi", fu_rate, 50_000, False)
+    assert [x["id"] for x in f["sources"]] == ["finuslugi"] and f["conditions"] == ["Промо"]
+    assert f["name"] == d["name"] and f["term_days"] == d["term_days"] and f["bank"] == d["bank"]
+
+
+def test_finuslugi_other_capitalization_same_rate_separate():
+    rows = dep.merge_deposits([_rec("banki", "Банк А", rate=0.15, capitalization="none"),
+                               _rec("finuslugi", "Банк А", rate=0.15, capitalization="monthly")])
+    by = _by_id(rows)
+    assert by["bank-a-start-91"]["capitalization"] == "none" and by["bank-a-start-91"]["via"] is None
+    assert by["bank-a-start-91-finuslugi"]["capitalization"] == "monthly"
+    assert by["bank-a-start-91-finuslugi"]["via"] == "finuslugi"
+
+
+def test_finuslugi_two_records_one_glued_one_separate():
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", rate=0.15, capitalization="monthly"),
+        _rec("finuslugi", "Банк А", rate=0.1501, capitalization="monthly"),
+        _rec("finuslugi", "Банк А", rate=0.18, capitalization="none"),
+    ])
+    by = _by_id(rows)
+    assert [x["id"] for x in by["bank-a-start-91"]["sources"]] == ["banki", "finuslugi"]
+    f = by["bank-a-start-91-finuslugi"]
+    assert (f["rate"], f["capitalization"], f["via"]) == (0.18, "none", "finuslugi")
+
+
+def test_finuslugi_only_source_via_without_suffix():
+    rows = dep.merge_deposits([_rec("finuslugi", "Банк А", rate=0.15)])
+    assert [(r["id"], r["via"], r["rate"]) for r in rows] == [("bank-a-start-91", "finuslugi", 0.15)]
+    # Финуслуги + Сравни с капитализацией (ставка Сравни эффективная): Финуслуги — единственный номинальный источник
+    rows = dep.merge_deposits([_rec("finuslugi", "Банк А", rate=0.15, capitalization="monthly"),
+                               _rec("sravni", "Банк А", rate=None, src_rate=0.16, capitalization=None)])
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["id"], r["via"], r["rate"], r["capitalization"]) == ("bank-a-start-91", "finuslugi", 0.15, "monthly")
+    assert {x["id"]: x.get("rate_kind") for x in r["sources"]} == {"sravni": "effective", "finuslugi": None}
+
+
+def test_finuslugi_separate_row_with_neighbor_term_uses_own_term():
+    """Прямая строка Банки.ру 182 дня, Финуслуги 181 день и другая ставка: отдельная строка — со своим сроком
+    (контракт: id = slug(банк)-slug(вклад)-срок-finuslugi)."""
+    rows = dep.merge_deposits([_rec("banki", "Банк А", term=182, rate=0.15),
+                               _rec("finuslugi", "Банк А", term=181, rate=0.2)])
+    assert sorted(r["id"] for r in rows) == ["bank-a-start-181-finuslugi", "bank-a-start-182"]
+
+
+def test_no_finuslugi_via_null():
+    rows = dep.merge_deposits([_rec("banki", "Банк А"), _rec("sravni", "Банк Б")])
+    assert all(r["via"] is None for r in rows)
+
+
+def test_fixtures_via_values():
+    recs = [r for v in _fixture_records().values() for r in v]
+    rows = dep.merge_deposits(recs)
+    _check_rows(rows)
+    for r in rows:
+        ids = {x["id"] for x in r["sources"] if x.get("rate_kind") != "effective"}
+        assert r["via"] == ("finuslugi" if ids == {"finuslugi"} else None), (r["id"], ids)
+
+
+def test_public_via_contract():
+    d = _public()
+    rows = d["data"]
+    by_key: dict = {}
+    for r in rows:
+        assert r["via"] in (None, "finuslugi"), r["id"]
+        by_key.setdefault((r["bank"], dep.name_key(r["name"])), []).append(r)
+    for r in rows:
+        if r["id"].endswith("-finuslugi"):
+            assert r["via"] == "finuslugi", r["id"]
+            assert r["id"] == dep.default_id(r["bank"], r["name"], r["term_days"]) + "-finuslugi", r["id"]
+            assert [x["id"] for x in r["sources"] if x.get("rate_kind") != "effective"] == ["finuslugi"], r["id"]
+            twins = [x for x in by_key[(r["bank"], dep.name_key(r["name"]))]
+                     if x["via"] is None and abs(x["term_days"] - r["term_days"]) <= dep.TERM_TOLERANCE]
+            assert twins, f"{r['id']}: нет прямой строки того же вклада"
+            assert any(x["id"] == r["id"][:-len("-finuslugi")] for x in twins), r["id"]
+            assert all("finuslugi" not in {s["id"] for s in x["sources"]} for x in twins), r["id"]
+        elif r["via"] == "finuslugi":
+            assert {x["id"] for x in r["sources"] if x.get("rate_kind") != "effective"} == {"finuslugi"}, r["id"]
+        else:
+            fu = [x for x in r["sources"] if x["id"] == "finuslugi"]
+            assert all(abs(x["rate"] - r["rate"]) <= dep.MISMATCH + 1e-9 for x in fu), (r["id"], r["rate"], fu)
+            assert any(x["id"] != "finuslugi" and x.get("rate_kind") != "effective" for x in r["sources"]), r["id"]
+        assert all("capitalization" not in x for x in r["sources"]), r["id"]
+
+
+def _via_records(state):
+    state["records"]["banki"] += [
+        _rec("banki", "Банк Виа", name="Далеко", rate=0.15, license="7001"),
+        _rec("banki", "Банк Виа", name="Близко", rate=0.15, license="7001"),
+        _rec("banki", "Банк Виа", name="Капитал", rate=0.15, capitalization="monthly", license="7001"),
+    ]
+    state["records"]["finuslugi"] += [
+        _rec("finuslugi", "Банк Виа", name="Далеко", rate=0.2, license="7001"),
+        _rec("finuslugi", "Банк Виа", name="Близко", rate=0.1505, license="7001"),
+        _rec("finuslugi", "Банк Виа", name="Капитал", rate=0.15, capitalization="none", license="7001"),
+        _rec("finuslugi", "Банк Виа", name="Только платформа", rate=0.17, license="7001"),
+    ]
+    state["records"]["sravni"] += [_rec("sravni", "Банк Виа", name="Близко", rate=0.151, inn="7700000701")]
+
+
+@pytest.mark.parametrize("down", ["finuslugi", "banki", "sravni"])
+def test_collector_via_rows_restored_after_outage(collector, down):
+    state, run, path = collector
+    _via_records(state)
+    _, d1, _ = run()
+    via = {r["id"]: r["via"] for r in d1["data"] if r["bank"] == "Банк Виа"}
+    assert via == {"bank-via-blizko-91": None, "bank-via-daleko-91": None, "bank-via-daleko-91-finuslugi": "finuslugi",
+                   "bank-via-kapital-91": None, "bank-via-kapital-91-finuslugi": "finuslugi",
+                   "bank-via-tolko-platforma-91": "finuslugi"}, via
+    state["fail"] = {down}
+    _, d2, _ = run()
+    assert d2["data"] == d1["data"], [r["id"] for r in d2["data"] if r not in d1["data"]][:5]
+
+
+def test_collector_via_rows_all_down_file_unchanged(collector):
+    state, run, path = collector
+    _via_records(state)
+    run()
+    before = (path / "deposits.json").read_bytes()
+    state["fail"] = {"sravni", "banki", "finuslugi"}
+    code, d, _ = run()
+    assert code == 1 and (path / "deposits.json").read_bytes() == before
+    assert "bank-via-daleko-91-finuslugi" in {r["id"] for r in d["data"]}
+
+
+
+# ================================================================ Финуслуги: строка от прямых источников, прикрепление к кластеру
+def test_critic_example_1_promo_not_leaking_into_direct_row():
+    """Сравни 15,00 % без ограничений + Финуслуги 15,05 % промо на 10–50 тыс.: одна строка 0,15 без сумм,
+    без new_clients_only и промо-условий, via null, без расхождения; sources — Сравни и Финуслуги."""
+    rows = dep.merge_deposits([
+        _rec("sravni", "Банк А", rate=0.15),
+        _rec("finuslugi", "Банк А", rate=0.1505, amount_min=10_000, amount_max=50_000, new_clients_only=True,
+             conditions=["Промо для новых клиентов Финуслуг"]),
+    ])
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["rate"], r["amount_min"], r["amount_max"], r["new_clients_only"], r["conditions"]) == (0.15, None, None, None, [])
+    assert (r["via"], r["rate_mismatch"], r["id"]) == (None, False, "bank-a-start-91")
+    assert [s["id"] for s in r["sources"]] == ["sravni", "finuslugi"]
+
+
+def test_critic_example_2_neighbor_terms_no_duplicate():
+    """Банки.ру 181 дн. 14 % + Сравни 183 дн. 14 % + Финуслуги 179 дн. 12 %: прямая строка «…-181» [sravni, banki]
+    0,14 и «…-179-finuslugi» 0,12; Финуслуги не разрывают склейку прямых, дублей нет."""
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", term=181, rate=0.14),
+        _rec("sravni", "Банк А", term=183, rate=0.14),
+        _rec("finuslugi", "Банк А", term=179, rate=0.12),
+    ])
+    assert [(r["id"], r["rate"], r["via"], [s["id"] for s in r["sources"]]) for r in rows] == [
+        ("bank-a-start-179-finuslugi", 0.12, "finuslugi", ["finuslugi"]),
+        ("bank-a-start-181", 0.14, None, ["sravni", "banki"]),
+    ]
+
+
+def test_finuslugi_neighbor_term_close_rate_glued_term_from_direct():
+    rows = dep.merge_deposits([_rec("banki", "Банк А", term=181, rate=0.14),
+                               _rec("finuslugi", "Банк А", term=183, rate=0.1405)])
+    assert [(r["id"], r["term_days"], r["via"]) for r in rows] == [("bank-a-start-181", 181, None)]
+    assert {s["id"]: s["rate"] for s in rows[0]["sources"]} == {"banki": 0.14, "finuslugi": 0.1405}
+
+
+def test_finuslugi_in_banki_term_range_attached():
+    """Строка Банки.ру «120–134 дн.»: Финуслуги 130 дн. — в диапазоне, прикрепляются (хоть и дальше 3 дней)."""
+    banki = [r for r in dep.normalize_banki(ds.banki_rows(_fx("banki_list.json"))) if r["bank"] == "БыстроБанк"]
+    rows = dep.merge_deposits(banki + [_rec("finuslugi", "БыстроБанк", name="Отличный старт", term=130, rate=0.142,
+                                            license="1745")])
+    r120 = next(r for r in rows if r["term_days"] == 120)
+    assert [s["id"] for s in r120["sources"]] == ["banki", "finuslugi"] and r120["via"] is None
+    assert not any(r["term_days"] == 130 for r in rows)
+
+
+def test_two_finuslugi_neighbor_terms_close_rates_one_source_entry():
+    """Две записи Финуслуг на соседних сроках с близкими ставками — к одному кластеру; в sources[] одна запись
+    Финуслуг (с большей ставкой), строка — от Банки.ру."""
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", term=181, rate=0.14),
+        _rec("finuslugi", "Банк А", term=179, rate=0.1405),
+        _rec("finuslugi", "Банк А", term=182, rate=0.1401),
+    ])
+    assert len(rows) == 1
+    r = rows[0]
+    assert (r["term_days"], r["rate"], r["via"]) == (181, 0.14, None)
+    assert [(s["id"], s["rate"]) for s in r["sources"]] == [("banki", 0.14), ("finuslugi", 0.1405)]
+
+
+def test_two_finuslugi_neighbor_terms_one_close_one_far():
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", term=181, rate=0.14),
+        _rec("finuslugi", "Банк А", term=179, rate=0.1405),
+        _rec("finuslugi", "Банк А", term=182, rate=0.12),
+    ])
+    assert [(r["id"], r["rate"]) for r in rows] == [("bank-a-start-181", 0.14), ("bank-a-start-182-finuslugi", 0.12)]
+
+
+def test_two_finuslugi_neighbor_terms_both_far_not_lost():
+    """Две разные записи Финуслуг (179 дн. 12 % и 182 дн. 11 %) прикрепились к одному кластеру Банки.ру, обе
+    далеко по ставке. Это два предложения одного источника на разные сроки (как ЗЕНИТ 91/92 у Банки.ру):
+    должны остаться две строки via finuslugi, ни одно не должно пропасть."""
+    rows = dep.merge_deposits([
+        _rec("banki", "Банк А", term=181, rate=0.14),
+        _rec("finuslugi", "Банк А", term=179, rate=0.12),
+        _rec("finuslugi", "Банк А", term=182, rate=0.11),
+    ])
+    fu = {(r["term_days"], r["rate"]) for r in rows if r["via"] == "finuslugi"}
+    assert fu == {(179, 0.12), (182, 0.11)}, [(r["id"], r["rate"]) for r in rows]
+
+
+def test_glued_finuslugi_do_not_affect_mismatch():
+    rows = dep.merge_deposits([_rec("banki", "Банк А", rate=0.15), _rec("sravni", "Банк А", rate=0.1505),
+                               _rec("finuslugi", "Банк А", rate=0.1509)])
+    assert len(rows) == 1 and rows[0]["rate_mismatch"] is False and rows[0]["rate"] == 0.15
+    assert len(rows[0]["sources"]) == 3
+
+
+def test_finuslugi_without_cluster_own_row():
+    rows = dep.merge_deposits([_rec("banki", "Банк А", term=91, rate=0.15),
+                               _rec("finuslugi", "Банк А", term=181, rate=0.15)])
+    assert [(r["id"], r["via"]) for r in rows] == [("bank-a-start-91", None), ("bank-a-start-181", "finuslugi")]
