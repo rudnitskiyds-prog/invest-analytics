@@ -141,15 +141,28 @@ function article(box, d, slug) {
   document.title = `${p.title} — FinServ`;
   const body = h("div", { class: "post-body" });
   body.append(sanitize(p.body_html || ""));
+  const plates = body.querySelector(".clinic-plates");
+  if (plates && Array.isArray(p.illustrations)) {
+    for (const { file, label, credit } of p.illustrations) {
+      if (!/^[a-z0-9-]+\.webp$/.test(file)) continue;
+      plates.append(h("figure", {}, h("img", { src: `img/blog/${file}`, alt: label + " · иллюстрация фасада", loading: "lazy" }),
+        h("figcaption", {}, label, h("small", {}, credit))));
+    }
+  }
   const srcs = (p.sources || []).filter((s) => s?.title || s?.url).map((s) => [s, safeUrl(s.url)]);   // без url — текстом
   const figs = (p.figures || []).filter((f) => f?.label && f?.value);
   const near = (q, label) => q && h("a", { class: "blog-near", href: href(`/blog/${encodeURIComponent(q.slug)}`) }, h("small", {}, label), h("b", {}, q.title));
   const nav = [near(d.posts[i - 1], "← Предыдущая"), near(d.posts[i + 1], "Следующая →")].filter(Boolean);
   const h1 = h("h1", { tabindex: "-1" }, p.title);
-  put(box, h("article", { class: "post" }, back, meta(p), h1,
-    p.lead ? h("p", { class: "blog-lead" }, p.lead) : null,
-    figs.length ? h("dl", { class: "blog-figs" }, figs.map((f) => h("div", {}, h("dt", {}, f.label), h("dd", {}, f.value)))) : null,
-    coverEl(p, { eager: true, cls: "blog-art post-cover" }), body,
+  const facts = figs.length ? h("dl", { class: "blog-figs" }, figs.map((f) => h("div", {}, h("dt", {}, f.label), h("dd", {}, f.value)))) : null;
+  const cover = coverEl(p, { eager: true, cls: "blog-art post-cover" });
+  const title = h("header", { class: "post-heading" }, meta(p), h1, p.lead ? h("p", { class: "blog-lead" }, p.lead) : null);
+  const layout = p.layout || "dispatch";
+  const hero = h("div", { class: "post-opening" }, title, cover);
+  if (facts && ["workbook", "guide"].includes(layout)) {
+    body.querySelector("h2")?.after(facts);
+  }
+  put(box, h("article", { class: `post post-${layout}` }, back, hero, facts?.parentNode ? null : facts, body,
     srcs.length ? h("section", { class: "blog-sources", "aria-labelledby": "blog-src-h" }, h("h2", { id: "blog-src-h" }, "Первичные источники"),
       h("ul", {}, srcs.map(([s, u]) => h("li", {}, u ? h("a", { href: u, rel: "noopener noreferrer", target: "_blank" }, s.title || u) : (s.title || ""))))) : null,
     nav.length ? h("nav", { class: "blog-nav", "aria-label": "Соседние статьи" }, ...nav) : null));

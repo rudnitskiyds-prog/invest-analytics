@@ -99,3 +99,44 @@
 .post-body figure.comparison tbody th { color: var(--deep); border-left: 4px solid #427194; }
 .post-body figure.comparison tbody tr:nth-child(2) th { border-color: #8fa39c; }
 .post-body figure.comparison tbody tr:nth-child(3) th { border-color: #ebd3a0; }
+
+.post-opening { margin-bottom: 22px; }
+.post-heading h1 { text-wrap: balance; }
+.post-heading .blog-lead { max-width: 60ch; }
+.post-opening .post-cover { margin-bottom: 0; }
+.post-profile .post-opening, .post-dispatch .post-opening, .post-ledger .post-opening {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: center; gap: clamp(16px, 3vw, 32px);
+}
+.post-profile .post-cover { aspect-ratio: 4 / 5; }
+.post-profile .post-heading h1 { font-family: Georgia, serif; }
+.post-dispatch .post-cover { aspect-ratio: 1; border-radius: 50%; }
+.post-ledger .post-opening { grid-template-columns: minmax(0, 1fr) 150px; border-bottom: 2px solid var(--deep); padding-bottom: 16px; }
+.post-ledger .post-cover { aspect-ratio: 1; }
+.post-chronicle .post-cover { aspect-ratio: 4; }
+.post-workbook .post-opening { padding: clamp(18px, 4vw, 36px); background: var(--surface-2); border-radius: 16px; }
+.post-workbook .post-cover { aspect-ratio: 4.5; }
+.post-guide .post-opening { border-left: 5px solid var(--brand); padding-left: 20px; }
+.post-guide .post-cover { aspect-ratio: 4; max-width: 420px; }
+
+.post-body section[class^="reading-"] { margin: 24px 0; }
+.post-body section[class^="reading-"] ol { list-style: none; padding: 0; margin: 0; }
+.post-body section[class^="reading-"] li { margin: 0; }
+.post-body section[class^="reading-"] span { display: block; }
+.reading-path ol, .reading-choices ol, .clinic-plates { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 170px),1fr)); gap: 12px; }
+.reading-path li, .reading-choices li { padding: 15px; background: var(--surface-2); border-top: 3px solid var(--brand); border-radius: 8px; }
+.reading-path strong, .reading-ledger strong { font-size: 1.2em; font-variant-numeric: tabular-nums; }
+.reading-choices li { border-color: var(--border-strong); }
+.reading-ledger li { display: grid; grid-template-columns: minmax(105px, 1fr) 2fr; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.reading-timeline li { position: relative; border-left: 2px solid var(--border-strong); padding: 0 0 18px 20px; margin-left: 5px; }
+.reading-timeline li::before { content: ""; position: absolute; left: -6px; top: 8px; width: 10px; height: 10px; border-radius: 50%; background: var(--deep); }
+.clinic-plates figure { margin: 0; padding: 10px; }
+.clinic-plates img { display: block; height: 140px; width: 100%; object-fit: contain; background: white; }
+.clinic-plates figcaption { margin: 8px 0 0; }
+.clinic-plates small { display: block; color: var(--text-muted); font-weight: normal; }
+@media(max-width: 640px) {
+  .post-profile .post-opening, .post-dispatch .post-opening { grid-template-columns: 1fr; gap: 5px; }
+  .post-profile .post-cover, .post-dispatch .post-cover { aspect-ratio: 2.9; border-radius: 12px; }
+  .post-ledger .post-opening { display: block; }
+  .post-ledger .post-cover { aspect-ratio: 4; }
+}
