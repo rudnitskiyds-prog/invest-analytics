@@ -33,9 +33,10 @@ CROP_ASPECT = 1.7              # пропорции карточки катал�
 CROP_MAX_BYTES = 60_000
 SHEET_COLS = {"cover": 3, "literacy": 2}     # background-size: 300% / 200% auto → число колонок спрайта
 
-ALLOWED_TAGS = {"p", "h2", "h3", "h4", "ul", "ol", "li", "table", "thead", "tbody", "tr", "th", "td", "caption", "a",
+ALLOWED_TAGS = {"p", "section", "h2", "h3", "h4", "ul", "ol", "li", "table", "thead", "tbody", "tr", "th", "td", "caption", "a",
                 "strong", "em", "b", "i", "sup", "sub", "br", "blockquote", "figure", "figcaption", "span", "div"}
-ALLOWED_CLASSES = {"note", "num", "muted", "table-wrap", "comparison", "trend", "bars"}
+ALLOWED_CLASSES = {"note", "num", "muted", "table-wrap", "comparison", "trend", "bars", "clinic-plates",
+                   "reading-path", "reading-ledger", "reading-choices", "reading-timeline"}
 DROP_CONTENT = {"script", "style", "iframe", "object", "embed", "noscript", "template", "svg", "math", "head"}
 VOID = {"br", "hr", "img", "meta", "link", "input", "source", "wbr"}
 HREF_OK = re.compile(r"(https?://[^\s<>\"']+|#[\w\-]*)")

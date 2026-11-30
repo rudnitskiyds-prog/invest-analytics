@@ -123,14 +123,23 @@ def test_every_article_opens_without_errors(demo):
     for p in POSTS:
         page.evaluate("(h) => { location.hash = h; }", f"#/blog/{p['slug']}")
         page.wait_for_function("(t) => document.querySelector('#blog-root h1')?.textContent === t", arg=p["title"], timeout=TIMEOUT)
-        figure = page.locator(".post-body figure")
-        assert figure.locator("figcaption").inner_text().strip()
-        if p["slug"] == "life-insurance":
-            assert figure.locator("tbody tr").count() == 3
-        else:
-            assert figure.locator("canvas").evaluate("(c) => Chart.getChart(c).data.datasets[0].data.length") == figure.locator("tbody tr").count()
-            figure.locator("summary").click()
-            assert figure.locator("table").is_visible()
+        assert page.locator("article.post").evaluate("(el, layout) => el.classList.contains('post-' + layout)", p["layout"])
+        figures = page.locator(".post-body figure.bars, .post-body figure.trend, .post-body figure.comparison").all()
+        assert figures
+        for figure in figures:
+            assert figure.locator("figcaption").inner_text().strip()
+            if p["slug"] == "life-insurance":
+                assert figure.locator("tbody tr").count() == 3
+            else:
+                assert figure.locator("canvas").evaluate("(c) => Chart.getChart(c).data.datasets[0].data.length") == figure.locator("tbody tr").count()
+                figure.locator("summary").click()
+                assert figure.locator("table").is_visible()
+        if p["slug"] == "mdmg-2025":
+            images = page.locator(".clinic-plates img")
+            assert images.count() == 2
+            for img in images.all():
+                img.scroll_into_view_if_needed()
+                assert img.evaluate("async i => { await i.decode(); return i.naturalWidth > 0; }")
         assert page.locator(".post-body").inner_text().strip()
         assert "undefined" not in page.locator("#blog-root").inner_text() and "null" not in page.locator("#blog-root").inner_text()
     demo.check_clean()
