@@ -184,11 +184,12 @@ def test_daily_series_shape():
     f, i = load("SBMX"), load("MCFTR")
     ds = daily_series(f, i, "1M")
     n = len(ds["dates"])
-    assert n > 3 and n == len(ds["fund_nav100"]) == len(ds["index_nav100"]) == len(ds["td_daily"])
+    assert n > 3 and n == len(ds["fund_nav100"]) == len(ds["index_nav100"]) == len(ds["td_daily"]) == len(ds["fund_price"]) == len(ds["index_level"])
     assert ds["fund_nav100"][0] == ds["index_nav100"][0] == 100.0
     assert ds["td_daily"][0] == 0
+    assert ds["fund_price"][0] > 0 and ds["index_level"][0] > 0   # исходные значения для графика с двумя шкалами
     empty = daily_series(f.iloc[:0], i.iloc[:0])
-    assert empty == {"dates": [], "fund_nav100": [], "index_nav100": [], "td_daily": []}
+    assert empty == {"dates": [], "fund_nav100": [], "index_nav100": [], "td_daily": [], "fund_price": [], "index_level": []}
 
 
 # ---------- контракт public/data ----------
