@@ -147,6 +147,22 @@ function cbrCategory(c) {
   return 'Квазииндексный';
 }
 
+// УК: одно имя на компанию — без организационно-правовой формы, «УК», кавычек; бренды как у RusETFs
+const UK_ALIAS = {
+  'альфа-капитал': 'Альфа Капитал', 'атон-менеджмент': 'АТОН', 'ингосстрах - инвестиции': 'Ингосстрах',
+  'мкб инвестиции': 'МКБ', 'контрада капитал': 'Контрада', 'солид менеджмент': 'Солид', 'финам менеджмент': 'Финам',
+  'промсвязь': 'Промсвязь', 'рсхб управление активами': 'РСХБ', 'финстар капитал': 'Финстар', 'доходъ': 'ДоходЪ',
+  'ааа управление капиталом': 'ААА', 'ак барс капитал': 'АК БАРС', 'бкс': 'БКС', 'первая': 'Первая',
+  'доверительная': 'Доверительная', 'т-капитал': 'Т-Капитал', 'вим инвестиции': 'ВИМ Инвестиции', 'райффайзен': 'Райффайзен',
+};
+export function normUk(name) {
+  if (!name) return null;
+  let s = String(name).replace(/[«»"“”]/g, ' ').replace(/\((?:АО|ООО|ПАО)\)/g, ' ');
+  s = s.replace(/^\s*(?:ООО|АО|ЗАО|ОАО|ПАО)\s+/i, '').replace(/\s+(?:ООО|АО)\s*$/i, '');
+  s = s.replace(/^\s*(?:управляющая\s+компания|УК)\s+/i, '').replace(/\s+/g, ' ').trim();
+  return UK_ALIAS[s.toLowerCase()] || s;
+}
+
 function funds(stats, etfs, rus, trk, bench, cbr, aumf) {
   const aum = (aumf && aumf.funds) || {}; // СЧА биржевых фондов из ISS (iNAV CAPITALIZATION) — приоритетнее RusETFs
   const st = statsOf(stats, 'fund');
@@ -174,7 +190,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf) {
     const fee = num(r.commission_pct) !== null ? r.commission_pct : t && t.fixed_commission;
     return {
       secid, name: (t && t.name) || r.name || (st.get(secid) || {}).name || secid, ...logo(t),
-      issuer: r.issuer || null, asset_class: r.asset_class || null,
+      issuer: normUk(r.issuer || (c && c.uk)), asset_class: r.asset_class || null,
       isin, fund_type: (c && c.type) || 'Биржевой', ret_12m: c ? num(c.ret_12m) : null,
       strategy: b && CATEGORY[b.category] ? CATEGORY[b.category]
         : cbrCategory(c) || (r.active_management === true ? 'Активный' : r.active_management === false ? 'Пассивный'
@@ -192,7 +208,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf) {
     if (!c || c.status !== 'Сформирован' || (c.isin && seen.has(c.isin))) continue;
     rows.push({
       secid: c.isin || `ПДУ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true,
-      issuer: c.uk || null, asset_class: c.category || null, fund_type: c.type, strategy: cbrCategory(c),
+      issuer: normUk(c.uk), asset_class: c.category || null, fund_type: c.type, strategy: cbrCategory(c),
       commission: pct(c.fee_max_pct), aum_rub: null, ret_12m: num(c.ret_12m), td_1y: null, te_1y: null,
       ...risk(null),
     });
