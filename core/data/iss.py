@@ -298,16 +298,21 @@ def history(secid: str, start: str = "2000-01-01", end: Optional[str] = None,
 
 
 def index_history(secid: str, start: str = "2000-01-01", end: Optional[str] = None,
-                  engine: str = "stock", field: str = "CLOSE") -> pd.Series:
+                  engine: str = "stock", field: str = "CLOSE",
+                  tradingsession: Optional[int] = None) -> pd.Series:
     """Индексы: свечи ISS по многим индексам начинаются лишь с 2016 г., история — полная.
 
     engine — движок ISS: "stock" (индексы фондового рынка, по умолчанию) или "state"
     (архивные индексы гособлигаций ММВБ, напр. RGBEY — эффективная доходность рынка ОФЗ, режим GNDX).
     field — поле history: "CLOSE" (значение индекса, по умолчанию) или, напр., "YIELD"
-    (доходность к погашению индексов облигаций, % годовых). Пустые значения отбрасываются."""
+    (доходность к погашению индексов облигаций, % годовых). Пустые значения отбрасываются.
+    tradingsession — параметр ISS для iNAV фондов (борд INAV): 1 — значение за основную сессию,
+    2 (и умолчание ISS) — с учётом дополнительной; None — параметр не передаётся."""
     end = end or dt.date.today().isoformat()
-    df = _paged(f"/history/engines/{engine}/markets/index/securities/{secid}",
-                {"from": start, "till": end, "history.columns": f"TRADEDATE,{field}"},
+    params = {"from": start, "till": end, "history.columns": f"TRADEDATE,{field}"}
+    if tradingsession is not None:
+        params["tradingsession"] = tradingsession
+    df = _paged(f"/history/engines/{engine}/markets/index/securities/{secid}", params,
                 "history", ttl=_ttl_for(end))
     if df.empty or field not in df:
         return pd.Series(dtype=float, index=pd.DatetimeIndex([]))
