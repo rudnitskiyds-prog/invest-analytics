@@ -97,36 +97,19 @@ details.card > summary { cursor: pointer; }
 }
 
 /* Индексные фонды: TD и TE (funds-td.js) */
-.scr-views { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.scr-view { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 1px solid var(--border-strong); border-radius: 999px; color: var(--text-muted); text-decoration: none; font-weight: 600; background: var(--surface); }
-.scr-view:hover { color: var(--text); background: var(--surface-2); }
-.scr-view[aria-current="page"] { color: var(--on-brand); background: var(--brand-fill); border-color: var(--brand-fill); }
-.td-controls { grid-template-columns: minmax(0, 360px) auto; align-items: end; }
-.td-controls select, .td-controls .btn { min-height: 44px; height: 44px; }
-.td-controls .btn { padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; justify-content: center; }
-.td-controls .btn[aria-pressed="true"] { background: var(--brand-fill); border-color: var(--brand-fill); color: var(--on-brand); }
-.td-controls .field { display: grid; gap: 4px; font-size: 13px; color: var(--text-muted); }
-.td-controls select { width: 100%; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; }
-.td-sub { font-size: 13px; margin: 12px 0; }
-.td-detail { display: grid; gap: 16px; min-width: 0; }
-.td-detail > * { min-width: 0; margin: 0; }
-.td-card { margin: 0; min-width: 0; }
+/* Страница индексного фонда: блок «Следование за индексом» */
+.td-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
+.td-bar-label { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+.td-seg .seg-btn { min-height: 44px; min-width: 76px; }
+.td-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; margin: 0 0 16px; }
+.td-kpi .kpi-name { display: flex; align-items: center; gap: 4px; }
 .td-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.td-card .card-title { margin-bottom: 12px; }
-.td-h { margin: 24px 0 8px; }
-.td-periods th, .td-periods td, .td-summary .scr-table th, .td-summary .scr-table td { vertical-align: middle; }
-.td-periods tbody th { text-align: left; font-weight: 600; }
-.td-periods .td-group th { background: var(--surface-2); color: var(--text-muted); font-size: 12px; text-align: left; }
-.td-summary .scr-table tbody tr { cursor: pointer; }
-.td-summary .scr-table tr.td-flag > * { background: var(--brand-fill); }
-.td-summary .scr-table tr.td-flag > :first-child { box-shadow: inset 4px 0 0 var(--neg); }
-.td-note { margin-top: 24px; }
-.td-note p { margin: 0 0 8px; }
-@media (max-width: 720px) {
-  .td-charts { grid-template-columns: minmax(0, 1fr); }
-  .td-controls { grid-template-columns: minmax(0, 1fr); }
-}
-.td-pick { font: inherit; font-weight: 700; color: var(--brand-strong); background: none; border: 0; padding: 0 6px; min-height: 32px; cursor: pointer; text-decoration: underline; }
-.td-flag-mark { display: inline-block; margin-left: 4px; font-weight: 700; color: var(--neg-text); }
+.td-chart { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: grid; grid-template-rows: auto 1fr; }
+.td-chart-title { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-chart-note { font-size: 12.5px; margin: 8px 0 0; }
+.td-chart-note:empty { display: none; }
+.td-foot { font-size: 12.5px; margin: 14px 0 0; }
+@media (max-width: 900px) { .td-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .td-charts { grid-template-columns: minmax(0, 1fr); } .td-seg { display: flex; width: 100%; } .td-seg .seg-btn { flex: 1 1 auto; min-width: 0; } }
 /* Ячейки с логотипом (inline-flex) садились на базовую линию и стояли ниже центра строки */
 .scr-table :is(td, th) > :is(.scr-ticker, .scr-issuer, .dep-bank, .dep-name) { display: flex; }

@@ -42,7 +42,10 @@ export const COLUMNS = {
     ...ID,
     { key: 'issuer', label: 'Управляющая компания', type: 'text', group: 'Фонд' },
     { key: 'asset_class', label: 'Класс активов', type: 'text', group: 'Фонд' },
+    { key: 'strategy', label: 'Стратегия', type: 'text', group: 'Фонд' },
     { key: 'commission', label: 'Комиссия, % год.', type: 'pct', group: 'Фонд' },
+    { key: 'td_1y', label: 'TD за год', type: 'pct', group: 'Фонд' },
+    { key: 'te_1y', label: 'TE за год', type: 'pct', group: 'Фонд' },
     { key: 'aum_rub', label: 'СЧА', type: 'rub', group: 'Фонд' },
     ...RISK,
   ],
@@ -115,8 +118,10 @@ function stocks(stats, shares, fund) {
   });
 }
 
-function funds(stats, etfs, rus) {
+function funds(stats, etfs, rus, trk) {
   const st = statsOf(stats, 'fund');
+  // TD/TE индексных фондов (fund_tracking.json); фонд в этом файле со strategy=passive — индексный
+  const tr = new Map(((trk && trk.funds) || []).filter((f) => f && f.ticker).map((f) => [f.ticker, f]));
   const ti = byTicker(etfs);
   const ru = byTicker(rus);
   // биржевые фонды: из рейтинга и справочника T-Invest; RusETFs (в т. ч. ещё не торгуемые) — только обогащение
@@ -128,6 +133,10 @@ function funds(stats, etfs, rus) {
     return {
       secid, name: (t && t.name) || r.name || (st.get(secid) || {}).name || secid, ...logo(t),
       issuer: r.issuer || null, asset_class: r.asset_class || null,
+      strategy: tr.has(secid) && tr.get(secid).strategy === 'passive' ? 'Индексный'
+        : r.active_management === true ? 'Активный' : r.active_management === false ? 'Индексный' : null,
+      td_1y: num(((tr.get(secid) || {}).periods || {})['1Y'] && tr.get(secid).periods['1Y'].td_ann),
+      te_1y: num(((tr.get(secid) || {}).periods || {})['1Y'] && tr.get(secid).periods['1Y'].te_ann),
       commission: pct(fee), aum_rub: num(r.aum_rub),
       ...risk(st.get(secid)),
     };
@@ -160,9 +169,9 @@ export async function loadScreener(kind, { base, fetchImpl } = {}) {
     return { updated: (f && f.updated) || null, source: 'ISS MOEX', columns, rows: bonds(f) };
   }
   const names = kind === 'stocks' ? ['symbol_stats', 'tinvest_shares', 'fundamentals']
-    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds'];
-  const [stats, a, b] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
-  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b);
+    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking'];
+  const [stats, a, b, c] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
+  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c);
   const source = kind === 'stocks' ? 'ISS MOEX (расчёт FinServ), T-Invest API'
     : 'ISS MOEX (расчёт FinServ), RusETFs (rusetfs.com), T-Invest API';
   const updated = (stats && stats.updated) || (a && a.updated) || null;

@@ -16,6 +16,7 @@ import { attachSearch, classLabel } from "./search.js";
 import { riskFree } from "./riskfree.js";
 import { getSeries } from "./source.js";
 import { hint } from "./glossary.js";
+import { renderTracking } from "./funds-td.js";
 import * as S from "./state.js";
 import * as backtest from "./tab-backtest.js";
 
@@ -163,7 +164,7 @@ function skeleton(lines = 3) {
  */
 /** Термин глоссария для подсказки «?» у заголовка блока. */
 const BLOCK_TERM = { periods: "total_return", momentum: "momentum", rating: "rating", relative: "beta", riskret: "sharpe",
-  tail: "var_95", fund: "ter", divs: "dividend", coupons: "coupon", drawdowns: "max_drawdown", vol: "volatility", bond: "ytm" };
+  tail: "var_95", fund: "ter", tracking: "td", divs: "dividend", coupons: "coupon", drawdowns: "max_drawdown", vol: "volatility", bond: "ytm" };
 
 function block(container, { id, title, sub = "" }, fn) {
   const body = h("div", { class: "blk-body" }, skeleton(id === "chart" ? 6 : 3));
@@ -669,6 +670,10 @@ function buildBlocks(root, ctx) {
         src);
     });
   }
+
+  // Следование за индексом — только для индексных фондов из fund_tracking.json (иначе блок убирается);
+  // не зависит от справки ISS: тикер ищется прямо в файле
+  block(root, { id: "tracking", title: "Следование за индексом: TD и TE" }, (body, live, setSub) => renderTracking(body, t, setSub));
 
   // Дивиденды / купоны
   if (cls === "share") {

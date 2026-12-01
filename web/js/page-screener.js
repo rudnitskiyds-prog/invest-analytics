@@ -8,7 +8,6 @@ import { csvNum, fmtDate, fmtDateTime, fmtNum, fmtPct, parseNum } from "./format
 import { hint, TERMS } from "./glossary.js";
 import { assetBadge, loadLogos } from "./logo.js";
 import { href, parseHash, setQuery, symbolHref } from "./router.js";
-import { renderFundsTd } from "./funds-td.js";
 import { filterRows, loadScreener, sortRows } from "../lib/screener.js";
 
 const KINDS = { stocks: "Акции", funds: "Фонды", bonds: "Облигации" };
@@ -41,6 +40,7 @@ const FILTERS = {
   ],
   funds: [
     { id: "cls", type: "select", keys: ["asset_class"], label: "Класс активов" },
+    { id: "strat", type: "select", keys: ["strategy"], label: "Стратегия" },
     { id: "uk", type: "select", keys: ["issuer", "management_company"], label: "УК" },
     { id: "fee", type: "max", keys: ["fee", "commission", "commission_pct"], label: "Комиссия до, %" },
   ],
@@ -147,22 +147,14 @@ function load(kind) {
   return cache.get(kind);
 }
 
-/** Переключатель видов раздела «Фонды»: обычный скринер / TD и TE индексных фондов. */
-const fundsViews = (view) => h("nav", { class: "scr-views", "aria-label": "Вид раздела" },
-  [["", "Скринер фондов"], ["td", "Индексные фонды: TD и TE"]].map(([v, label]) =>
-    h("a", { href: href("/screener/funds", v ? { view: v } : null), class: "scr-view", "aria-current": v === view ? "page" : null }, label)));
-
 async function render(kind) {
   const my = ++seq;
-  const view = parseHash().query.get("view") === "td" ? "td" : "";
   const body = h("div", { class: "scr-body" }, skeleton());
   put(root,
     h("div", { class: "panel-head" },
       h("h2", {}, "Скринеры"),
       screenerTabs(kind)),
-    kind === "funds" ? fundsViews(view) : null,
     body);
-  if (kind === "funds" && view === "td") { renderFundsTd(body); return; }
   let data;
   try {
     [data] = await Promise.all([load(kind), loadLogos(kind === "bonds")]);
@@ -357,7 +349,9 @@ function renderResults() {
       ? h("th", { scope: "row", class: "scr-first" },
         h("a", { href: symbolHref(r.secid), class: "scr-ticker" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid)))
       : h("td", { class: [c.type !== "text" ? "num" : "", c.type === "pct" && /cagr|ret|yield|ytd/.test(c.key) ? signClass(r[c.key]) : ""].filter(Boolean).join(" ") || null },
-        c.key === "issuer" && r.issuer
+        c.key === "strategy" && r.strategy
+          ? h("span", { class: `badge ${r.strategy === "Индексный" ? "badge-brand" : "badge-sand"}` }, r.strategy)
+          : c.key === "issuer" && r.issuer
           ? h("span", { class: "scr-issuer" }, assetBadge(r.secid, 20, "fund"), h("span", {}, r.issuer))   // логотип УК — бренд ETF
           : fmtCell(c.type, r[c.key]))))))))));
   put(st.els.pager, pages > 1 ? [
