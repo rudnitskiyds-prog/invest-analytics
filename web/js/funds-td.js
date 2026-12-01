@@ -41,7 +41,8 @@ function slice(s, p) {
   }
   const cut = (a) => a.slice(i0);
   const re = (a) => { const b = cut(a); return b.map((v) => (isNum(v) && isNum(b[0]) && b[0] ? (v / b[0]) * 100 : null)); };
-  return { dates: cut(s.dates), fund: re(s.fund_nav100), index: re(s.index_nav100), td: cut(s.td_daily).map((v) => (isNum(v) ? v : null)) };
+  const raw = Array.isArray(s.fund_price) && Array.isArray(s.index_level);   // новые данные: исходные цена и уровень индекса
+  return { dates: cut(s.dates), raw, fund: raw ? cut(s.fund_price) : re(s.fund_nav100), index: raw ? cut(s.index_level) : re(s.index_nav100), td: cut(s.td_daily).map((v) => (isNum(v) ? v : null)) };
 }
 
 const card = (name, value, sub, term) => h("div", { class: "kpi td-kpi" },
@@ -66,7 +67,7 @@ export async function renderTracking(body, ticker, setSub) {
 
   const seg = h("div", { class: "seg td-seg", role: "group", "aria-label": "Период" });
   const kpis = h("div", { class: "kpis td-kpis" });
-  const c1 = h("canvas", { "aria-label": "Фонд и индекс, база 100" });
+  const c1 = h("canvas", { "aria-label": "Расчётная цена пая и значение индекса на двух шкалах" });
   const c2 = h("canvas", { "aria-label": "Разность дневных доходностей фонда и индекса" });
   const chartNote = h("p", { class: "muted td-chart-note" });
 
@@ -92,7 +93,11 @@ export async function renderTracking(body, ticker, setSub) {
 
     const s = slice(f.series, cur === "all" ? null : cur);
     if (!s) return;
-    lineChart(c1, {
+    // график от 100 уже есть в блоке «Динамика» выше — здесь цена пая и индекс по двум шкалам
+    lineChart(c1, s.raw ? {
+      series: [{ name: `${f.ticker}, ₽ (слева)`, dates: s.dates, values: s.fund }, { name: `${f.index_code || "Индекс"}, пункты (справа)`, dates: s.dates, values: s.index, axis: "right", color: "#E39A92" }],
+      yTitle: "Расчётная цена пая, ₽", yFormat: "price", y2Title: "Значение индекса", y2Format: "num",
+    } : {
       series: [{ name: f.ticker, dates: s.dates, values: s.fund }, { name: f.index_code || "Индекс", dates: s.dates, values: s.index, bench: true }],
       yTitle: "База 100", yFormat: "num",
     });
@@ -107,7 +112,7 @@ export async function renderTracking(body, ticker, setSub) {
     f.quality_note ? notice("warn", f.quality_note) : null,
     kpis,
     h("div", { class: "td-charts" },
-      h("div", { class: "td-chart" }, h("h4", { class: "td-chart-title" }, "Фонд и индекс, база 100"), h("div", { class: "chart-box short" }, c1)),
+      h("div", { class: "td-chart" }, h("h4", { class: "td-chart-title" }, "Цена пая и индекс (две шкалы)"), h("div", { class: "chart-box short" }, c1)),
       h("div", { class: "td-chart" }, h("h4", { class: "td-chart-title" }, "Разность дневных доходностей, %"), h("div", { class: "chart-box short" }, c2))),
     chartNote,
     h("p", { class: "muted td-foot" },
