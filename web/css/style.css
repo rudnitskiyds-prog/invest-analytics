@@ -917,9 +917,13 @@ table .btn, table .btn-sm, .budget-row-actions .btn, .budget-row-actions button 
 #bt-strategies.check-list { display: grid; grid-auto-rows: 1fr; }
 
 /* Готовые портфели: кольцо состава, цветная полоса у выбранного (цвет = линия на графике), галочки единого синего */
-#bt-strategies .check { position: relative; overflow: hidden; align-items: center; gap: 14px; padding: 10px 14px 10px 16px; border-radius: 14px; }
+#bt-strategies .check { position: relative; overflow: hidden; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 14px; }
 #bt-strategies .check input { margin: 0; accent-color: var(--brand-strong); width: 18px; height: 18px; flex: none; }
-#bt-strategies .check.is-on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--pc); }
+#bt-strategies .check.is-on { border-color: var(--pc); }
+.line-key { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); opacity: .35; }
+.line-key i { display: block; width: 26px; border-top: 3px solid var(--pc); border-radius: 2px; }
+.check.is-on .line-key { opacity: 1; }
+@media (max-width: 560px) { .line-key { font-size: 0; gap: 0; } }
 #bt-strategies .check-body { gap: 4px; flex: 1; }
 #bt-strategies .check-title { font-size: 15px; font-weight: 700; color: var(--text); }
 .comp-ring { flex: none; display: block; width: 52px; height: 52px; }

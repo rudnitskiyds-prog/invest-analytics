@@ -145,8 +145,9 @@ export function init() {
         h("span", { class: "check-body" },
           h("span", { class: "check-title" }, name),
           compositionLegend(s.weights)),
+        h("span", { class: "line-key" }, h("i", { "aria-hidden": "true" }), "на графике"),
       );
-      label.style.setProperty("--pc", colorOf(name));  // тот же цвет, что у линии портфеля на графике
+      label.style.setProperty("--pc", colorOf(name));  // образец линии справа — цвет линии портфеля на графике
       const mark = () => label.classList.toggle("is-on", box.checked);
       box.addEventListener("change", mark);
       mark();
