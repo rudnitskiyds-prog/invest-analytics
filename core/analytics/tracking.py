@@ -125,9 +125,11 @@ def daily_series(fund_close: pd.Series, index_close: pd.Series, period: str = "1
     td_daily[0] = 0 (базовая дата). Округление — до 4 знаков."""
     w = period_window(common_prices(fund_close, index_close), period)
     if w.empty:
-        return {"dates": [], "fund_nav100": [], "index_nav100": [], "td_daily": []}
+        return {"dates": [], "fund_nav100": [], "index_nav100": [], "td_daily": [], "fund_price": [], "index_level": []}
     nav = w / w.iloc[0] * 100
     r = w.pct_change().fillna(0)
     return {"dates": [d.strftime("%Y-%m-%d") for d in w.index],
             "fund_nav100": nav["fund"].round(4).tolist(), "index_nav100": nav["index"].round(4).tolist(),
-            "td_daily": (r["fund"] - r["index"]).round(4).tolist()}
+            "td_daily": (r["fund"] - r["index"]).round(4).tolist(),
+            # исходные значения для графика с двумя шкалами: расчётная цена пая (₽) и уровень индекса (пункты)
+            "fund_price": w["fund"].round(4).tolist(), "index_level": w["index"].round(2).tolist()}

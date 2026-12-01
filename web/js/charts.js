@@ -143,7 +143,7 @@ export function priceDigits(v) {
  * series: [{name, dates, values, bench?, color?}] — общий календарь строится объединением дат.
  * yFormat: rub | pct | num; yTitle — с единицами («Стоимость, млн ₽»).
  */
-export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false, fill = false, xDays = false }) {
+export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false, fill = false, xDays = false, y2Title = null, y2Format = "num" }) {
   const all = new Set();
   series.forEach((s) => s.dates.forEach((d) => all.add(d)));
   const labels = [...all].sort();
@@ -166,6 +166,7 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
         spanGaps: true,
         tension: 0,
         fill: fill && !s.bench ? "origin" : false,
+        yAxisID: s.axis === "right" ? "y2" : "y",   // вторая шкала справа (series[].axis = "right")
       };
     });
     const narrow = window.innerWidth < 600;
@@ -174,7 +175,7 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
     opts.interaction = { mode: "index", intersect: false };
     opts.plugins.tooltip.callbacks = {
       title: (items) => fmtDate(items[0]?.label),
-      label: (it) => ` ${it.dataset.label}: ${fmt.tip(it.parsed.y)}`,
+      label: (it) => ` ${it.dataset.label}: ${(it.dataset.yAxisID === "y2" ? Y_FORMATS[y2Format] : fmt).tip(it.parsed.y)}`,
     };
     opts.scales = {
       x: {
@@ -215,6 +216,13 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
         },
       },
     };
+    if (series.some((s) => s.axis === "right")) {
+      const f2 = Y_FORMATS[y2Format];
+      opts.scales.y2 = {
+        type: "linear", position: "right", title: axisTitle(y2Title, t), grid: { display: false }, border: { display: false },
+        ticks: { color: t.muted, maxTicksLimit: 8, callback: (v) => f2.tick(Number(v)) },
+      };
+    }
     return { type: "line", data: { labels, datasets }, options: opts };
   });
 }
