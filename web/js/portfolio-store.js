@@ -8,6 +8,7 @@ export const STORE_KEY = "finserv.portfolio.v1";
 export const TX_FIELDS = ["date", "type", "secid", "qty", "price", "amount", "fee", "note"];
 const TYPES = ["BUY", "SELL", "DIVIDEND", "COUPON", "DEPOSIT", "WITHDRAW", "FEE", "TAX"];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const budgetId = (id) => typeof id === "string" && /^[\da-f-]{36}$/.test(id);
 
 const empty = () => ({ version: 1, nextId: 1, portfolios: [], transactions: [] });
 let state = empty();
@@ -41,6 +42,7 @@ export function normalize(raw) {
     };
   });
   const txIds = new Set();
+  const budgetIds = new Set();
   const transactions = raw.transactions.map((t, i) => {
     const where = `Операция №${i + 1}`;
     if (!t || !Number.isInteger(t.id) || t.id < 1 || txIds.has(t.id)) throw new UserError(`${where}: неверный или повторяющийся id.`);
@@ -48,9 +50,13 @@ export function normalize(raw) {
     if (!ISO.test(String(t.date))) throw new UserError(`${where}: дата «${t.date}» — нужен формат ГГГГ-ММ-ДД.`);
     if (!TYPES.includes(t.type)) throw new UserError(`${where}: неизвестный тип «${t.type}».`);
     txIds.add(t.id);
+    const linked = t.type === "DEPOSIT" && budgetId(t.budgetIncomeId) && num(t.amount) > 0;
+    if (linked && budgetIds.has(t.budgetIncomeId)) throw new UserError(`${where}: пополнение из бюджета встречается дважды.`);
+    if (linked) budgetIds.add(t.budgetIncomeId);
     return {
       id: t.id, portfolio_id: t.portfolio_id, date: String(t.date), type: t.type, secid: t.secid ? String(t.secid).toUpperCase() : null,
       qty: num(t.qty), price: num(t.price), amount: num(t.amount), fee: num(t.fee), note: t.note ? String(t.note) : "",
+      ...(linked ? { budgetIncomeId: t.budgetIncomeId } : {}),
     };
   });
   const nextId = Math.max(num(raw.nextId, 1), 1 + [...ids, ...txIds].reduce((a, x) => Math.max(a, x), 0));
@@ -144,6 +150,41 @@ export const store = {
     return copy(state.transactions.filter((t) => t.portfolio_id === pid).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id)));
   },
 
+  budgetDeposits() {
+    load();
+    return state.transactions.filter((t) => t.budgetIncomeId).map((t) => ({
+      incomeId: t.budgetIncomeId, portfolioId: t.portfolio_id,
+      date: t.date, amount: Math.round(t.amount * 100), name: find(t.portfolio_id)?.name ?? "",
+    }));
+  },
+
+  /** Одна связанная запись на доход: её можно исправить или удалить без второго списания. */
+  setBudgetDeposit(income, deposit) {
+    load();
+    if (!persistent || warning) throw new UserError("Сохранение портфеля недоступно. Проверьте данные в разделе «Мой портфель».");
+    if (!budgetId(income.id) || income.kind !== "income") throw new UserError("Выберите операцию дохода.");
+    const old = state.transactions.find((t) => t.budgetIncomeId === income.id);
+    const transactions = state.transactions.filter((t) => t.budgetIncomeId !== income.id);
+    if (deposit) {
+      if (!find(deposit.portfolioId)) throw new UserError("Портфель не найден.");
+      if (!Number.isSafeInteger(deposit.amount) || deposit.amount <= 0 || deposit.amount > income.amount) {
+        throw new UserError("Сумма пополнения должна быть положительной и не больше дохода.");
+      }
+      if (!ISO.test(deposit.date) || deposit.date < income.date) throw new UserError("Пополнение нельзя датировать раньше дохода.");
+      const tx = this._tx(deposit.portfolioId, {
+        type: "DEPOSIT", date: deposit.date, amount: deposit.amount / 100, note: "Из бюджета",
+      });
+      transactions.push({ ...tx, id: old?.id ?? state.nextId, budgetIncomeId: income.id });
+    }
+    const next = { ...state, transactions, nextId: state.nextId + (deposit && !old ? 1 : 0) };
+    const value = JSON.stringify(next);
+    // Бюджет читает сохранённое пополнение. При сбое записи обе страницы видят прежнюю сумму.
+    try { localStorage.setItem(STORE_KEY, value); } catch { throw new UserError("Браузер не сохранил пополнение портфеля."); }
+    state = next;
+    lastRaw = value;
+    for (const fn of listeners) fn();
+  },
+
   _tx(pid, t) {
     const type = String(t.type ?? "").toUpperCase();
     const qty = num(t.qty);
@@ -213,7 +254,11 @@ export const store = {
           map.set(p.id, id);
         }
       }
-      for (const t of inc.transactions) state.transactions.push({ ...t, id: state.nextId++, portfolio_id: map.get(t.portfolio_id) });
+      const linked = new Set(state.transactions.map((t) => t.budgetIncomeId).filter(Boolean));
+      for (const t of inc.transactions) {
+        if (linked.has(t.budgetIncomeId)) continue;
+        state.transactions.push({ ...t, id: state.nextId++, portfolio_id: map.get(t.portfolio_id) });
+      }
     }
     save();
     return inc.transactions.length;
