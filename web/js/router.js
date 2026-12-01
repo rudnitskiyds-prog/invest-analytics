@@ -28,7 +28,8 @@ export const ROUTES = [
   { re: /^\/portfolios\/lazy$/, page: "portfolios", panel: "portfolios", nav: "portfolios", title: "Портфели" },
   { re: /^\/blog(?:\/([^/]+))?$/, page: "blog", panel: "blog", nav: "blog", title: (m) => (m[1] ? "Статья" : "Блог") },
   { re: /^\/learn$/, redirect: "/blog", page: "blog", panel: "blog", nav: "blog", title: "Блог" },
-  { re: /^\/(simulator|budget)$/, page: "stub", panel: "stub", nav: null, title: (m) => ({ simulator: "Симулятор инвестиций", budget: "Учёт расходов" })[m[1]] },
+  { re: /^\/budget$/, page: "budget", panel: "budget", nav: "budget", title: "Учёт расходов" },
+  { re: /^\/simulator$/, page: "stub", panel: "stub", nav: null, title: "Симулятор инвестиций" },
   { re: /^\/portfolio\/([^/]+)$/, page: "portfolios", panel: "portfolios", nav: "portfolios", title: "Портфель" },
 ];
 

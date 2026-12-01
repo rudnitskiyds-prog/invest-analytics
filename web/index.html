@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/screens.css">
   <link rel="stylesheet" href="css/indices.css">
   <link rel="stylesheet" href="css/myportfolio.css">
+  <link rel="stylesheet" href="css/budget.css">
   <link rel="stylesheet" href="css/npf.css">
   <link rel="stylesheet" href="css/home.css">
   <link rel="stylesheet" href="css/blog.css">
@@ -44,6 +45,7 @@
             <li><a href="#/compare">Сравнение бумаг</a></li>
             <li><a href="#/tools/frontier">Граница Марковица</a></li>
             <li><a href="#/tools/metrics">Коэффициенты бумаги</a></li>
+            <li><a href="#/budget" data-nav="budget">Учёт расходов</a></li>
             <li><a href="#/tools">Все инструменты</a></li>
           </ul>
         </li>
@@ -199,9 +201,8 @@
         </a></li>
         <li><a class="cv" href="#/budget">
           <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-budget.jpg" srcset="img/promo/nx-budget-800.jpg 800w, img/promo/nx-budget.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
-          <span class="badge-soon cv-soon">Скоро</span>
           <span class="cv-t"><b>Учёт расходов</b><i class="cv-arr" aria-hidden="true">↗</i></span>
-          <span class="cv-d">Личный бюджет рядом с портфелем: сколько откладывать каждый месяц.</span>
+          <span class="cv-d">Доходы, расходы и лимиты. Пополнения портфеля из бюджета.</span>
         </a></li>
     </ul>
   </section>
@@ -295,6 +296,7 @@
   <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/screener/stocks">Скринеры</a> <span aria-hidden="true">›</span> <span id="scr-crumb" aria-current="page">Акции</span></nav>
 <div id="screener-root"></div></section>
 <section class="panel" id="panel-my" hidden><div id="my-root"></div></section>
+<section class="panel" id="panel-budget" aria-labelledby="budget-title" hidden><div id="budget-root"></div></section>
 <section class="panel" id="panel-rebalance" hidden><div id="rebalance-root"></div></section>
 <section class="panel" id="panel-deposits" hidden>
   <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/screener/stocks">Скринеры</a> <span aria-hidden="true">›</span> <span aria-current="page">Вклады</span></nav>

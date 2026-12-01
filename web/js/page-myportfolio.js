@@ -210,8 +210,9 @@ function render(root, my, state, example, msg) {
   const meta = h("p", { class: "my-meta", "aria-live": "polite" }, pfs.length ? "Считаю…" : "");
   const head = h("div", { class: "panel-head my-head" },
     h("div", { class: "my-head-title" }, h("h2", {}, "Мой портфель"), meta),
-    pfs.length ? h("div", { class: "my-head-tools" }, picker(pfs, ids, example),
-      example ? null : h("a", { class: "btn btn-sm", href: href("/my", { example: 1 }) }, "Посмотреть пример")) : null);
+    h("div", { class: "my-head-tools" }, pfs.length ? picker(pfs, ids, example) : null,
+      example || !pfs.length ? null : h("a", { class: "btn btn-sm", href: href("/my", { example: 1 }) }, "Посмотреть пример"),
+      h("a", { class: "btn btn-sm", href: "#/budget" }, "Учёт расходов")));
 
   if (!pfs.length) {
     put(root, head, ...storageNote(), msg, emptyPage());

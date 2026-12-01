@@ -305,14 +305,14 @@ export function valueHistory(tx, prices, { valuations } = {}) {
 }
 
 // ------------------------------------------------------------------ CSV
-function parseNumber(s) {
+export function parseNumber(s) {
   let t = String(s).replace(/[\s ]/g, '');
   if (t.includes(',') && t.includes('.')) t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
   else t = t.replace(',', '.');
   return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t) ? Number(t) : NaN;
 }
 
-function splitCsv(text, delim) {
+export function splitCsv(text, delim, { strict = false } = {}) {
   const rows = [];
   let row = [], f = '', q = false, line = 1, startLine = 1;
   const push = () => { row.push(f); f = ''; };
@@ -327,6 +327,7 @@ function splitCsv(text, delim) {
     else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; line++; end(); startLine = line; }
     else f += ch;
   }
+  if (strict && q) throw new Error('В CSV есть незакрытая кавычка.');
   if (f !== '' || row.length) end();
   return rows;
 }

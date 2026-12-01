@@ -17,6 +17,7 @@ export const ASSET_CLASSES = {
 };
 const TYPES = ["BUY", "SELL", "DIVIDEND", "COUPON", "INCOME", "DEPOSIT", "WITHDRAW", "FEE", "TAX"];
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const budgetId = (id) => typeof id === "string" && /^[\da-f-]{36}$/.test(id);
 
 const empty = () => ({ version: 2, nextId: 1, portfolios: [], assets: [], valuations: [], transactions: [] });
 let state = empty();
@@ -98,6 +99,7 @@ export function normalize(raw) {
   const valuations = valuations0.filter((v) => byAD.get(`${v.asset_id}|${v.date}`) === v);
   allIds.push(...valIds);
   const txIds = new Set();
+  const budgetIds = new Set();
   const transactions = raw.transactions.map((t, i) => {
     const where = `Операция №${i + 1}`;
     if (!t || !Number.isInteger(t.id) || t.id < 1 || txIds.has(t.id)) throw new UserError(`${where}: неверный или повторяющийся id.`);
@@ -111,9 +113,13 @@ export function normalize(raw) {
       if (assetPf.get(assetId) !== t.portfolio_id) throw new UserError(`${where}: актива с id ${assetId} нет в этом портфеле.`);
     }
     txIds.add(t.id);
+    const linked = t.type === "DEPOSIT" && budgetId(t.budgetIncomeId) && num(t.amount) > 0;
+    if (linked && budgetIds.has(t.budgetIncomeId)) throw new UserError(`${where}: пополнение из бюджета встречается дважды.`);
+    if (linked) budgetIds.add(t.budgetIncomeId);
     return {
       id: t.id, portfolio_id: t.portfolio_id, date: String(t.date), type: t.type, secid, asset_id: assetId,
       qty: num(t.qty), price: num(t.price), amount: num(t.amount), fee: num(t.fee), note: t.note ? String(t.note) : "",
+      ...(linked ? { budgetIncomeId: t.budgetIncomeId } : {}),
     };
   });
   allIds.push(...txIds);
@@ -274,10 +280,14 @@ function appendState(inc, { byName }) {
     if (state.valuations.some((q) => q.asset_id === aid && q.date === v.date)) continue;   // своя оценка на ту же дату важнее
     state.valuations.push({ ...v, id: state.nextId++, asset_id: aid });
   }
+  // пополнение из бюджета с тем же budgetIncomeId уже есть — не дублируем (одна связанная запись на доход)
+  const linked = new Set(state.transactions.map((t) => t.budgetIncomeId).filter(Boolean));
+  let skipped = 0;
   for (const t of inc.transactions) {
+    if (t.budgetIncomeId && linked.has(t.budgetIncomeId)) { skipped++; continue; }
     state.transactions.push({ ...t, id: state.nextId++, portfolio_id: pMap.get(t.portfolio_id), asset_id: t.asset_id == null ? null : aMap.get(t.asset_id) });
   }
-  return { portfolioIds: newP, txCount: inc.transactions.length };
+  return { portfolioIds: newP, txCount: inc.transactions.length - skipped };
 }
 
 export const store = {
@@ -402,6 +412,41 @@ export const store = {
     return copy(state.transactions.filter((t) => t.portfolio_id === pid).sort(byDate));
   },
 
+  budgetDeposits() {
+    load();
+    return state.transactions.filter((t) => t.budgetIncomeId).map((t) => ({
+      incomeId: t.budgetIncomeId, portfolioId: t.portfolio_id,
+      date: t.date, amount: Math.round(t.amount * 100), name: find(t.portfolio_id)?.name ?? "",
+    }));
+  },
+
+  /** Одна связанная запись на доход: её можно исправить или удалить без второго списания. */
+  setBudgetDeposit(income, deposit) {
+    load();
+    if (!persistent || corrupt != null) throw new UserError("Сохранение портфеля недоступно. Проверьте данные в разделе «Мой портфель».");
+    if (!budgetId(income.id) || income.kind !== "income") throw new UserError("Выберите операцию дохода.");
+    const old = state.transactions.find((t) => t.budgetIncomeId === income.id);
+    const transactions = state.transactions.filter((t) => t.budgetIncomeId !== income.id);
+    if (deposit) {
+      if (!find(deposit.portfolioId)) throw new UserError("Портфель не найден.");
+      if (!Number.isSafeInteger(deposit.amount) || deposit.amount <= 0 || deposit.amount > income.amount) {
+        throw new UserError("Сумма пополнения должна быть положительной и не больше дохода.");
+      }
+      if (!ISO.test(deposit.date) || deposit.date < income.date) throw new UserError("Пополнение нельзя датировать раньше дохода.");
+      const tx = this._tx(deposit.portfolioId, {
+        type: "DEPOSIT", date: deposit.date, amount: deposit.amount / 100, note: "Из бюджета",
+      });
+      transactions.push({ ...tx, id: old?.id ?? state.nextId, budgetIncomeId: income.id });
+    }
+    const next = { ...state, transactions, nextId: state.nextId + (deposit && !old ? 1 : 0) };
+    const value = JSON.stringify(next);
+    // Бюджет читает сохранённое пополнение. При сбое записи обе страницы видят прежнюю сумму.
+    try { localStorage.setItem(STORE_KEY, value); } catch { throw new UserError("Браузер не сохранил пополнение портфеля."); }
+    state = next;
+    lastRaw = value;
+    for (const fn of listeners) fn();
+  },
+
   _tx(pid, t) {
     const type = String(t.type ?? "").toUpperCase();
     const qty = num(t.qty);
@@ -418,6 +463,11 @@ export const store = {
       if (!a || a.portfolio_id !== pid) errs.push("нерыночный актив не найден в этом портфеле");
     }
     if (errs.length) throw new UserError(errs.join(" "));
+    // связь с доходом бюджета (budgetIncomeId) сохраняется только у DEPOSIT и только одна на доход
+    if (type === "DEPOSIT" && budgetId(t.budgetIncomeId) && tx.amount > 0) {
+      if (state.transactions.some((q) => q.budgetIncomeId === t.budgetIncomeId)) throw new UserError("Пополнение из этого дохода бюджета уже есть.");
+      tx.budgetIncomeId = t.budgetIncomeId;
+    }
     return tx;
   },
 
@@ -444,6 +494,8 @@ export const store = {
       if (!find(pid)) throw new UserError(`Операция ${i + 1}: портфель не найден.`);
       try { return this._tx(pid, t); } catch (e) { throw e instanceof UserError ? new UserError(`Операция ${i + 1}: ${e.message}`) : e; }
     });
+    const bids = rows.map((r) => r.budgetIncomeId).filter(Boolean);
+    if (new Set(bids).size !== bids.length) throw new UserError("Пополнение из одного дохода бюджета указано дважды.");
     for (const r of rows) { r.id = state.nextId++; state.transactions.push(r); }
     save();
     return rows.map((r) => r.id);
