@@ -44,7 +44,6 @@ export const COLUMNS = {
     { key: 'fund_type', label: 'Тип фонда', type: 'text', group: 'Фонд' },
     { key: 'asset_class', label: 'Класс активов', type: 'text', group: 'Фонд' },
     { key: 'strategy', label: 'Стратегия', type: 'text', group: 'Фонд' },
-    { key: 'special', label: 'Особенности', type: 'text', group: 'Фонд' },
     { key: 'commission', label: 'Комиссия, % год.', type: 'pct', group: 'Фонд' },
     { key: 'aum_rub', label: 'СЧА', type: 'rub', group: 'Фонд' },
     { key: 'td_1y', label: 'TD за год', type: 'pct', group: 'Фонд' },
@@ -55,6 +54,7 @@ export const COLUMNS = {
     { key: 'ret_6m_cbr', label: 'Доходность пая за 6 мес. (ЦБ)', type: 'pct', group: 'Доходность' },
     { key: 'ret_12m', label: 'Доходность пая за 12 мес. (ЦБ)', type: 'pct', group: 'Доходность' },
     ...RISK,
+    { key: 'special', label: 'Примечания', type: 'text', group: 'Фонд' },
   ],
   bonds: [
     ...ID,
