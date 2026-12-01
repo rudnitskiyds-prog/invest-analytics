@@ -19,7 +19,7 @@ def _open(demo):
 
 def _show_synthetic_example(page):
     page.get_by_role("button", name="Пример заполнения").click()
-    page.get_by_role("button", name="Вымышленный пример").click()
+    expect(page.locator("dialog.budget-dialog")).to_have_count(0)
 
 
 def _today(page):
@@ -259,7 +259,7 @@ def test_workbook_example_is_read_only_and_uses_dashboard_columns(demo):
     buffer = io.BytesIO()
     book.save(buffer)
 
-    page.get_by_role("button", name="Пример заполнения").click()
+    page.get_by_role("button", name="Пример из Excel", exact=True).click()
     page.locator("#budget-example-file").set_input_files({
         "name": "example.xlsx", "mimeType": "application/octet-stream", "buffer": buffer.getvalue(),
     })
@@ -275,4 +275,19 @@ def test_workbook_example_is_read_only_and_uses_dashboard_columns(demo):
     assert page.evaluate("() => JSON.parse(localStorage.getItem('finserv.budget.v1')).entries.length") == 1
     page.get_by_role("button", name="Закрыть пример").click()
     expect(page.get_by_role("table", name="Операции бюджета")).to_contain_text("Личный журнал")
+
+    page.reload()
+    page.get_by_role("button", name="Пример заполнения").click()
+    expect(page.locator("dialog.budget-dialog")).to_have_count(0)
+    expect(page.get_by_text("Копия сохранена в этом браузере.", exact=False)).to_be_visible()
+    expect(page.locator(".budget-lifetime")).to_contain_text("42 000 ₽")
+    expect(page.get_by_role("table", name="Итоговая таблица по месяцам")).to_contain_text("−800 ₽")
+    page.get_by_role("button", name="Закрыть пример").click()
+
+    page.get_by_role("button", name="Пример из Excel", exact=True).click()
+    page.once("dialog", lambda d: d.accept())
+    page.get_by_role("button", name="Удалить сохранённый пример").click()
+    _show_synthetic_example(page)
+    expect(page.get_by_text("Учебный пример.", exact=False)).to_be_visible()
+    assert page.evaluate("() => JSON.parse(localStorage.getItem('finserv.budget.v1')).entries.length") == 1
     demo.check_clean()

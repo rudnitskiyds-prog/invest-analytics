@@ -3,7 +3,7 @@ import { destroyChart } from "./charts.js";
 import { dashboardSections, lifetimeCards, paceCard } from "./budget-dashboard.js";
 import { fmtDate, fmtKopecks as money, fmtMonth, fmtNum, fmtPct, parseNum, csvNum } from "./format.js";
 import { href } from "./router.js";
-import { readBudget, changeBudget, BUDGET_KEY } from "./budget-store.js";
+import { readBudget, changeBudget, BUDGET_KEY, readWorkbookExample, saveWorkbookExample, removeWorkbookExample } from "./budget-store.js";
 import { store as portfolios, STORE_KEY as PORTFOLIO_KEY } from "./portfolio-store.js";
 import { KINDS, MAX_CENTS, addMonths, categoryBreakdown, categoryKey, dashboardReport, emptyPlan, expenseGroup, freedomLevel,
   isExpense, lastDay, localDate, netAssets, normalizeEntry, report, sampleBudget, scheduledRows, validCents, validDate, validMonth } from "../lib/budget.js";
@@ -759,21 +759,41 @@ function switchExample() {
     draw("#budget-example");
     return;
   }
+  const saved = readWorkbookExample();
+  if (saved && saved.month <= localDate().slice(0, 7)) {
+    openExample(saved, saved.month);
+    return;
+  }
+  const selected = addMonths(localDate().slice(0, 7), -1);
+  openExample(sampleBudget(selected), selected);
+}
+
+function workbookExampleDialog() {
   const file = h("input", { id: "budget-example-file", type: "file", accept: ".xlsx", required: true });
-  const synthetic = btn("Вымышленный пример", () => {
-    const selected = addMonths(localDate().slice(0, 7), -1);
-    openExample(sampleBudget(selected), selected);
-  });
-  dialog("Пример заполнения", [field("Ваша книга Excel", file),
-    h("p", { class: "hint" }, "Данные из книги откроются в режиме просмотра. Ваш журнал продолжит храниться отдельно.")], async (modal) => {
+  const remove = readWorkbookExample() ? btn("Удалить сохранённый пример", (event) => {
+    if (!window.confirm("Удалить копию примера из этого браузера?")) return;
+    const modal = event.target.closest("dialog");
+    try {
+      removeWorkbookExample();
+      modal.close();
+      showMessage("Сохранённый пример удалён.", "#budget-example");
+    } catch (error) {
+      modal.querySelector("[role=alert]").textContent = error.message;
+    }
+  }) : null;
+  dialog("Пример из Excel", [field("Ваша книга Excel", file),
+    h("p", { class: "hint" }, "Копия данных примера сохраняется в этом браузере. В следующий раз она откроется по кнопке «Пример заполнения».")], async (modal) => {
     const input = file.files?.[0];
     if (!input) throw new Error("Выберите книгу Excel.");
     file.disabled = true;
     try {
       const loaded = workbookExample(await workbookSheets(input), localDate());
-      if (modal.open && modal.isConnected) openExample(loaded, loaded.month);
+      if (modal.open && modal.isConnected) {
+        loaded.saved = saveWorkbookExample(loaded);
+        openExample(loaded, loaded.month);
+      }
     } finally { file.disabled = false; }
-  }, { label: "Открыть мои данные", extra: synthetic });
+  }, { label: "Открыть мои данные", extra: remove });
 }
 
 function cleanup(root) {
@@ -801,10 +821,11 @@ function draw(focus = null) {
       h("p", { class: "lead" }, "Доходы, расходы и план бюджета по месяцам.")),
     h("div", { class: "toolbar budget-actions" },
       btn(example ? "Закрыть пример" : "Пример заполнения", switchExample, { id: "budget-example" }),
+      !example ? btn("Пример из Excel", workbookExampleDialog, { id: "budget-workbook-example" }) : null,
       editable ? btn("Выписка из банка", statementDialog, { id: "budget-statement" }) : null,
       editable ? btn("Добавить операцию", () => entryDialog(), { class: "btn btn-primary", id: "budget-add" }) : null)),
     example ? notice("info", example.type === "workbook"
-      ? `Пример на ваших данных из Excel. Записи открыты для просмотра в этой вкладке.${example.errors ? ` Пропущено строк без корректной даты или суммы: ${example.errors}.` : ""}`
+      ? `Пример на ваших данных из Excel. ${example.saved ? "Копия сохранена в этом браузере." : "Копия доступна в этой вкладке до её закрытия."}${example.errors ? ` Пропущено строк без корректной даты или суммы: ${example.errors}.` : ""}`
       : "Учебный пример. Все операции вымышлены, ваш журнал открыт отдельно.") : null,
     stored.unreadable && !example ? notice("warn", "Данные бюджета не удалось прочитать. Они сохранены в хранилище браузера.") : null,
     !stored.available && !example ? notice("warn", "Браузер ограничил доступ к хранилищу. Записи доступны в этой вкладке до её закрытия.") : null,
