@@ -118,26 +118,44 @@ function stocks(stats, shares, fund) {
   });
 }
 
-function funds(stats, etfs, rus, trk) {
+// Категория фонда — по критериям работы «Индексные фонды России»: индексный = пассивная стратегия по ПДУ
+// и рыночный индекс акций или облигаций Мосбиржи; фонды на индикаторы (денежный рынок, золото) и
+// мультирыночный индекс — пассивные, но не индексные; «квазииндексные» — на индексы своих провайдеров.
+const CATEGORY = { index: 'Индексный', quasi: 'Квазииндексный', passive_other: 'Пассивный', active: 'Активный' };
+// RusETFs: торгуются только сформированные БПИФ; заблокированные (замороженные с 2022 г., FinEx) и закрытые — не показываем
+const LIVE = new Set(['Сформирован', 'Торгуется']);
+const DEAD = new Set(['Заблокирован', 'Закрыт']);
+
+function funds(stats, etfs, rus, trk, bench) {
   const st = statsOf(stats, 'fund');
-  // TD/TE индексных фондов (fund_tracking.json); фонд в этом файле со strategy=passive — индексный
+  // TD/TE индексных фондов (fund_tracking.json) и категории (fund_benchmarks.json)
   const tr = new Map(((trk && trk.funds) || []).filter((f) => f && f.ticker).map((f) => [f.ticker, f]));
+  const bm = new Map((Array.isArray(bench) ? bench : []).filter((b) => b && b.ticker).map((b) => [up(b.ticker), b]));
   const ti = byTicker(etfs);
   const ru = byTicker(rus);
-  // биржевые фонды: из рейтинга и справочника T-Invest; RusETFs (в т. ч. ещё не торгуемые) — только обогащение
-  const ids = [...new Set([...st.keys(), ...ti.keys()])];
+  const dead = (id) => {
+    const r = ru.get(id);
+    const t = ti.get(id);
+    return (r && DEAD.has(r.trade_status)) || /^finex/i.test((t && t.name) || (r && r.name) || '');
+  };
+  // фонды из рейтинга, справочника T-Invest и торгуемые БПИФ из RusETFs, кроме заблокированных и закрытых
+  const ids = [...new Set([...st.keys(), ...ti.keys(), ...[...ru.entries()].filter(([, r]) => LIVE.has(r.trade_status)).map(([k]) => k)])]
+    .filter((id) => !dead(id));
   return ids.map((secid) => {
     const t = ti.get(secid);
     const r = ru.get(secid) || {};
+    const b = bm.get(secid);
+    const p1 = ((tr.get(secid) || {}).periods || {})['1Y'] || {};
     const fee = num(r.commission_pct) !== null ? r.commission_pct : t && t.fixed_commission;
     return {
       secid, name: (t && t.name) || r.name || (st.get(secid) || {}).name || secid, ...logo(t),
       issuer: r.issuer || null, asset_class: r.asset_class || null,
-      strategy: tr.has(secid) && tr.get(secid).strategy === 'passive' ? 'Индексный'
-        : r.active_management === true ? 'Активный' : r.active_management === false ? 'Индексный' : null,
-      td_1y: num(((tr.get(secid) || {}).periods || {})['1Y'] && tr.get(secid).periods['1Y'].td_ann),
-      te_1y: num(((tr.get(secid) || {}).periods || {})['1Y'] && tr.get(secid).periods['1Y'].te_ann),
+      strategy: b && CATEGORY[b.category] ? CATEGORY[b.category]
+        : r.active_management === true ? 'Активный' : r.active_management === false ? 'Пассивный'
+          // фонды денежного рынка следуют за индикатором (RUSFAR и т. п.) — пассивные, но не индексные
+          : /репо|денежн|ликвидност/i.test(`${r.asset_class || ''} ${r.asset_subclass || ''} ${r.name || ''}`) ? 'Пассивный' : null,
       commission: pct(fee), aum_rub: num(r.aum_rub),
+      td_1y: num(p1.td_ann), te_1y: num(p1.te_ann),
       ...risk(st.get(secid)),
     };
   });
@@ -169,9 +187,9 @@ export async function loadScreener(kind, { base, fetchImpl } = {}) {
     return { updated: (f && f.updated) || null, source: 'ISS MOEX', columns, rows: bonds(f) };
   }
   const names = kind === 'stocks' ? ['symbol_stats', 'tinvest_shares', 'fundamentals']
-    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking'];
-  const [stats, a, b, c] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
-  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c);
+    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks'];
+  const [stats, a, b, c, d] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
+  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d);
   const source = kind === 'stocks' ? 'ISS MOEX (расчёт FinServ), T-Invest API'
     : 'ISS MOEX (расчёт FinServ), RusETFs (rusetfs.com), T-Invest API';
   const updated = (stats && stats.updated) || (a && a.updated) || null;

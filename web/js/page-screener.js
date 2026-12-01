@@ -17,6 +17,12 @@ const TABS = { ...KINDS, deposits: "Вклады", indices: "Индексы", np
 export const screenerTabs = (kind) => h("nav", { class: "scr-tabs", "aria-label": "Вид бумаг" }, Object.entries(TABS).map(([k, label]) =>
   h("a", { href: href(k === "npf" ? "/npf" : `/screener/${k}`), class: "scr-tab", "aria-current": k === kind ? "page" : null }, label)));
 const PAGE_SIZE = 50;
+const STRATEGY_HINT = {
+  Индексный: "Пассивная стратегия по ПДУ, следует за рыночным индексом акций или облигаций Мосбиржи",
+  Квазииндексный: "Пассивный фонд на индекс собственного провайдера (не Мосбиржи)",
+  Пассивный: "Пассивный фонд на индикатор (денежный рынок, золото) или мультирыночный индекс — не индексный",
+  Активный: "Активная стратегия по ПДУ",
+};
 
 /** Ключ колонки → термин глоссария (подсказка «?»), если ключ не совпадает с термином. */
 const TERM_ALIAS = {
@@ -350,7 +356,7 @@ function renderResults() {
         h("a", { href: symbolHref(r.secid), class: "scr-ticker" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid)))
       : h("td", { class: [c.type !== "text" ? "num" : "", c.type === "pct" && /cagr|ret|yield|ytd/.test(c.key) ? signClass(r[c.key]) : ""].filter(Boolean).join(" ") || null },
         c.key === "strategy" && r.strategy
-          ? h("span", { class: `badge ${r.strategy === "Индексный" ? "badge-brand" : "badge-sand"}` }, r.strategy)
+          ? h("span", { class: `badge ${{ Индексный: "badge-brand", Активный: "badge-sand" }[r.strategy] || ""}`.trim(), title: STRATEGY_HINT[r.strategy] || null }, r.strategy)
           : c.key === "issuer" && r.issuer
           ? h("span", { class: "scr-issuer" }, assetBadge(r.secid, 20, "fund"), h("span", {}, r.issuer))   // логотип УК — бренд ETF
           : fmtCell(c.type, r[c.key]))))))))));
