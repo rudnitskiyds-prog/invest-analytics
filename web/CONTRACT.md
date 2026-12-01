@@ -1003,3 +1003,166 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
   Если у источника `ok: false` — пометка «не обновился, данные на …».
 * Методика (`web/index.html`, вкладка «Методика», и `tab-method.js` при необходимости): обе формулы эффективной ставки с пояснением.
 * Демо-режим `?demo=1`: если `deposits.json` нет — небольшой встроенный набор из `web/lib/deposits.js` (`DEMO_DEPOSITS`).
+
+## Мой портфель v2: аналитика, сводный вид, нерыночные активы, примеры (ветка `feature/dmitrij-moy-portfel`)
+
+Ориентир по набору функций — аналитика портфеля cfpro.ru (демо `portfolio.html?demo=1`): повторяем **функции и
+структуру разделов**, а не дизайн, тексты и названия — их делаем свои, в стиле FinServ (токены `web/css/tokens.css`).
+Данные пользователя по-прежнему только в его браузере (localStorage), расчёты — `web/lib`, интерфейс только вызывает.
+
+**Владение в этой задаче:** `api` — `web/lib/portfolio-analytics.js` (новый), `web/lib/ledger.js`, `web/js/portfolio-store.js`
+(схема данных и миграция; исключение из таблицы владельцев на эту задачу), Python-зеркало `core/portfolio/ledger.py` —
+только если меняются формулы, общие с ним. `site` — `web/js/page-myportfolio.js` (+ новые модули страницы `web/js/my-*.js`
+по желанию), `web/index.html`, `web/css/*`. `site` не правит `portfolio-store.js` и `web/lib`.
+
+### Данные: `finserv.portfolio.v2` (portfolio-store.js, api)
+
+```
+{ version: 2, nextId,
+  portfolios:  [{id, name, kind: "broker"|"iis"|"deposit"|"npf"|"alt"|"other", created, benchmark, target, rebalance, band,
+                 last_rebalance, goals: {income_month: number|null, return_year: number|null}}],
+  assets:      [{id, portfolio_id, name, class: "deposit"|"npf"|"real_estate"|"business"|"loan"|"precious"|"collectible"|"crypto"|"other",
+                 note}],                                   // нерыночные активы, оценка — вручную
+  valuations:  [{id, asset_id, date, value}],             // ручные оценки стоимости на даты, ₽
+  transactions:[{id, portfolio_id, date, type, secid|null, asset_id|null, qty, price, amount, fee, note}] }
+```
+* Типы операций: BUY, SELL, DIVIDEND, COUPON, INCOME (прочий доход: проценты вклада, аренда, выплаты по займу),
+  DEPOSIT, WITHDRAW, FEE, TAX. У рыночных операций `secid`, у нерыночных — `asset_id` (одно из двух; DEPOSIT/WITHDRAW/FEE/TAX — без обоих или с любым).
+* Нерыночный актив: BUY — вложение `amount` (qty не нужен), SELL — изъятие `amount` (уменьшает вложенное пропорционально
+  доле изъятой стоимости `amount / оценка на дату`, остаток — реализованный результат), INCOME/DIVIDEND/COUPON — доход.
+  Стоимость на дату = последняя ручная оценка не позже даты; до первой оценки — вложенное нетто. Без оценок — вложенное нетто
+  с пометкой «нет оценки».
+* Миграция v1 → v2 при чтении (kind "broker", goals null, assets/valuations пустые); экспорт/импорт JSON — v2, импорт v1 поддерживается.
+* Методы store (в дополнение к текущим): `createPortfolio(name, {kind, benchmark})`, `updatePortfolio` (+kind, goals),
+  `assets(pid?)`, `addAsset(pid, {name, class, note})`, `updateAsset`, `deleteAsset` (удаляет его оценки и операции),
+  `valuations(assetId)`, `addValuation(assetId, {date, value})`, `deleteValuation(id)`, `state()` — копия всего состояния
+  (для аналитики), `loadExample()` / `exampleState()` — см. «Примеры».
+
+### Расчёт: `web/lib/portfolio-analytics.js` (api, чистые функции, без DOM и сети, кроме явных загрузчиков)
+
+Все функции принимают `book = makeBook(state, selectedIds)` — объединение выбранных портфелей (операции с ключами
+`secid` или `asset:<id>`, портфели, активы, оценки). `selectedIds = null` — все портфели.
+
+| Функция | Возвращает |
+|---|---|
+| `makeBook(state, selectedIds)` | `{portfolios, assets, valuations, tx, keys}` |
+| `loadMarket(book, {base, fetchImpl, today})` | async: `{quotes: {SECID: {price, prev, name, kind, board, faceValue, currency}}, prices: Frame, bench: {IMOEX, MCFTR,…}, coupons: {SECID: [...]}, dividends: {SECID: [...]}, meta: {SECID: {class, sector, issuer, rating?}}}` — через существующие `quotes.js`, `symbol.js`, `data.js`, файлы `dividends.json`, `tinvest_shares.json`, `screener_bonds.json`; ошибки по отдельным бумагам не роняют расчёт (поле `warnings`) |
+| `holdings(book, market, today)` | строки активов: `{key, secid, assetId, name, class, qty, price, avgCost, dayChange, dayChangePct, value, share, invested, unrealized, unrealizedPct, totalPnl, totalPnlPct (с доходами и закрытыми сделками), income12m, incomeYield, noValuation}` + строка «Деньги» (`key: "cash"`) |
+| `overview(book, market, today)` | `{value, dayChange, dayChangePct, profit, profitPct, xirr, passive12m, passiveMonthAvg, passiveYield, goals: {income: {target, actual, share}, return: {target, actual, share}}, counts: {assets, issuers, portfolios}, warnings}` |
+| `dynamics(book, market, {period: "1M"|"3M"|"6M"|"YTD"|"1Y"|"3Y"|"ALL", benchmark, mode: "return"|"result"|"capital"})` | `{dates, portfolio[], benchmark[], periodReturn, benchReturn, gapPp, resultRub, periods: {1M:…, …}}` — доходность — TWR (без влияния пополнений), «результат» — накопленная прибыль ₽, «капитал» — стоимость и внесено нетто |
+| `monthlyReturns(book, market)` | `{years: [{year, months: [12 × доля|null], total, goal}], ytd}` — месяц — TWR месяца, год — произведение месяцев; goal — цель по доходности за год (или пропорционально для неполного года) |
+| `profitBreakdown(book, market)` | `{total, revaluation, income, realized, feesTaxes, byAsset: [{key, name, total, pct}] (по убыванию |total|)}` |
+| `incomeForecast(book, market, today, months = 12)` | `{total, monthAvg, yield, byMonth: [{month: "YYYY-MM", amount, coupons, dividends, funds, other}], byType, bySource: [{key, name, months[], total}], received12m, upcoming: [{date, key, name, type, amount, status: "declared"|"forecast"}], events: [{date, key, name, type: "last_buy"|"record"|"payment"|"coupon"|"maturity"|"offer"}]}` — купоны и погашения: bondization (будущие даты, сумма × qty); дивиденды: объявленные из dividends.json (status declared), иначе прогноз по выплатам за последние 12 мес. (forecast); фонды с выплатами — по истории DIVIDEND за 12 мес.; нерыночные — по истории INCOME за 12 мес. (forecast). До налога. |
+| `structure(book, market)` | `{classes: [{class, label, value, share, count}], sectors: [...], issuers: [...], concentration: {top1: {name, share}, top5share, hhi}, incomeBearingShare, idleCashShare}`; классы: Акции, Облигации, Фонды, Деньги, Вклады, НПФ, Недвижимость, Бизнес, Займы, Драгметаллы, Коллекции, Криптовалюта, Другое |
+| `transactionsView(book, {types, period: "all"|"YYYY"|"YYYY-MM", keys})` | `{rows (по убыванию даты, с name и portfolio), totals: {bought, sold, income, principal, deposits, withdrawals, fees, taxes}, counts: {buy, sell, income, other}, periods: [...доступные годы и месяцы]}` |
+| `feesTaxes(book)` | `{byYear: [{year, tradeFees, fees, taxes, total}], byPortfolio: [...], byMonth: [...]}` — из операций (комиссии сделок, FEE, TAX); расчёта НДФЛ и вычетов нет (отдельная задача) |
+| `EXAMPLE_STATE` | состояние v2 с тремя выдуманными портфелями (см. «Примеры») |
+
+Числа — доли (0.083 = 8,3 %), суммы — ₽. Формулы TWR/XIRR — существующие (`ledger.valueHistory`, `engine.backtest.xirr` /
+их порт в lib); новых формул коэффициентов нет — инвариант 2 не затрагивается.
+
+### Примеры (`EXAMPLE_STATE`, api; режим — site)
+
+Три выдуманных портфеля на настоящих котировках Мосбиржи, операции с 2024 г.: «Брокерский счёт» (акции, ОФЗ, корпоративные
+облигации, БПИФ, деньги), «ИИС» (облигации и фонды, пополнения раз в квартал), «Пенсия и подушка» (kind npf/deposit/alt:
+счёт НПФ с ежегодными оценками, банковский вклад с оценками и выплатами процентов, доля в квартире под сдачу с арендой INCOME).
+Цели: 100 000 ₽/мес пассивного дохода, 15 % годовых. Режим `#/my?example=1`: плашка «Это пример — счета и цифры выдуманные»,
+данные пользователя не трогаются и не сохраняются, кнопка «Скопировать пример себе» (store.loadExample — добавляет портфели
+к своим, переименовывая при совпадении названий) и «Выйти из примера». Кнопка «Посмотреть пример» — на пустой странице и в шапке.
+
+### Интерфейс `#/my` (site)
+
+* Шапка: заголовок, число активов и эмитентов, дата расчёта; **выбор портфелей**: «Все портфели» или любой набор
+  (меню с галочками, у каждого — тип), выбор в query (`?p=1,3`) и localStorage.
+* Вкладки: **Обзор · Активы · Пассивный доход · Доходность · Структура · Операции · Налоги и комиссии · Управление**
+  (вкладка в query `?tab=`).
+  * Обзор: карточки стоимость (за день), прибыль (за всё время, %), XIRR, пассивный доход (годовых, ₽/мес), кольца целей;
+    график динамики (переключатель доходность/результат/капитал, периоды 1М…Всё, против бенчмарка, «отстаёте/опережаете на N п.п.»);
+    доходность по месяцам (полоса 12 месяцев); структура по классам (кольцо); ближайшие события и выплаты; крупнейшие позиции;
+    рост и падение за день; «из чего сложилась прибыль»; кто дал прибыль (топ-3 / анти-топ-3).
+  * Активы: итоги, фильтр по классам, таблица `holdings` (выбор колонок, сортировка, CSV), отклонение от целевых долей → ссылка на «Ребалансировки».
+  * Пассивный доход: итоги и цель, столбики по месяцам (стек купоны/дивиденды/фонды/прочее, линия цели), таблица «источник × месяц», ближайшие выплаты и события.
+  * Доходность: сетка «год × месяц» (`monthlyReturns`) с целью, «кто дал прибыль» (столбики `profitBreakdown.byAsset`),
+    разложение прибыли; показатели эффективности и сравнение со стратегиями (перенос из текущих вкладок).
+  * Структура: классы, отрасли, эмитенты, концентрация, доля приносящих доход и «деньги без работы».
+  * Операции: фильтры по типу, периоду, активу; итоги периода; таблица (удаление операций — только у своих портфелей).
+  * Налоги и комиссии: по годам и портфелям, пометка «расчёт НДФЛ и вычетов — скоро».
+  * Управление: портфели (создать с типом, переименовать, цели, удалить), операции (форма с выбором рыночная бумага /
+    нерыночный актив; для нерыночных — «внести из внешних средств» добавляет парную DEPOSIT), нерыночные активы и их оценки
+    (добавить/изменить/удалить, история оценок), импорт/экспорт CSV/JSON (как сейчас).
+* Все суммы — ₽, проценты с запятой; пустые состояния с подсказкой; адаптив; доступность (aria, подписи графиков).
+* Дисклеймер: «Расчёт справочный, не является индивидуальной инвестиционной рекомендацией».
+
+### Уточнения реализации (api)
+
+* **Хранилище.** Ключ `finserv.portfolio.v2`; если его нет — читается `finserv.portfolio.v1` и мигрирует в памяти, первая
+  запись идёт в v2, ключ v1 не удаляется и не перезаписывается. В ключе v1 данные не версии 1 → чистый старт с предупреждением
+  (`store.warning()`), исходная строка уходит в `finserv.portfolio.v2.bak` перед первой записью. Один счётчик `nextId` на
+  портфели, активы, оценки и операции. Экспорт `normalize`, `STORE_KEY`, `LEGACY_KEY`, `KINDS` (тип портфеля → подпись),
+  `ASSET_CLASSES` (класс актива → подпись). Новые методы сверх списка: `asset(id)`, `exportCsv(pid)`.
+  `createPortfolio(name, {kind, benchmark, goals})`; `updatePortfolio(id, {goals: {income_month?}})` — цели сливаются
+  с текущими (частичное обновление). `addValuation` на ту же дату заменяет оценку, возвращает её id. `addTx` для нерыночного
+  актива — `{date, type, asset_id, amount, fee, note}` (qty/price не нужны); актив должен принадлежать портфелю.
+  `loadExample()` → массив id новых портфелей; совпавшее название получает суффикс « (пример)», « (пример 2)»…;
+  `exampleState()` — копия, в localStorage ничего не пишется. `importJson(..., "merge")`: одноимённые портфели и активы
+  (в них) сливаются, оценка на уже занятую дату не перезаписывает свою.
+* **CSV.** Столбцы прежние + необязательные `asset` (название нерыночного актива этого портфеля, без учёта регистра; `secid`
+  при этом пустой) и `asset_class` (класс, если актива ещё нет — он создаётся; по умолчанию `other`). Выгрузка `exportCsv`
+  добавляет столбец `asset` в конец заголовка, только если в портфеле есть операции с нерыночными активами. Импорт атомарный
+  (ошибка — не добавляется ни операций, ни активов). Тикер и актив одновременно — ошибка.
+* **ledger.js.** Тип `INCOME` («Доход», знак +, доход позиции); то же в `core/portfolio/ledger.py` (TX_TYPES, cash_flow,
+  positions). Новое: `keyOf(tx)`, `assetValues(tx, valuations, dates)`, необязательный `{valuations}` у `positions`,
+  `valuation`, `valueHistory`. Стоимость нерыночного актива — последняя оценка не позже даты (оценка = конец дня, после операций
+  этого дня), **скорректированная на вложения (+amount) и изъятия (−amount) после неё**; до первой оценки — вложенное нетто.
+  SELL: доля = amount / стоимость перед изъятием (≤ 1), вложенное × доля списывается, реализованный = amount − fee −
+  списанное. Для рыночных бумаг поведение прежнее (паритет с Python).
+* **loadMarket** дополнительно отдаёт `today`, `start`, `bonds: {SECID: {amortizations, offers, matDate, offerDate}}`;
+  `coupons[SECID]` — `[{date, value, rate}]` (bondization); `quotes[SECID]` ещё `change` (₽ за бумагу с прошлого закрытия,
+  в неторговый день 0; у облигаций — по чистой цене), `changePct`, `market`, `lot`; `meta` — `{class, sector, issuer, name, isin,
+  board, ofz?, fundClass?, manager?}`, рейтинга нет. `warnings: [{key: SECID|null, message}]` — только по бумагам, которые
+  сейчас в портфеле. `prices` — облигации без НКД (как `priceHistoryRub`), поэтому стоимость в `dynamics` на НКД ниже, чем в `overview`.
+* **Недостающие пополнения (долг).** Если у портфеля на конец дня денег < 0, на этот день добавляется синтетическое
+  пополнение на недостачу. Следующие настоящие DEPOSIT сначала гасят этот долг (FIFO): погашенная часть из них в расчёте убирается,
+  поэтому внешний поток учитывается один раз — в день недостачи (для XIRR, TWR и «внесено нетто»). Пример: BUY 100 000 13.01,
+  DEPOSIT 100 000 14.01 → стоимость 100 000, деньги 0, внесено 100 000. Предупреждения (`overview.warnings`, поле `level`):
+  долг остался — `level: "warn"` «…недостающие N ₽ считаются внесёнными…»; всё погашено позже — `level: "info"` «…пополнения
+  внесены позже покупок — для расчёта они отнесены к дате покупки». Операции пользователя не меняются.
+* **Актив только с оценками.** Если у нерыночного актива есть оценки, но нет ни одной BUY не позже первой оценки, расчёт
+  считает, что на дату первой оценки вложена её сумма (синтетическая BUY; деньги на неё — свободный остаток портфеля, иначе
+  синтетическое пополнение по правилу долга выше; в операции пользователя ничего не пишется). Предупреждение — `level: "warn"`. Доход и прибыль по активу — от первой оценки. Предупреждение в `overview.warnings`: `{key: "asset:<id>", message:
+  "«<название>»: нет операций вложения — считаем, что на <ДД.ММ.ГГГГ> вложено <сумма> ₽ (первая оценка). Добавьте вложения,
+  чтобы прибыль и доходность считались точнее."}`.
+* **normalize (store):** даты операций и оценок — существующие календарные даты (`2024-02-30` — ошибка); две оценки одного
+  актива на одну дату в файле — остаётся последняя по порядку (как `addValuation`: одна оценка на дату), без ошибки.
+* **Мягкая миграция v1** (`migrateV1(raw) -> {state, skipped}`): битые портфели и операции ключа v1 пропускаются (операции
+  пропущенного портфеля — тоже), остальное переносится; список — в `store.warning()`. Импорт JSON по-прежнему строгий.
+* **Резервные копии:** `finserv.portfolio.v2.bak` — последняя, `.bak.1`, `.bak.2` — предыдущие (всего 3), время записи —
+  `finserv.portfolio.v2.bak.meta` (JSON-массив ISO-меток, новые первыми). Пишутся перед заменой (importJson replace) и
+  перед первой записью поверх нечитаемых данных.
+* **`store.addTxBatch(txs)`** — `txs: [{portfolio_id, …операция}]`, атомарно (ошибка в любой → ничего не добавлено,
+  UserError «Операция N: …»), → массив id. Для парных операций (DEPOSIT + BUY нерыночного актива).
+* **`holdingsTotals(rows)`** (rows — результат `holdings`) → `{value, invested, unrealized, totalPnl, dayChange, income12m,
+  noPriceCount}`; `value` — со строкой «Деньги» и совпадает с `overview.value`; остальное — без денег, позиции без цены не входят.
+  `holdings` по-прежнему возвращает массив. `feesTaxes(book).total` — `{tradeFees, fees, taxes, total}`.
+* **`dynamics.periods[P]`** — `null`, если период длиннее истории (начало периода раньше первой даты). Исключения: `ALL` и `YTD`
+  при истории с начала текущего года (тогда YTD — с первой даты). Основной ряд и `periodReturn` для запрошенного `period` при этом
+  считаются с начала истории.
+* **`monthlyReturns.years[].monthsMerged[12]`** — `true`, если у месяца перед ним были месяцы без данных и доходность месяца
+  охватывает и их (от последнего известного конца месяца).
+* **Эмитент корпоративной облигации** — из полного названия выпуска ISS (`NAME` без хвоста с номером серии, например
+  «Мобильные ТелеСистемы 002P-02» → «Мобильные ТелеСистемы»), без дополнительных запросов.
+* **Цели набора портфелей:** доход — сумма `income_month` выбранных портфелей; доходность — средняя `return_year`,
+  взвешенная по стоимости портфелей. `goals.income.actual` — пассивный доход за 12 мес. / 12, `goals.return.actual` — XIRR.
+* **holdings** — только открытые позиции (`{includeClosed: true}` — и закрытые), по убыванию стоимости, «Деньги» последней.
+  Доп. поля: `portfolioId` (нерыночные), `sector`, `issuer`, `realized`, `income`, `noPrice`, `open`, `bought`.
+  `totalPnlPct` — к сумме всех покупок по позиции.
+* **dynamics** — доп. поля `invested[]` (внесено нетто нарастающим итогом), `benchmarkKey`, `mode`, `period`; `periods[P] =
+  {ret, bench, gap, result}`; `gapPp` — доля (0.023 = 2,3 п.п.). Бенчмарк в режимах result/capital — те же пополнения, вложенные в индекс.
+* **incomeForecast** — месяцы с месяца `today`, события строго после `today`. Тип выплаты в `upcoming`: `coupon | dividend |
+  fund | other | principal`; `byMonth[]` и `byType` содержат ещё `principal` (возврат номинала, не входит в `amount`/`total`);
+  в `events` — ещё `principal` (частичная амортизация); `maturity` — последняя выплата номинала.
+* **structure** — `sectors` только по биржевым бумагам (доли от их суммы), `issuers` и `concentration` — от всей стоимости
+  (деньги не эмитент). Элементы `sectors`/`issuers`: `{name, value, share, count}`.
+* **transactionsView(book, {types, period, keys, market})** — `market` необязателен (названия бумаг); `totals.principal` —
+  продажи с «погаш»/«амортиз» в примечании (входят и в `sold`); `fees` — FEE + комиссии всех операций.
+* **EXAMPLE_STATE** живёт в `web/lib/portfolio-example.js` (заморожен; реэкспорт из `portfolio-analytics.js`).

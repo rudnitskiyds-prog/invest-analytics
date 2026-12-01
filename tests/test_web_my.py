@@ -1,6 +1,6 @@
-"""Смоук-тесты страниц «Мой портфель» (#/my) и «Ребалансировки» (#/my/rebalance), web/CONTRACT.md, раздел B.
+"""Смоук-тесты страниц «Мой портфель» (#/my) и «Ребалансировки» (#/my/rebalance), web/CONTRACT.md, разделы B и «Мой портфель v2».
 Живая сессия на поддельном ISS (tests/iss_fake.py), логотипы Т-Банка — заглушка 1x1 (Session). Данные пользователя
-хранятся в localStorage страницы (ключ finserv.portfolio.v1); каждая сессия — чистый профиль."""
+хранятся в localStorage страницы (ключ finserv.portfolio.v2; v1 мигрирует при чтении); каждая сессия — чистый профиль."""
 from __future__ import annotations
 
 import datetime as dt
@@ -12,7 +12,9 @@ import pytest
 from tests import iss_fake
 from tests.test_web_smoke import IDLE, TIMEOUT, Session, browser, live, server  # noqa: F401  (фикстуры)
 
-KEY = "finserv.portfolio.v1"
+KEY = "finserv.portfolio.v2"
+LEGACY_KEY = "finserv.portfolio.v1"
+TAB_KEYS = ["overview", "assets", "income", "returns", "structure", "ops", "taxes", "manage"]
 D_DEPOSIT = (dt.date.today() - dt.timedelta(days=200)).isoformat()
 D_BUY = (dt.date.today() - dt.timedelta(days=190)).isoformat()
 SBER_QTY, SBER_PRICE, LQDT_QTY, LQDT_PRICE, DEPOSIT = 100, 250.0, 1000, 1.0, 1_000_000.0
@@ -44,6 +46,18 @@ def _new_portfolio(page, name="Основной"):
     page.wait_for_selector("#tx-date", state="attached", timeout=TIMEOUT)
 
 
+def _tab(page, key):
+    """Открыть вкладку и дождаться, пока в панели не останется скелетонов загрузки."""
+    page.click(f"#my-tab-{key}")
+    page.wait_for_selector(f"#my-tab-{key}[aria-selected=true]", timeout=TIMEOUT)
+    page.wait_for_function("() => document.querySelector('#my-pane') && !document.querySelector('#my-pane .skeleton')", timeout=TIMEOUT)
+    page.wait_for_function(IDLE, timeout=TIMEOUT)
+
+
+def _on_manage(page):
+    assert page.locator("#my-tab-manage[aria-selected=true]").count() == 1, "после операции страница остаётся на «Управлении»"
+
+
 def _add_tx(page, date, type_, secid="", qty="", price="", amount="", fee=""):
     page.locator(".my-details").first.evaluate("(e) => { e.open = true; }")
     page.fill("#tx-date", date)
@@ -52,10 +66,11 @@ def _add_tx(page, date, type_, secid="", qty="", price="", amount="", fee=""):
         page.fill(sel, v)
     page.click(".tx-form button[type=submit]")
     page.wait_for_selector(".notice-ok", timeout=TIMEOUT)
+    _on_manage(page)
 
 
-def _stored(page):
-    raw = page.evaluate(f"() => localStorage.getItem('{KEY}')")
+def _stored(page, key=KEY):
+    raw = page.evaluate(f"() => localStorage.getItem('{key}')")
     return json.loads(raw) if raw else None
 
 
@@ -65,16 +80,26 @@ def _no_bad_text(page, sel):
     assert not bad, f"в тексте {sel}: {bad}\n" + "\n".join(line for line in text.splitlines() if re.search(r"NaN|undefined|null|Infinity", line))[:1500]
 
 
+def _kpis(page):
+    page.wait_for_selector(".my-pane .kpis .kpi-value", timeout=TIMEOUT)
+    return {k.locator(".kpi-name").evaluate("(e) => e.firstChild.textContent.trim()"): k.locator(".kpi-value").inner_text()
+            for k in page.locator(".my-pane .kpis .kpi").all() if k.locator(".kpi-value").count()}
+
+
 def _fill_portfolio(page):
     _new_portfolio(page)
     _add_tx(page, D_DEPOSIT, "DEPOSIT", amount=str(int(DEPOSIT)))
     _add_tx(page, D_BUY, "BUY", "SBER", str(SBER_QTY), str(SBER_PRICE))
     _add_tx(page, D_BUY, "BUY", "LQDT", str(LQDT_QTY), str(LQDT_PRICE))
-    page.wait_for_selector(".kpis", timeout=TIMEOUT)
+    _tab(page, "overview")
+    page.wait_for_selector(".my-pane .kpis .kpi-value", timeout=TIMEOUT)
 
 
-def _wait_positions(page):
-    page.wait_for_selector(".my-pane table.my-table tbody tr", timeout=TIMEOUT)
+def _asset_rows(page):
+    page.wait_for_selector(".my-pane table.my-sort tbody tr", timeout=TIMEOUT)
+    return page.evaluate("""() => [...document.querySelectorAll('.my-pane table.my-sort tbody tr')].map((tr) => ({
+        text: tr.children[0].textContent, badge: !!tr.querySelector('.asset-badge'),
+        cells: [...tr.children].slice(1).map((td) => td.textContent.trim())}))""")
 
 
 def _hscroll(page) -> int:
@@ -87,79 +112,80 @@ def test_my_starts_empty_and_localstorage_is_clean(live):
     page.wait_for_selector("#my-root .my-empty", timeout=TIMEOUT)
     assert live.visible_panel() == ["panel-my"]
     assert page.locator("a[data-nav=my][aria-current=page]").count() == 1
-    assert page.locator("#my-root h2").inner_text() == "Мой портфель"
+    assert page.locator("#my-root h2").first.inner_text() == "Мой портфель"
     assert "хранятся только в вашем браузере" in page.locator("#my-root").inner_text()
     assert page.evaluate("() => localStorage.length") == 0, page.evaluate("() => Object.keys(localStorage)")
     assert page.locator("#pf-new").input_value() == "Основной", "для нового пользователя подставлено название"
     assert page.locator("#tx-date").count() == 0, "форма операции появляется после создания портфеля"
+    assert page.locator("#my-root a[href*='example=1']").count() >= 1, "кнопка «Посмотреть пример» на пустой странице"
     live.check_clean()
 
 
 def test_my_full_scenario(live):
     page = _open(live)
     _new_portfolio(page)
-    assert _stored(page)["portfolios"][0]["name"] == "Основной"
-    # пустой портфель: подсказка про первые шаги
-    assert "сначала «Пополнение»" in page.locator(".my-body").inner_text()
+    st = _stored(page)
+    assert st["version"] == 2 and st["portfolios"][0]["name"] == "Основной"
+    assert _stored(page, LEGACY_KEY) is None, "ключ v1 не создаётся"
+    _on_manage(page)
+    assert "Начните с «Пополнения»" in page.locator("#my-root").inner_text()
 
     _add_tx(page, D_DEPOSIT, "DEPOSIT", amount=str(int(DEPOSIT)))
     _add_tx(page, D_BUY, "BUY", "sber", str(SBER_QTY), str(SBER_PRICE))        # сумма пустая = количество × цена; тикер приводится к верхнему регистру
     _add_tx(page, D_BUY, "BUY", "LQDT", str(LQDT_QTY), str(LQDT_PRICE), fee="0")
-    page.wait_for_selector(".kpis", timeout=TIMEOUT)
-    _wait_positions(page)
+    assert "tab=manage" in live.hash()
+    assert [t["secid"] for t in _stored(page)["transactions"]] == [None, "SBER", "LQDT"]
 
-    # итоги: стоимость = бумаги по текущим ценам + свободные деньги, внесено нетто = пополнение
-    kpis = {k.locator(".kpi-name").inner_text(): k.locator(".kpi-value").inner_text() for k in page.locator(".kpis .kpi").all()}
-    assert abs(_rub(kpis["Стоимость портфеля"]) - EXPECT_TOTAL) <= 1, (kpis, EXPECT_TOTAL)
-    assert _rub(kpis["Внесено (нетто)"]) == DEPOSIT
-    assert abs(_rub(kpis["Свободные деньги"]) - CASH) <= 1
-    assert _rub(kpis["Результат"]) == pytest.approx(EXPECT_TOTAL - DEPOSIT, abs=1)
-    assert kpis["XIRR (годовая)"].strip() not in ("", "—"), "XIRR считается, когда у всех бумаг есть цена"
-
-    # позиции: таблица с логотипами и диаграмма долей
-    rows = page.evaluate("""() => [...document.querySelectorAll('.my-pane table.my-table tbody tr')].map((tr) => ({
-        secid: tr.querySelector('th b').textContent, badge: !!tr.querySelector('.asset-badge'),
-        cells: [...tr.querySelectorAll('td')].map((td) => td.textContent.trim())}))""")
-    assert [r["secid"] for r in rows] == ["SBER", "LQDT"] and all(r["badge"] for r in rows), rows
-    sber = rows[0]["cells"]
-    assert sber[0] == str(SBER_QTY) and abs(_rub(sber[1]) - SBER_PRICE) < 1e-6 and abs(_rub(sber[2]) - _now_price("SBER")) < 0.01, sber
-    assert abs(_rub(sber[3]) - SBER_QTY * _now_price("SBER")) <= 1
-    assert page.locator(".my-pane canvas").count() >= 1, "диаграмма долей"
+    # обзор: стоимость = бумаги по текущим ценам + свободные деньги, прибыль = стоимость − внесено
+    _tab(page, "overview")
+    kpis = _kpis(page)
+    assert abs(_rub(kpis["Стоимость"]) - EXPECT_TOTAL) <= 1, (kpis, EXPECT_TOTAL)
+    assert _rub(kpis["Прибыль"]) == pytest.approx(EXPECT_TOTAL - DEPOSIT, abs=1), kpis
+    assert kpis["Доходность XIRR"].strip() not in ("", "—"), "XIRR считается, когда у всех бумаг есть цена"
+    assert page.locator(".my-pane canvas").count() >= 1, "графики обзора"
     _no_bad_text(page, "#my-root")
 
-    # динамика и метрики, сравнение со стратегиями — без ошибок, с графиками и таблицами
-    page.click("[data-tab=dyn]")
-    page.wait_for_selector(".my-pane canvas", timeout=TIMEOUT)
-    page.wait_for_function("() => document.querySelectorAll('.my-pane canvas').length >= 2 && !document.querySelector('.my-pane [role=status].muted')", timeout=TIMEOUT)
-    assert page.locator(".my-pane .notice-error").count() == 0, page.locator(".my-pane").inner_text()[:800]
-    page.wait_for_selector(".my-pane table.metrics-table, .my-pane table", timeout=TIMEOUT)
-    _no_bad_text(page, ".my-pane")
-    page.click("[data-tab=cmp]")
-    page.wait_for_selector(".my-pane .pick-list input[type=checkbox]", timeout=TIMEOUT)
-    page.wait_for_function("() => document.querySelector('.my-pane canvas') && !document.body.classList.contains('is-busy')", timeout=TIMEOUT)
-    assert page.locator(".my-pane .notice-error").count() == 0, page.locator(".my-pane").inner_text()[:800]
+    # активы: позиции с логотипами, строка «Деньги»
+    _tab(page, "assets")
+    rows = _asset_rows(page)
+    sber = next(r for r in rows if "SBER" in r["text"])
+    lqdt = next(r for r in rows if "LQDT" in r["text"])
+    cash = next(r for r in rows if "Деньги" in r["text"])
+    assert sber["badge"] and lqdt["badge"], rows
+    assert sber["cells"][0] == str(SBER_QTY) and abs(_rub(sber["cells"][1]) - _now_price("SBER")) < 0.01, sber
+    assert abs(_rub(sber["cells"][3]) - SBER_QTY * _now_price("SBER")) <= 1, sber
+    assert abs(_rub(cash["cells"][3]) - CASH) <= 1, cash
     _no_bad_text(page, ".my-pane")
 
-    # операции: таблица, удаление (подтверждение), сообщение
-    page.click("[data-tab=ops]")
+    # остальные расчётные вкладки — без ошибок и мусора в тексте
+    for key in ("income", "returns", "structure", "taxes"):
+        _tab(page, key)
+        assert page.locator(".my-pane .notice-error").count() == 0, (key, page.locator(".my-pane").inner_text()[:800])
+        _no_bad_text(page, ".my-pane")
+
+    # операции: таблица, удаление (подтверждение), сообщение; остаёмся на «Операциях»
+    _tab(page, "ops")
     page.wait_for_selector(".my-pane table tbody tr", timeout=TIMEOUT)
-    assert page.locator(".my-pane table tbody tr").count() == 3
+    assert page.locator(".my-pane table.my-table tbody tr").count() == 3
     page.once("dialog", lambda d: d.accept())
-    page.locator(".my-pane table tbody tr").nth(0).get_by_role("button", name=re.compile("Удалить операцию")).click()
+    page.locator(".my-pane table.my-table tbody tr").nth(0).get_by_role("button", name=re.compile("Удалить операцию")).click()
     page.wait_for_selector(".notice-ok:has-text('Операция удалена')", timeout=TIMEOUT)
     assert len(_stored(page)["transactions"]) == 2
+    assert page.locator("#my-tab-ops[aria-selected=true]").count() == 1
 
     # экспорт CSV / JSON — скачивание файлов
+    _tab(page, "manage")
     page.locator("details", has_text="Импорт и экспорт").evaluate("(e) => { e.open = true; }")
     with page.expect_download() as dl:
         page.get_by_role("button", name="Экспорт CSV").click()
     csv = open(dl.value.path(), "rb").read().decode("utf-8")
-    assert dl.value.suggested_filename == "portfolio.csv" and csv.startswith("﻿date,type,secid,qty,price,amount,fee,note\n")
+    assert dl.value.suggested_filename == "portfolio.csv" and csv.startswith("\ufeffdate,type,secid,qty,price,amount,fee,note\n")
     assert len(csv.strip().splitlines()) == 3                      # заголовок + 2 операции
     with page.expect_download() as dl:
         page.get_by_role("button", name="Экспорт JSON").click()
     exp = json.loads(open(dl.value.path(), encoding="utf-8").read())
-    assert exp["version"] == 1 and [p["name"] for p in exp["portfolios"]] == ["Основной"] and len(exp["transactions"]) == 2
+    assert exp["version"] == 2 and [p["name"] for p in exp["portfolios"]] == ["Основной"] and len(exp["transactions"]) == 2
+    assert exp["assets"] == [] and exp["valuations"] == []
 
     # импорт CSV с ошибкой: понятное сообщение, ничего не добавлено
     bad = "date,type,secid,qty,price,amount,fee,note\n2025-01-10,DEPOSIT,,,,1000,,\n2025-01-11,XX,SBER,1,1,,,\n"
@@ -180,7 +206,72 @@ def test_my_full_scenario(live):
     page.wait_for_selector(".notice-ok:has-text('Импортировано 1')", timeout=TIMEOUT)
     txs = _stored(page)["transactions"]
     assert len(txs) == 3 and any(t["amount"] == 5000.5 and t["type"] == "DEPOSIT" for t in txs)
+    _on_manage(page)
     live.check_clean()
+
+
+def test_my_non_market_asset_flow(live):
+    """Нерыночный актив: создание, вложение с парным пополнением, оценка; стоимость на «Обзоре» — по оценке."""
+    page = _open(live)
+    _new_portfolio(page, "Подушка")
+    page.fill("#as-name", "Вклад в банке")
+    page.select_option("#as-class", "deposit")
+    page.get_by_role("button", name="Добавить актив").click()
+    page.wait_for_selector(".notice-ok:has-text('Вклад в банке')", timeout=TIMEOUT)
+    _on_manage(page)
+    st = _stored(page)
+    assert [(a["name"], a["class"]) for a in st["assets"]] == [("Вклад в банке", "deposit")]
+    # форма переключилась на нерыночный актив
+    page.locator(".my-details").first.evaluate("(e) => { e.open = true; }")
+    page.wait_for_selector("#atx-amount", timeout=TIMEOUT)
+    page.fill("#atx-date", D_DEPOSIT)
+    page.select_option("#atx-type", "BUY")
+    page.fill("#atx-amount", "100 000")
+    assert page.locator("#atx-ext").is_checked(), "по умолчанию — из внешних средств"
+    page.locator(".tx-form button[type=submit]").click()
+    page.wait_for_selector(".notice-ok:has-text('Пополнение')", timeout=TIMEOUT)
+    _on_manage(page)
+    txs = _stored(page)["transactions"]
+    aid = st["assets"][0]["id"]
+    assert sorted((t["type"], t["asset_id"], t["amount"]) for t in txs) == [("BUY", aid, 100000), ("DEPOSIT", None, 100000)]
+    # оценка стоимости
+    page.locator("details.my-asset").first.evaluate("(e) => { e.open = true; }")
+    page.fill("details.my-asset .my-val-add input[type=date]", D_BUY)
+    page.fill("details.my-asset .my-val-add input[inputmode=decimal]", "103000")
+    page.locator("details.my-asset .my-val-add button[type=submit]").click()
+    page.wait_for_selector(".notice-ok:has-text('Оценка')", timeout=TIMEOUT)
+    vals = _stored(page)["valuations"]
+    assert [(v["asset_id"], v["date"], v["value"]) for v in vals] == [(aid, D_BUY, 103000)]
+    _tab(page, "overview")
+    kpis = _kpis(page)
+    assert _rub(kpis["Стоимость"]) == pytest.approx(103000, abs=1), kpis
+    assert _rub(kpis["Прибыль"]) == pytest.approx(3000, abs=1), kpis
+    _no_bad_text(page, "#my-root")
+    _tab(page, "structure")
+    assert "Вклады" in page.locator(".my-pane").inner_text()
+    live.check_clean()
+
+
+def test_my_legacy_v1_is_migrated(browser, server):
+    """Данные v1 из прошлой версии читаются; первая запись идёт в v2, ключ v1 не меняется."""
+    s = Session(browser, server, live=True)
+    src = json.dumps(SEED)
+    s.page.add_init_script(f"if (!sessionStorage.getItem('seeded')) {{ localStorage.setItem('{LEGACY_KEY}', {json.dumps(src)}); sessionStorage.setItem('seeded', '1'); }}")
+    try:
+        s.goto("", "#/my")
+        page = s.page
+        page.wait_for_selector(".my-pane .kpis .kpi-value", timeout=TIMEOUT)
+        assert SEED["portfolios"][0]["name"] in page.locator("#my-root").inner_text()
+        assert _stored(page) is None, "чтение ничего не пишет"
+        _tab(page, "manage")
+        _add_tx(page, D_BUY, "DEPOSIT", amount="1000")
+        v2 = _stored(page)
+        assert v2["version"] == 2 and len(v2["transactions"]) == len(SEED["transactions"]) + 1
+        assert v2["portfolios"][0]["kind"] == "broker"
+        assert page.evaluate(f"() => localStorage.getItem('{LEGACY_KEY}')") == src
+        s.check_clean()
+    finally:
+        s.close()
 
 
 def test_my_form_validation_messages(live):
@@ -212,7 +303,7 @@ def test_my_delete_portfolio_and_json_import(live):
     page = _open(live)
     _new_portfolio(page)
     _add_tx(page, D_DEPOSIT, "DEPOSIT", amount="1000")
-    # JSON из другого браузера: замена данных (подтверждение), затем удаление портфеля
+    # JSON из другого браузера (v1): замена данных (подтверждение), затем удаление портфеля
     doc = {"version": 1, "nextId": 5, "portfolios": [{"id": 1, "name": "Из файла", "created": "2025-01-01", "benchmark": "MCFTR", "target": {}, "rebalance": "A", "band": 0.05, "last_rebalance": None}],
            "transactions": [{"id": 2, "portfolio_id": 1, "date": "2025-01-02", "type": "DEPOSIT", "secid": None, "qty": 0, "price": 0, "amount": 777, "fee": 0, "note": ""}]}
     page.locator("details", has_text="Импорт и экспорт").evaluate("(e) => { e.open = true; }")
@@ -220,14 +311,16 @@ def test_my_delete_portfolio_and_json_import(live):
     page.set_input_files("#json-file", {"name": "p.json", "mimeType": "application/json", "buffer": json.dumps(doc).encode()})
     page.get_by_role("button", name="Загрузить из JSON").click()
     page.wait_for_selector(".notice-ok:has-text('Данные загружены')", timeout=TIMEOUT)
-    assert [p["name"] for p in _stored(page)["portfolios"]] == ["Из файла"]
+    st = _stored(page)
+    assert [p["name"] for p in st["portfolios"]] == ["Из файла"] and st["version"] == 2
+    _on_manage(page)
     # не JSON — понятное сообщение
     page.locator("details", has_text="Импорт и экспорт").evaluate("(e) => { e.open = true; }")
     page.set_input_files("#json-file", {"name": "x.json", "mimeType": "application/json", "buffer": b"not json"})
     page.get_by_role("button", name="Загрузить из JSON").click()
     page.wait_for_selector("#my-root .notice-error:has-text('не JSON')", timeout=TIMEOUT)
     page.get_by_role("button", name="Удалить портфель").click()
-    page.wait_for_selector(".my-empty", timeout=TIMEOUT)
+    page.wait_for_selector("#my-root .my-empty #pf-new", timeout=TIMEOUT)
     assert _stored(page)["portfolios"] == [] and _stored(page)["transactions"] == []
     live.check_clean()
 
@@ -241,7 +334,8 @@ def test_my_works_when_localstorage_is_blocked(browser, server):
         _new_portfolio(page)
         assert "пропадёт при её закрытии" in page.locator("#my-root").inner_text()
         _add_tx(page, D_DEPOSIT, "DEPOSIT", amount="1000")
-        page.wait_for_selector(".kpis", timeout=TIMEOUT)
+        _tab(page, "overview")
+        assert _rub(_kpis(page)["Стоимость"]) == pytest.approx(1000, abs=0.5)
         assert page.evaluate("() => localStorage.length") == 0
         s.check_clean()
     finally:
@@ -361,10 +455,11 @@ SEED = {"version": 1, "nextId": 20, "portfolios": [
         {"id": 4, "portfolio_id": 1, "date": D_BUY, "type": "BUY", "secid": "LQDT", "qty": LQDT_QTY, "price": LQDT_PRICE, "amount": LQDT_QTY * LQDT_PRICE, "fee": 0, "note": ""}]}
 
 
-@pytest.mark.parametrize("hash_, ready", [("#/my", "#my-root .kpis"), ("#/my/rebalance", "#rebalance-root section.card:has(h3:has-text('Заявки')) tbody tr")])
+@pytest.mark.parametrize("hash_, ready", [("#/my", "#my-root .kpis .kpi-value"), ("#/my/rebalance", "#rebalance-root section.card:has(h3:has-text('Заявки')) tbody tr")])
 def test_mobile_375_no_horizontal_scroll(browser, server, hash_, ready):
     s = Session(browser, server, live=True, width=375)
-    s.page.add_init_script(f"if (!localStorage.getItem('{KEY}')) localStorage.setItem('{KEY}', {json.dumps(json.dumps(SEED))});")
+    s.page.add_init_script(f"if (!localStorage.getItem('{KEY}') && !localStorage.getItem('{LEGACY_KEY}')) "
+                           f"localStorage.setItem('{LEGACY_KEY}', {json.dumps(json.dumps(SEED))});")
     try:
         s.goto("", hash_)
         page = s.page
@@ -373,10 +468,9 @@ def test_mobile_375_no_horizontal_scroll(browser, server, hash_, ready):
         page.wait_for_timeout(500)
         assert _hscroll(page) <= 0, f"горизонтальная прокрутка {hash_}: +{_hscroll(page)} px"
         if hash_ == "#/my":
-            for tab in ("dyn", "cmp", "ops"):                       # остальные вкладки на узком экране
-                page.click(f"[data-tab={tab}]")
-                page.wait_for_timeout(600)
-                page.wait_for_function("() => !document.body.classList.contains('is-busy')", timeout=TIMEOUT)
+            for tab in TAB_KEYS[1:]:                                # остальные вкладки на узком экране
+                _tab(page, tab)
+                page.wait_for_timeout(300)
                 assert _hscroll(page) <= 0, f"вкладка {tab}: +{_hscroll(page)} px"
             page.locator("details", has_text="Импорт и экспорт").evaluate("(e) => { e.open = true; }")
             page.locator(".my-details").first.evaluate("(e) => { e.open = true; }")

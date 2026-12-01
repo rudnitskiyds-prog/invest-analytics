@@ -47,7 +47,7 @@ describe('ручные значения', () => {
     assert.equal(p.avgCost, 100.5); assert.equal(p.invested, 1005);
   });
   test('знак cashFlow по типам', () => {
-    const types = { BUY: -1, SELL: 1, DIVIDEND: 1, COUPON: 1, DEPOSIT: 1, WITHDRAW: -1, FEE: -1, TAX: -1 };
+    const types = { BUY: -1, SELL: 1, DIVIDEND: 1, COUPON: 1, INCOME: 1, DEPOSIT: 1, WITHDRAW: -1, FEE: -1, TAX: -1 };
     for (const [t, s] of Object.entries(types)) {
       assert.equal(L.cashFlow([tx('2024-01-01', t, 'A', 1, 100, 100)])[0], s * 100, t);
       assert.equal(L.cashFlow([tx('2024-01-01', t, 'A', 1, 100, -100)])[0], s * 100, `${t}: отрицательная сумма берётся по модулю`);
@@ -64,8 +64,9 @@ describe('ручные значения', () => {
     assert.deepEqual(L.positions(rows), L.positions([...rows].sort((a, b) => a.id - b.id)));
     assert.equal(L.positions(rows).positions[0].realized, 5 * 150 - 5 * 110);
   });
-  test('TX_TYPES: 8 типов с русскими подписями', () => {
-    assert.deepEqual(Object.keys(L.TX_TYPES), ['BUY', 'SELL', 'DIVIDEND', 'COUPON', 'DEPOSIT', 'WITHDRAW', 'FEE', 'TAX']);
+  test('TX_TYPES: 9 типов (с INCOME) с русскими подписями', () => {
+    assert.deepEqual(Object.keys(L.TX_TYPES), ['BUY', 'SELL', 'DIVIDEND', 'COUPON', 'INCOME', 'DEPOSIT', 'WITHDRAW', 'FEE', 'TAX']);
+    assert.equal(L.TX_TYPES.INCOME, 'Доход');
     assert.ok(Object.values(L.TX_TYPES).every((x) => /^[А-Яа-я]+$/.test(x)));
   });
 });
