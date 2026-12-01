@@ -75,7 +75,8 @@ details.card > summary { cursor: pointer; }
 .dep-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .dep-row-label { font-size: 13px; color: var(--text-muted); font-weight: 600; padding: 0; }
 .dep-toggles .dep-row-label { float: left; margin-right: 12px; }
-.dep-kpis { margin: 12px 0; }
+.dep-kpis { margin: 12px 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .dep-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dep-kpis .kpi-sub { overflow-wrap: anywhere; }
 .dep-chart { margin: 12px 0; }
 .dep-bank { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
