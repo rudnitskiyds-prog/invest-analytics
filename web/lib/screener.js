@@ -123,6 +123,14 @@ function stocks(stats, shares, fund) {
 // мультирыночный индекс — пассивные, но не индексные; «квазииндексные» — на индексы своих провайдеров.
 const CATEGORY = { index: 'Индексный', quasi: 'Квазииндексный', passive_other: 'Пассивный', active: 'Активный' };
 // RusETFs: торгуются только сформированные БПИФ; заблокированные (замороженные с 2022 г., FinEx) и закрытые — не показываем
+// Фонды без стратегии в RusETFs и без строки в таблице ПДУ — классификация по описанию фонда
+const MANUAL = {
+  AKPP: 'Пассивный', SPRN: 'Пассивный',
+  AMRH: 'Активный', AMVD: 'Активный', AMVY: 'Активный', BCSE: 'Активный', BOND: 'Активный', OFZS: 'Активный',
+  RUFO: 'Активный', SBCB: 'Активный', SBRB: 'Активный', SECR: 'Активный', TITR: 'Активный', TOFZ: 'Активный',
+  WFLO: 'Активный', WOFZ: 'Активный', WUSD: 'Активный', XSECUR: 'Активный',
+};
+const MANUAL_RE = /^(ЗПИФ|РСХБ|ТКБ|Замещающие)/i; // ОПИФ/ЗПИФ без биржевого тикера — активное управление
 const LIVE = new Set(['Сформирован', 'Торгуется']);
 const DEAD = new Set(['Заблокирован', 'Закрыт']);
 
@@ -153,7 +161,8 @@ function funds(stats, etfs, rus, trk, bench) {
       strategy: b && CATEGORY[b.category] ? CATEGORY[b.category]
         : r.active_management === true ? 'Активный' : r.active_management === false ? 'Пассивный'
           // фонды денежного рынка следуют за индикатором (RUSFAR и т. п.) — пассивные, но не индексные
-          : /репо|денежн|ликвидност/i.test(`${r.asset_class || ''} ${r.asset_subclass || ''} ${r.name || ''}`) ? 'Пассивный' : null,
+          : /репо|денежн|ликвидност/i.test(`${r.asset_class || ''} ${r.asset_subclass || ''} ${r.name || ''}`) ? 'Пассивный'
+            : MANUAL[secid] || (MANUAL_RE.test((t && t.name) || r.name || (st.get(secid) || {}).name || '') ? 'Активный' : null),
       commission: pct(fee), aum_rub: num(r.aum_rub),
       td_1y: num(p1.td_ann), te_1y: num(p1.te_ann),
       ...risk(st.get(secid)),
