@@ -6,7 +6,7 @@ import { baseOptions, colorOf, renderChart, themeColors } from "./charts.js";
 import { $, downloadBlob, errorNotice, h, notice, put, tableWrap } from "./dom.js";
 import { engine, requireEngine, UserError } from "./engine.js";
 import { fmtDate, fmtNum, fmtPct, fmtRub, parseNum } from "./format.js";
-import { focusMsg, missingText, portfolioSelect, selectedId, storageNote, valuate } from "./page-myportfolio.js";
+import { focusMsg, missingText, portfolioSelect, selectedId, selectionInfo, storageNote, valuate } from "./page-myportfolio.js";
 import { store } from "./portfolio-store.js";
 import { href } from "./router.js";
 
@@ -55,6 +55,7 @@ function draw() {
     return;
   }
   pid = selectedId();
+  const many = selectionInfo(pfs).list.length > 1;
   const pf = store.portfolio(pid);
   const tx = store.transactions(pid);
   const held = [...new Set(tx.map((t) => t.secid).filter(Boolean))].sort();
@@ -65,6 +66,7 @@ function draw() {
   }
   const rest = h("div", { class: "rb-rest" });
   put(root, head, h("section", { class: "card my-bar" }, h("div", { class: "my-row" }, portfolioSelect(pid, () => { editRows = null; draw(); }, "Портфель", "pf-pick-rb")),
+    many ? h("p", { class: "hint" }, `В «Моём портфеле» выбрано несколько портфелей, а ребалансировка считается для одного — показан первый из выбранных, «${pf.name}». Выберите другой в списке.`) : null,
     pf.last_rebalance ? h("p", { class: "hint" }, `Последняя ребалансировка: ${fmtDate(pf.last_rebalance)}.`) : null),
   ruleCard(pf), rest);
   if (!Object.keys(pf.target).length) {
@@ -151,7 +153,10 @@ function scheduleCard(pf) {
 
 function analysis(pf, tx, v) {
   const R = engine.rebalance;
-  const { rows, cash, quotes } = v;
+  const { cash, quotes } = v;
+  // нерыночные активы (secid null) в доли целевой структуры не входят — показываем отдельно
+  const rows = v.rows.filter((r) => r.secid);
+  const nonMarket = v.rows.filter((r) => !r.secid && Number.isFinite(r.value) && r.value > 0);
   const target = pf.target;
   const val = Object.fromEntries(rows.map((r) => [r.secid, r.value]));
   const qty = Object.fromEntries(rows.map((r) => [r.secid, r.qty]));
@@ -168,6 +173,9 @@ function analysis(pf, tx, v) {
   let outside = 0;
 
   const dcard = [h("h3", { class: "card-title" }, "Отклонение от целевых долей")];
+  if (nonMarket.length) {
+    dcard.push(h("p", { class: "card-sub" }, `Нерыночные активы вне целевой структуры: ${nonMarket.map((r) => `«${r.name || store.asset?.(r.assetId)?.name || "актив"}» ${fmtRub(r.value)}`).join(", ")}. Их стоимость не входит в расчёт долей.`));
+  }
   const tNorm = R.normalizeTarget(tShown);
   if (!Object.keys(tNorm).length) dcard.push(notice("info", "Все бумаги целевой структуры без цены — рассчитать отклонения невозможно."));
   else {

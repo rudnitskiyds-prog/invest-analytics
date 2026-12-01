@@ -183,3 +183,70 @@ export async function priceHistoryRub(secids, startIso, endIso = null, { fetchIm
   }
   return frame;
 }
+
+/**
+ * История ПОЛНОЙ цены в рублях за бумагу — только для учёта «Моего портфеля» (web/lib/portfolio-analytics.js):
+ * облигации — цена% × номинал на дату / 100 × курс(валюта номинала) + НКД на дату (ACCINT) × курс(валюта расчётов),
+ * из истории торгов ISS /history/engines/stock/markets/bonds/securities/{id} (строки основного режима; есть и в дни
+ * без сделок). Цена — CLOSE, без сделок — LEGALCLOSEPRICE, иначе последняя известная (ffill); НКД — ACCINT дня.
+ * opts.coupons — {SECID: [{date}]} (bondization): на дату купона без строки истории добавляется точка с НКД = 0, чтобы
+ * ffill в учёте не переносил старый НКД через выплату купона.
+ * Остальные бумаги — как priceHistoryRub (без изменений). Бэктест, сравнение и страница бумаги эту функцию не используют.
+ * Ошибка загрузки бумаги пробрасывается. -> Frame {dates, cols}.
+ */
+export async function priceHistoryRubFull(secids, startIso, endIso = null, { fetchImpl, coupons = {} } = {}) {
+  const ids = [...new Set((secids || []).map((s) => String(s).toUpperCase()))];
+  const end = endIso || todayIso();
+  const series = {};
+  await mapLimit(ids, ISS_PARALLEL, async (s) => {
+    const info = await resolveInfo(s, fetchImpl);
+    if (info.market !== 'bonds') {
+      const f = await priceHistoryRub([s], startIso, end, { fetchImpl });
+      series[s] = { dates: f.dates, values: f.cols[s] };
+      return;
+    }
+    const rows = await D.fetchHistoryPages((start) => `${ISS_BASE}/history/engines/stock/markets/bonds/securities/${encodeURIComponent(s)}.json?` +
+      qs({ 'iss.meta': 'off', from: startIso, till: end, start,
+        'history.columns': 'TRADEDATE,BOARDID,CLOSE,LEGALCLOSEPRICE,ACCINT,FACEVALUE,FACEUNIT,CURRENCYID' }), fetchImpl);
+    // строки основного режима; даты, где его нет, — из любого другого режима
+    const byDate = new Map();
+    for (const r of rows) {
+      const d = D.isoDate(r.TRADEDATE);
+      if (!d) continue;
+      if (!byDate.has(d) || r.BOARDID === info.board) byDate.set(d, r);
+    }
+    const dates = [...byDate.keys()].sort();
+    const curs = new Set();
+    for (const d of dates) { const r = byDate.get(d); curs.add(normalizeCurrency(r.FACEUNIT || info.faceunit)); curs.add(normalizeCurrency(r.CURRENCYID)); }
+    const rates = {};
+    for (const c of curs) {
+      if (c === 'RUB') continue;
+      try { rates[c] = await currencyRate(c, addDays(startIso, -14), end, fetchImpl); } catch { rates[c] = []; }
+    }
+    const rateOn = (c, d) => {
+      if (c === 'RUB') return 1;
+      const a = rates[c] || [];
+      let v = NaN;
+      for (const x of a) { if (x.date > d) break; v = x.rate; }
+      return v;
+    };
+    const cps = (coupons[s] || []).map((c) => c.date).filter((d) => d && d >= startIso && d <= end && !byDate.has(d));
+    const out = new Map();
+    let lastPct = NaN, lastFace = Number(info.facevalue) || 1000;
+    for (const d of [...new Set([...dates, ...cps])].sort()) {
+      const r = byDate.get(d);
+      if (r) {
+        const p = numOr(r.CLOSE ?? r.LEGALCLOSEPRICE);
+        if (Number.isFinite(p)) lastPct = p;
+        if (Number.isFinite(numOr(r.FACEVALUE))) lastFace = Number(r.FACEVALUE);
+      }
+      if (!Number.isFinite(lastPct)) continue;
+      const face = normalizeCurrency(r?.FACEUNIT || info.faceunit), settle = normalizeCurrency(r?.CURRENCYID || 'RUB');
+      const acc = r ? numOr(r.ACCINT) : 0;   // дата купона без строки истории — НКД обнулился
+      out.set(d, lastPct * lastFace / 100 * rateOn(face, d) + (Number.isFinite(acc) ? acc : 0) * rateOn(settle, d));
+    }
+    const ds = [...out.keys()];
+    series[s] = { dates: ds, values: ds.map((d) => out.get(d)) };
+  });
+  return alignFrame(Object.fromEntries(ids.map((s) => [s, series[s]])), { mode: 'union' });
+}

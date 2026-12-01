@@ -66,6 +66,10 @@ TX_SETS = {
         T("2024-02-01", "DEPOSIT", amount=1000), T("2024-02-02", "WITHDRAW", amount=-300), T("2024-02-03", "BUY", "A", 2, 50, fee=1),
         T("2024-02-04", "SELL", "A", 1, 60, fee=2), T("2024-02-05", "DIVIDEND", "A", amount=7), T("2024-02-06", "COUPON", "A", amount=8),
         T("2024-02-07", "FEE", amount=3), T("2024-02-08", "TAX", amount=4)],
+    "income_type": [                        # INCOME (прочий доход): знак +, доход позиции; без тикера — только деньги
+        T("2024-03-01", "DEPOSIT", amount=10000), T("2024-03-02", "BUY", "SBER", 10, 300, fee=1),
+        T("2024-03-05", "INCOME", "SBER", amount=125.5, fee=0.5), T("2024-03-06", "INCOME", amount=40),
+        T("2024-03-07", "DIVIDEND", "SBER", amount=10)],
     "empty": [],
 }
 TX_SETS = {k: numbered(sorted(v, key=lambda r: r["date"])) for k, v in TX_SETS.items()}
@@ -89,6 +93,7 @@ VAL_CASES = [
     ("average_price_two_buys_then_sell", "no_quote"),
     ("full_sell_and_income", "all_priced"),                 # SBER продана целиком, realized ≠ 0 — остаётся; облигация — только купон
     ("buy_with_fee", "all_priced"),
+    ("income_type", "all_priced"),
 ]
 ZERO_QTY_NO_INCOME = numbered([T("2024-01-10", "BUY", "SBER", 10, 100), T("2024-01-11", "SELL", "SBER", 10, 100)])
 SHARE_ZERO_TOTAL = numbered([T("2024-01-10", "BUY", "SBER", 10, 100)])    # cash = −1000, стоимость 1000 -> итог 0

@@ -1,13 +1,23 @@
 // Учёт портфеля — точный порт core/portfolio/ledger.py (формулы и порядок операций те же).
-// Операция (tx): {id?, portfolio_id?, date: 'YYYY-MM-DD', type, secid, qty, price, amount, fee, note}.
+// Операция (tx): {id?, portfolio_id?, date: 'YYYY-MM-DD', type, secid, asset_id?, qty, price, amount, fee, note}.
 // Цена в операциях — в рублях за 1 бумагу (для облигаций с НКД). Чистые функции, без DOM и сети.
+//
+// Нерыночные активы (вклад, НПФ, недвижимость… — web/CONTRACT.md, «Мой портфель v2»; в Python-зеркале их нет):
+// операции с asset_id вместо secid, ключ позиции `asset:<id>`. BUY — вложение amount (qty не нужен), SELL — изъятие
+// amount: вложенное уменьшается пропорционально доле изъятой стоимости amount / стоимость перед изъятием, остаток —
+// реализованный результат; DIVIDEND/COUPON/INCOME — доход. Стоимость на дату — последняя ручная оценка не позже
+// даты (оценка — на конец дня, после операций этого дня), скорректированная на вложения (+amount) и изъятия
+// (−amount) после неё; до первой оценки — вложенное нетто. Без asset_id поведение прежнее (паритет с Python).
 
 export const TX_TYPES = {
-  BUY: 'Покупка', SELL: 'Продажа', DIVIDEND: 'Дивиденд', COUPON: 'Купон',
+  BUY: 'Покупка', SELL: 'Продажа', DIVIDEND: 'Дивиденд', COUPON: 'Купон', INCOME: 'Доход',
   DEPOSIT: 'Пополнение', WITHDRAW: 'Вывод', FEE: 'Комиссия', TAX: 'Налог',
 };
-const SIGN = { BUY: -1, SELL: 1, DIVIDEND: 1, COUPON: 1, DEPOSIT: 1, WITHDRAW: -1, FEE: -1, TAX: -1 };
+const SIGN = { BUY: -1, SELL: 1, DIVIDEND: 1, COUPON: 1, INCOME: 1, DEPOSIT: 1, WITHDRAW: -1, FEE: -1, TAX: -1 };
+const INCOME_TYPES = new Set(['DIVIDEND', 'COUPON', 'INCOME']);
 const CSV_COLUMNS = ['date', 'type', 'secid', 'qty', 'price', 'amount', 'fee', 'note'];
+// необязательные столбцы нерыночных активов: asset — название актива в портфеле, asset_class — класс (при создании)
+const CSV_EXTRA = ['asset', 'asset_class'];
 
 const isBlank = (x) => x === null || x === undefined || x === '';
 const num = (x) => (isBlank(x) ? NaN : Number(x));
@@ -15,6 +25,9 @@ const day = (d) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10
 const fee = (r) => Number(r.fee) || 0;
 // как Ledger.add: пустая сумма = qty × price
 const amountOf = (r) => (isBlank(r.amount) ? (Number(r.qty) || 0) * (Number(r.price) || 0) : Number(r.amount));
+const hasAsset = (r) => !isBlank(r.asset_id);
+/** Ключ позиции операции: тикер, `asset:<id>` для нерыночного актива или null (денежная операция). */
+export const keyOf = (r) => (r.secid ? String(r.secid) : hasAsset(r) ? `asset:${r.asset_id}` : null);
 const typeOf = (r) => {
   const t = String(r.type);
   if (!(t in SIGN)) throw new Error(`Неизвестный тип операции ${t}`);
@@ -59,19 +72,80 @@ export function externalFlows(tx) {
   return [...m.keys()].sort().map((date) => ({ date, amount: m.get(date) }));
 }
 
-/** Позиции по средней цене + денежный остаток -> {positions: [{secid, qty, avgCost, invested, realized, income}], cash}. */
-export function positions(tx) {
+/** Ручные оценки -> Map(assetId(строка) -> [{date, value}] по возрастанию даты). */
+function valuationsBy(valuations) {
+  const m = new Map();
+  for (const v of valuations || []) {
+    if (!v || isBlank(v.asset_id) || !Number.isFinite(Number(v.value))) continue;
+    const k = String(v.asset_id);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push({ date: day(v.date), value: Number(v.value) });
+  }
+  for (const a of m.values()) a.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+  return m;
+}
+
+/**
+ * Хронология нерыночного актива: rows — его операции (в порядке ordered), vals — оценки по возрастанию даты.
+ * -> [{date, value, invested, realized, income, valued}] — состояние на конец каждой даты с операцией или оценкой.
+ */
+function assetTimeline(rows, vals) {
+  const dates = [...new Set([...rows.map((r) => day(r.date)), ...vals.map((v) => v.date)])].sort();
+  const st = { value: 0, invested: 0, realized: 0, income: 0, valued: false };
+  const out = [];
+  let ri = 0, vi = 0;
+  for (const d of dates) {
+    for (; ri < rows.length && day(rows[ri].date) === d; ri++) {
+      const r = rows[ri], a = Math.abs(amountOf(r));
+      if (r.type === 'BUY') {
+        st.invested += a + fee(r);
+        st.value += a;
+      } else if (r.type === 'SELL') {
+        const pre = st.value;
+        const share = pre > 0 ? Math.min(a / pre, 1) : 1;
+        const out_ = st.invested * share;
+        st.realized += a - fee(r) - out_;
+        st.invested -= out_;
+        st.value = share >= 1 ? 0 : pre - a;
+      } else if (INCOME_TYPES.has(r.type)) {
+        st.income += a;
+      }
+      if (!st.valued) st.value = st.invested;
+    }
+    for (; vi < vals.length && vals[vi].date === d; vi++) { st.value = vals[vi].value; st.valued = true; }
+    out.push({ date: d, ...st });
+  }
+  return out;
+}
+
+/**
+ * Позиции по средней цене + денежный остаток -> {positions: [{secid, key, qty, avgCost, invested, realized, income}], cash}.
+ * opts.valuations — ручные оценки нерыночных активов [{asset_id, date, value}]. Позиция нерыночного актива:
+ * {secid: null, key: 'asset:<id>', assetId, nonMarket: true, qty: 0, avgCost: 0, invested, realized, income,
+ *  value (по правилам выше), valued (есть хотя бы одна оценка)}.
+ */
+export function positions(tx, { valuations } = {}) {
   const book = new Map();
+  const assetRows = new Map();
   for (const r of ordered(tx)) {
     const s = r.secid;
-    if (!(r.type === 'BUY' || r.type === 'SELL' || r.type === 'DIVIDEND' || r.type === 'COUPON') || !s) continue;
+    const t = r.type;
+    if (!(t === 'BUY' || t === 'SELL' || INCOME_TYPES.has(t))) continue;
+    if (!s) {
+      if (hasAsset(r)) {
+        const k = String(r.asset_id);
+        if (!assetRows.has(k)) { assetRows.set(k, []); book.set(`asset:${k}`, null); }
+        assetRows.get(k).push(r);
+      }
+      continue;
+    }
     let p = book.get(s);
-    if (!p) { p = { secid: s, qty: 0, avgCost: 0, invested: 0, realized: 0, income: 0 }; book.set(s, p); }
-    if (r.type === 'BUY') {
+    if (!p) { p = { secid: s, key: s, qty: 0, avgCost: 0, invested: 0, realized: 0, income: 0 }; book.set(s, p); }
+    if (t === 'BUY') {
       p.invested += Math.abs(amountOf(r)) + fee(r);
       p.qty += Number(r.qty);
       p.avgCost = p.qty ? p.invested / p.qty : 0;
-    } else if (r.type === 'SELL') {
+    } else if (t === 'SELL') {
       const q = Math.min(Number(r.qty), p.qty);
       const proceeds = Math.abs(amountOf(r)) - fee(r);
       p.realized += proceeds - p.avgCost * q;
@@ -81,8 +155,40 @@ export function positions(tx) {
       p.income += Math.abs(amountOf(r));
     }
   }
+  if (assetRows.size) {
+    const vb = valuationsBy(valuations);
+    for (const [k, rows] of assetRows) {
+      const tl = assetTimeline(rows, vb.get(k) || []);
+      const last = tl[tl.length - 1];
+      book.set(`asset:${k}`, { secid: null, key: `asset:${k}`, assetId: rows[0].asset_id, nonMarket: true, qty: 0, avgCost: 0,
+        invested: last.invested, realized: last.realized, income: last.income, value: last.value, valued: last.valued });
+    }
+  }
   const cash = tx.length ? cashFlow(tx).reduce((a, b) => a + b, 0) : 0;
   return { positions: [...book.values()], cash };
+}
+
+/**
+ * Стоимость нерыночных активов по датам: dates (по возрастанию) -> Map(assetId -> number[]) (0 до первой операции).
+ * Правила — как в positions(); valuations — [{asset_id, date, value}].
+ */
+export function assetValues(tx, valuations, dates) {
+  const rowsBy = new Map();
+  for (const r of ordered(tx)) {
+    if (r.secid || !hasAsset(r)) continue;
+    if (!(r.type === 'BUY' || r.type === 'SELL' || INCOME_TYPES.has(r.type))) continue;
+    const k = String(r.asset_id);
+    if (!rowsBy.has(k)) rowsBy.set(k, []);
+    rowsBy.get(k).push(r);
+  }
+  const vb = valuationsBy(valuations);
+  const out = new Map();
+  for (const [k, rows] of rowsBy) {
+    const tl = assetTimeline(rows, vb.get(k) || []);
+    let j = -1;
+    out.set(k, dates.map((d) => { while (j + 1 < tl.length && tl[j + 1].date <= d) j++; return j < 0 ? 0 : tl[j].value; }));
+  }
+  return out;
 }
 
 const nz = (x) => (Number.isFinite(x) ? x : null);
@@ -92,10 +198,18 @@ const nz = (x) => (Number.isFinite(x) ? x : null);
  * rows: {secid, name, qty, avgCost, price, value, invested, unrealized, realized, income, share, ret};
  * price/value/unrealized/share/ret = null, если не определены (NaN в Python).
  */
-export function valuation(tx, quotes = {}) {
-  const { positions: pos, cash } = positions(tx);
+export function valuation(tx, quotes = {}, { valuations } = {}) {
+  const { positions: pos, cash } = positions(tx, { valuations });
   const rows = [];
   for (const p of pos) {
+    if (p.nonMarket) {
+      // нерыночный актив: стоимость — по ручным оценкам (positions), цены нет
+      if (p.value <= 1e-9 && p.invested <= 1e-9 && p.realized === 0 && p.income === 0) continue;
+      rows.push({ secid: null, key: p.key, assetId: p.assetId, nonMarket: true, valued: p.valued, name: '', qty: 0, avgCost: 0,
+        price: NaN, value: p.value, invested: p.invested, unrealized: p.value > 1e-9 ? p.value - p.invested : 0,
+        realized: p.realized, income: p.income });
+      continue;
+    }
     if (p.qty <= 1e-9 && p.realized === 0 && p.income === 0) continue;
     const q = quotes[p.secid];
     const price = q && !isBlank(q.price) ? Number(q.price) : NaN;
@@ -118,16 +232,19 @@ export function valuation(tx, quotes = {}) {
  * Ежедневная стоимость портфеля Σ qty_t × P_t + cash_t и TWR (порт value_history).
  * prices — Frame {dates, cols} (руб./бумага). Результат: {dates, value, twr, flows, cash, missingPrices}
  * (value/twr — NaN в днях без определённой стоимости; flows/cash — как в Python).
+ * opts.valuations — ручные оценки нерыночных активов: их стоимость прибавляется к value (даты оценок входят в календарь).
  * Правила пропусков цен: ffill, затем bfill только ведущих пропусков; удерживаемая бумага без единой цены
  * -> value = NaN, twr = NaN; бумаги, которых нет в prices, в стоимость не входят.
  */
-export function valueHistory(tx, prices) {
+export function valueHistory(tx, prices, { valuations } = {}) {
   const out = (o = {}) => ({ dates: [], value: [], twr: [], flows: [], cash: [], missingPrices: [], ...o });
   if (!tx.length) return out();
   const rows = tx.map((r) => ({ ...r, date: day(r.date) }));
   const start = rows.reduce((a, r) => (r.date < a ? r.date : a), rows[0].date);
   const set = new Set(prices.dates.filter((d) => d >= start));
   for (const r of rows) set.add(r.date);
+  const withAssets = rows.some((r) => !r.secid && hasAsset(r));
+  if (withAssets) for (const v of valuations || []) { const d = day(v.date); if (d >= start) set.add(d); }
   const dates = [...set].sort();
   const n = dates.length, at = new Map(dates.map((d, i) => [d, i]));
   const cf = cashFlow(rows);
@@ -166,6 +283,8 @@ export function valueHistory(tx, prices) {
   }
   const sumPos = new Array(n).fill(0);
   for (const s of cols) { const a = dqBy.get(s); for (let i = 0; i < n; i++) sumPos[i] += a[i]; }
+  // нерыночные активы: стоимость по ручным оценкам (без пропусков)
+  if (withAssets) for (const a of assetValues(rows, valuations, dates).values()) for (let i = 0; i < n; i++) sumPos[i] += a[i];
   for (let i = 0; i < n; i++) value[i] = ok[i] ? sumPos[i] + cash[i] : NaN;
   const flowsD = new Array(n).fill(0);
   for (const f of externalFlows(rows)) flowsD[at.get(f.date)] += f.amount;
@@ -227,10 +346,12 @@ export function validateTx(tx) {
     if (!isBlank(tx[k]) && !Number.isFinite(Number(tx[k]))) errs.push(`нечисловое значение «${tx[k]}» в поле ${k}`);
   }
   if (errs.length) return errs;
-  if (['BUY', 'SELL', 'DIVIDEND', 'COUPON'].includes(type) && !tx.secid) errs.push(`для операции ${type} нужен тикер`);
+  const nonMarket = !tx.secid && (hasAsset(tx) || !isBlank(tx.asset));
+  if (tx.secid && (hasAsset(tx) || !isBlank(tx.asset))) errs.push('укажите либо тикер, либо нерыночный актив, но не оба');
+  if (['BUY', 'SELL', 'DIVIDEND', 'COUPON'].includes(type) && !tx.secid && !nonMarket) errs.push(`для операции ${type} нужен тикер или нерыночный актив`);
   if (Number(tx.qty) < 0) errs.push('количество не может быть отрицательным');
   if (Number(tx.price) < 0) errs.push('цена не может быть отрицательной');
-  if ((type === 'BUY' || type === 'SELL') && !(Number(tx.qty) > 0)) errs.push('для покупки/продажи нужно количество больше нуля');
+  if ((type === 'BUY' || type === 'SELL') && tx.secid && !(Number(tx.qty) > 0)) errs.push('для покупки/продажи нужно количество больше нуля');
   if (!(amountOf({ ...tx, type }) > 0 || amountOf({ ...tx, type }) < 0)) errs.push('не указана сумма (или количество и цена)');
   return errs;
 }
@@ -244,6 +365,9 @@ export function normalizeTx(raw) {
     secid: String(raw.secid ?? '').trim().toUpperCase() || null, qty, price,
     amount: isBlank(raw.amount) ? qty * price : Number(raw.amount),
     fee: isBlank(raw.fee) ? 0 : Number(raw.fee), note: String(raw.note ?? ''),
+    ...(isBlank(raw.asset) ? {} : { asset: String(raw.asset).trim() }),
+    ...(isBlank(raw.asset_class) ? {} : { asset_class: String(raw.asset_class).trim().toLowerCase() }),
+    ...(isBlank(raw.asset_id) ? {} : { asset_id: raw.asset_id }),
   };
 }
 
@@ -251,6 +375,8 @@ export function normalizeTx(raw) {
  * Импорт CSV: столбцы date,type,secid,qty,price,amount,fee,note (date и type обязательны, остальные — по желанию,
  * порядок любой, лишние игнорируются). Разделитель , ; или табуляция, BOM, десятичная запятая, кавычки.
  * Пустая сумма = qty × price. Ошибки — одним Error со списком «Строка N: …».
+ * Необязательные столбцы asset (название нерыночного актива; тогда secid пустой) и asset_class — попадают в операцию
+ * как поля asset / asset_class; сопоставление названия с asset_id делает хранилище (portfolio-store.js).
  */
 export function parseCsv(text) {
   const src = String(text ?? '').replace(/^﻿/, '');
@@ -265,7 +391,7 @@ export function parseCsv(text) {
   const errors = [], out = [];
   for (const { cells, line } of rows.slice(1)) {
     const raw = {}, bad = [];
-    cols.forEach((c, i) => { if (CSV_COLUMNS.includes(c)) raw[c] = (cells[i] ?? '').trim(); });
+    cols.forEach((c, i) => { if (CSV_COLUMNS.includes(c) || CSV_EXTRA.includes(c)) raw[c] = (cells[i] ?? '').trim(); });
     for (const k of ['qty', 'price', 'amount', 'fee']) {
       if (isBlank(raw[k])) { raw[k] = null; continue; }
       const v = parseNumber(raw[k]);
@@ -281,11 +407,18 @@ export function parseCsv(text) {
   return out;
 }
 
-/** Операции -> CSV (запятая, точка как десятичный разделитель, заголовок date,type,secid,qty,price,amount,fee,note). */
-export function toCsv(tx) {
+/**
+ * Операции -> CSV (запятая, точка как десятичный разделитель, заголовок date,type,secid,qty,price,amount,fee,note;
+ * при операциях с нерыночными активами — ещё столбец asset с названием из opts.assetNames {id: name}).
+ */
+export function toCsv(tx, { assetNames = {} } = {}) {
   // защита от CSV-инъекции: строки (не числа), начинающиеся с = + - @ \t \r, получают префикс '
   const q = (v) => { let s = isBlank(v) ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  return [CSV_COLUMNS.join(','), ...tx.map((r) => CSV_COLUMNS.map((c) => q(c === 'date' ? day(r.date) : r[c])).join(','))].join('\n') + '\n';
+  // столбец asset (название нерыночного актива) — только если такие операции есть; заголовок рыночных — прежний
+  const withAsset = tx.some((r) => hasAsset(r) || !isBlank(r.asset));
+  const cols = withAsset ? [...CSV_COLUMNS, 'asset'] : CSV_COLUMNS;
+  const cell = (r, c) => (c === 'date' ? day(r.date) : c === 'asset' ? (hasAsset(r) ? assetNames[r.asset_id] ?? r.asset ?? `#${r.asset_id}` : r.asset ?? '') : r[c]);
+  return [cols.join(','), ...tx.map((r) => cols.map((c) => q(cell(r, c))).join(','))].join('\n') + '\n';
 }
 
 /**

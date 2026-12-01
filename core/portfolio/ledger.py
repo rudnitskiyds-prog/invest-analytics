@@ -3,7 +3,7 @@
 
 Сущности:
   portfolios   — портфель: название, бенчмарк, целевые доли, правило ребалансировки;
-  transactions — операции: BUY, SELL, DIVIDEND, COUPON, DEPOSIT, WITHDRAW, FEE, TAX.
+  transactions — операции: BUY, SELL, DIVIDEND, COUPON, INCOME (прочий доход), DEPOSIT, WITHDRAW, FEE, TAX.
 
 Цена в операциях — в рублях за 1 бумагу (для облигаций — с учётом НКД,
 как в брокерском отчёте). Позиции считаются по средней цене приобретения.
@@ -21,7 +21,7 @@ import pandas as pd
 from core.config import PORTFOLIO_DB
 
 TX_TYPES = {
-    "BUY": "Покупка", "SELL": "Продажа", "DIVIDEND": "Дивиденд", "COUPON": "Купон",
+    "BUY": "Покупка", "SELL": "Продажа", "DIVIDEND": "Дивиденд", "COUPON": "Купон", "INCOME": "Доход",
     "DEPOSIT": "Пополнение", "WITHDRAW": "Вывод", "FEE": "Комиссия", "TAX": "Налог",
 }
 
@@ -138,7 +138,7 @@ class Ledger:
 # -------------------------------------------------------------------- calculations
 def cash_flow(tx: pd.DataFrame) -> pd.Series:
     """Изменение денежного остатка по каждой операции."""
-    sign = {"BUY": -1, "SELL": 1, "DIVIDEND": 1, "COUPON": 1, "DEPOSIT": 1,
+    sign = {"BUY": -1, "SELL": 1, "DIVIDEND": 1, "COUPON": 1, "INCOME": 1, "DEPOSIT": 1,
             "WITHDRAW": -1, "FEE": -1, "TAX": -1}
     return tx.apply(lambda r: sign[r["type"]] * abs(r["amount"]) - (r["fee"] or 0), axis=1)
 
@@ -165,7 +165,7 @@ def positions(tx: pd.DataFrame) -> tuple[list[Position], float]:
     book: dict[str, Position] = {}
     for _, r in tx.iterrows():
         s = r["secid"]
-        if r["type"] in ("BUY", "SELL", "DIVIDEND", "COUPON") and s:
+        if r["type"] in ("BUY", "SELL", "DIVIDEND", "COUPON", "INCOME") and s:
             p = book.setdefault(s, Position(s, 0.0, 0.0, 0.0, 0.0, 0.0))
             if r["type"] == "BUY":
                 cost = abs(r["amount"]) + (r["fee"] or 0)

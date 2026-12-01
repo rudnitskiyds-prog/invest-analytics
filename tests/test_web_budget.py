@@ -6,7 +6,8 @@ from datetime import datetime
 
 from openpyxl import Workbook
 import pytest
-from playwright.sync_api import expect
+
+expect = pytest.importorskip("playwright.sync_api", reason="playwright не установлен").expect
 
 from tests.test_web_smoke import Session, browser, demo, server  # noqa: F401
 
@@ -67,7 +68,7 @@ def test_journal_transfer_and_sample_keep_correct_balances(demo):
     page.get_by_role("button", name="Сохранить", exact=True).click()
     expect(table.locator("tbody tr")).to_have_count(5)
     expect(page.get_by_label("Итоги месяца", exact=True)).to_contain_text("450 ₽")
-    stored = page.evaluate("() => JSON.parse(localStorage.getItem('finserv.portfolio.v1')).transactions")
+    stored = page.evaluate("() => JSON.parse(localStorage.getItem('finserv.portfolio.v2')).transactions")
     assert len(stored) == 1 and stored[0]["amount"] == 150 and stored[0]["type"] == "DEPOSIT"
     page.reload()
     expect(page.get_by_label("Итоги месяца", exact=True)).to_contain_text("450 ₽")
