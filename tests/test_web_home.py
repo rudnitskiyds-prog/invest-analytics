@@ -359,29 +359,28 @@ def test_journey_stays_off_after_leaving_home(demo):
     demo.check_clean()
 
 
-@pytest.mark.parametrize("route,button_text", [("simulator", "Симулятор инвестиций"), ("budget", "Учёт расходов")])
-def test_soon_routes_open(demo, route, button_text):
-    demo.goto("?demo=1", f"#/{route}")
+def test_soon_routes_open(demo):
+    button_text = "Симулятор инвестиций"
+    demo.goto("?demo=1", "#/simulator")
     page = demo.page
     assert demo.visible_panel() == ["panel-stub"]
     assert page.locator("#stub-title").text_content() == "Раздел готовится"
     body = page.locator("#stub-body").text_content()
     assert button_text in body and "Что будет в разделе" in body and "Скоро" in body, body
     assert page.title().startswith(button_text)
-    assert page.locator("a[data-nav][href*='learn'], a[href='#/simulator'][data-nav], a[href='#/budget'][data-nav]").count() == 0
+    assert page.locator("a[data-nav][href*='learn'], a[href='#/simulator'][data-nav]").count() == 0
     page.locator("#stub-body a", has_text="На главную").click()
     page.wait_for_function("() => location.hash === '#/' && !document.querySelector('#panel-home').hidden", timeout=TIMEOUT)
     demo.check_clean()
 
 
-def test_soon_cards_lead_to_stubs_from_home(demo):
+def test_soon_card_leads_to_stub_from_home(demo):
     page = _open(demo)
-    for idx, route in [(1, "simulator"), (5, "budget")]:
-        page.locator("#home-covers a.cv").nth(idx).click()
-        page.wait_for_function(f"() => location.hash === '#/{route}'", timeout=TIMEOUT)
-        page.wait_for_function("() => document.querySelector('#stub-title').textContent === 'Раздел готовится'", timeout=TIMEOUT)
-        page.go_back()
-        page.wait_for_function("() => location.hash === '#/' && !document.querySelector('#panel-home').hidden", timeout=TIMEOUT)
+    page.locator("#home-covers a.cv[href='#/simulator']").click()
+    page.wait_for_function("() => location.hash === '#/simulator'", timeout=TIMEOUT)
+    page.wait_for_function("() => document.querySelector('#stub-title').textContent === 'Раздел готовится'", timeout=TIMEOUT)
+    page.go_back()
+    page.wait_for_function("() => location.hash === '#/' && !document.querySelector('#panel-home').hidden", timeout=TIMEOUT)
     demo.check_clean()
 
 
@@ -544,11 +543,11 @@ def test_corr_heatmap_contrast(demo):
 
 COVERS = [("nx-learn.jpg", "#/blog", "Блог", False), ("nx-simulator.jpg", "#/simulator", "Симулятор инвестиций", True),
           ("nx-portfolios.jpg", "#/tools/backtest", "Бэктест", False), ("nx-screeners.jpg", "#/screener/stocks", "Скринеры", False),
-          ("nx-my.jpg", "#/my", "Мой портфель", False), ("nx-budget.jpg", "#/budget", "Учёт расходов", True)]
+          ("nx-my.jpg", "#/my", "Мой портфель", False), ("nx-budget.jpg", "#/budget", "Учёт расходов", False)]
 
 
 def test_covers_six_tiles_with_loaded_images(demo):
-    """«От идеи до портфеля»: шесть плиток-ссылок по порядку шагов, картинки web/img/promo реально загрузились, «Скоро» — у Симулятора и Расходов; «Куда дальше» нет."""
+    """«От идеи до портфеля»: шесть плиток-ссылок по порядку шагов, картинки web/img/promo реально загрузились, «Скоро» — у Симулятора; «Куда дальше» нет."""
     page = _open(demo)
     page.locator("#home-covers").scroll_into_view_if_needed()
     page.evaluate("() => document.querySelectorAll('#home-covers img').forEach((i) => i.scrollIntoView())")
@@ -795,7 +794,7 @@ def test_journey_soon_screens_are_colorful(demo, idx, sel):
     page = _open(demo)
     pane = _pane(page, idx)
     assert page.locator(f"{pane} {sel}").count() >= 1
-    assert page.locator(f"{pane} .soon-flag").text_content().startswith("Скоро")
+    assert page.locator(f"{pane} .soon-flag").count() == int(idx == 1)
     if idx == 5:
         cols = page.evaluate(f"() => new Set([...document.querySelectorAll('{pane} .stack i')].map((e) => getComputedStyle(e).backgroundColor)).size")
         assert cols == 5 and page.locator(f"{pane} .legend li").count() == 5

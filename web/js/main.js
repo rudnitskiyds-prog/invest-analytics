@@ -5,6 +5,7 @@ import { applyChartDefaults, registerEntities } from "./charts.js";
 import { $, $$, h, notice } from "./dom.js";
 import { catalogList, engine, entries, loadEngine } from "./engine.js";
 import * as blog from "./page-blog.js";
+import * as budget from "./page-budget.js";
 import * as compare from "./page-compare.js";
 import * as deposits from "./page-deposits.js";
 import * as home from "./page-home.js";
@@ -26,7 +27,7 @@ import * as frontier from "./tab-frontier.js";
 import * as method from "./tab-method.js";
 import * as security from "./tab-security.js";
 
-const PAGES = { home, blog, tools, compare, backtest, frontier, security, method, symbol, stub, screener, deposits, portfolios, indices, npf, myportfolio, rebalance };
+const PAGES = { home, blog, budget, tools, compare, backtest, frontier, security, method, symbol, stub, screener, deposits, portfolios, indices, npf, myportfolio, rebalance };
 const BENCH_KEYS = ["MCFTR", "IMOEX", "MEBCTR", "RGBITR", "RUONIA", "GOLD_CBR"];
 let ready = false;
 let active = null;     // текущий маршрут
