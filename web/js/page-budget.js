@@ -8,6 +8,7 @@ import { store as portfolios, STORE_KEY as PORTFOLIO_KEY } from "./portfolio-sto
 import { KINDS, MAX_CENTS, addMonths, categoryBreakdown, categoryKey, dashboardReport, emptyPlan, expenseGroup, freedomLevel,
   isExpense, lastDay, localDate, netAssets, normalizeEntry, report, sampleBudget, scheduledRows, validCents, validDate, validMonth } from "../lib/budget.js";
 import { decodeStatement, findNewRows, previewStatement } from "../lib/budget-statement.js";
+import { workbookExample } from "../lib/budget-example.js";
 
 export const STATIC = true;
 const INITIAL_MONTH = "1900-01";
@@ -77,14 +78,18 @@ function dialog(title, fields, submit, { label = "Сохранить", extra = n
   const err = h("div", { role: "alert", class: "budget-error" });
   const modal = h("dialog", { class: "budget-dialog card", "aria-labelledby": "budget-dialog-title" });
   const cancel = btn("Отмена", () => modal.close());
-  const form = h("form", { onsubmit: (e) => {
+  const primary = h("button", { type: "submit", class: "btn btn-primary" }, label);
+  const form = h("form", { onsubmit: async (e) => {
     e.preventDefault();
+    if (primary.disabled) return;
+    primary.disabled = true;
     try {
-      submit();
+      await submit(modal);
       modal.close();
     } catch (error) { err.textContent = error.message; }
+    finally { primary.disabled = false; }
   } }, h("h3", { id: "budget-dialog-title" }, title), fields, err,
-  h("div", { class: "toolbar" }, h("button", { type: "submit", class: "btn btn-primary" }, label), cancel, extra));
+  h("div", { class: "toolbar" }, primary, cancel, extra));
   modal.append(form);
   modal.addEventListener("close", () => { modal.remove(); if (original?.isConnected) original.focus(); });
   $("#budget-root").append(modal);
@@ -380,17 +385,20 @@ function checkWorkbook(bytes) {
   throw new Error("Не удалось прочитать структуру XLSX.");
 }
 
-async function statementSource(file) {
+async function workbookSheets(file) {
+  if (!/\.xlsx$/i.test(file.name)) throw new Error("Выберите книгу Excel в формате XLSX.");
   if (file.size > 5_000_000) throw new Error("Файл должен быть меньше 5 МБ.");
   const bytes = await file.arrayBuffer();
-  if (/\.xlsx$/i.test(file.name)) {
-    checkWorkbook(bytes);
-    await import("../vendor/read-excel-file.min.js");
-    const sheets = await globalThis.readXlsxFile(bytes);
-    return sheets[0]?.data ?? [];
-  }
+  checkWorkbook(bytes);
+  await import("../vendor/read-excel-file.min.js");
+  return globalThis.readXlsxFile(bytes);
+}
+
+async function statementSource(file) {
+  if (/\.xlsx$/i.test(file.name)) return (await workbookSheets(file))[0]?.data ?? [];
   if (!/\.(csv|tsv)$/i.test(file.name)) throw new Error("Выберите выписку в CSV, TSV или XLSX.");
-  return decodeStatement(bytes);
+  if (file.size > 5_000_000) throw new Error("Файл должен быть меньше 5 МБ.");
+  return decodeStatement(await file.arrayBuffer());
 }
 
 function statementDialog() {
@@ -578,9 +586,9 @@ function overview(data, deposits, result, editable, plots, today) {
     draw("#budget-month");
   };
   return [
-    lifetimeCards(full),
+    lifetimeCards(full, example?.earned),
     h("div", { class: "budget-overview-grid" }, paceCard(full), freedomCard(result, editable)),
-    ...dashboardSections(full, { scope, selected: month, onScope, pickMonth, plots }),
+    ...dashboardSections(full, { scope, selected: month, onScope, pickMonth, plots, debtByMonth: example?.debtByMonth }),
     largest.length ? card("Крупнейшие траты выбранного месяца", budgetTable(["Дата", "Категория", "Сумма"],
       largest.map((row) => [fmtDate(row.date), row.category, money(row.amount)]), "Крупнейшие траты месяца")) : null,
     data.snapshots.length ? h("details", { class: "card budget-card" }, h("summary", {}, "История отчётов о средствах"),
@@ -734,20 +742,38 @@ function planView(data, result, editable) {
   ];
 }
 
+function openExample(next, selected) {
+  ownSelection = { month, view, scope };
+  example = next;
+  month = selected;
+  view = "overview";
+  scope = "all";
+  draw("#budget-example");
+}
+
 function switchExample() {
   if (example) {
     example = null;
     ({ month, view, scope } = ownSelection);
     ownSelection = null;
     draw("#budget-example");
-  } else {
-    ownSelection = { month, view, scope };
-    month = addMonths(localDate().slice(0, 7), -1);
-    example = sampleBudget(month);
-    view = "overview";
-    scope = "all";
-    draw("#budget-example");
+    return;
   }
+  const file = h("input", { id: "budget-example-file", type: "file", accept: ".xlsx", required: true });
+  const synthetic = btn("Вымышленный пример", () => {
+    const selected = addMonths(localDate().slice(0, 7), -1);
+    openExample(sampleBudget(selected), selected);
+  });
+  dialog("Пример заполнения", [field("Ваша книга Excel", file),
+    h("p", { class: "hint" }, "Данные из книги откроются в режиме просмотра. Ваш журнал продолжит храниться отдельно.")], async (modal) => {
+    const input = file.files?.[0];
+    if (!input) throw new Error("Выберите книгу Excel.");
+    file.disabled = true;
+    try {
+      const loaded = workbookExample(await workbookSheets(input), localDate());
+      if (modal.open && modal.isConnected) openExample(loaded, loaded.month);
+    } finally { file.disabled = false; }
+  }, { label: "Открыть мои данные", extra: synthetic });
 }
 
 function cleanup(root) {
@@ -777,7 +803,9 @@ function draw(focus = null) {
       btn(example ? "Закрыть пример" : "Пример заполнения", switchExample, { id: "budget-example" }),
       editable ? btn("Выписка из банка", statementDialog, { id: "budget-statement" }) : null,
       editable ? btn("Добавить операцию", () => entryDialog(), { class: "btn btn-primary", id: "budget-add" }) : null)),
-    example ? notice("info", "Учебный пример. Все операции вымышлены, ваш журнал открыт отдельно.") : null,
+    example ? notice("info", example.type === "workbook"
+      ? `Пример на ваших данных из Excel. Записи открыты для просмотра в этой вкладке.${example.errors ? ` Пропущено строк без корректной даты или суммы: ${example.errors}.` : ""}`
+      : "Учебный пример. Все операции вымышлены, ваш журнал открыт отдельно.") : null,
     stored.unreadable && !example ? notice("warn", "Данные бюджета не удалось прочитать. Они сохранены в хранилище браузера.") : null,
     !stored.available && !example ? notice("warn", "Браузер ограничил доступ к хранилищу. Записи доступны в этой вкладке до её закрытия.") : null,
     h("div", { class: "budget-period" }, h("div", {},

@@ -17,6 +17,11 @@ def _open(demo):
     return demo.page
 
 
+def _show_synthetic_example(page):
+    page.get_by_role("button", name="Пример заполнения").click()
+    page.get_by_role("button", name="Вымышленный пример").click()
+
+
 def _today(page):
     return page.evaluate("""() => {
         const d = new Date();
@@ -67,7 +72,7 @@ def test_journal_transfer_and_sample_keep_correct_balances(demo):
     page.reload()
     expect(page.get_by_label("Итоги месяца", exact=True)).to_contain_text("450 ₽")
 
-    page.get_by_role("button", name="Пример заполнения").click()
+    _show_synthetic_example(page)
     expect(page.get_by_text("Учебный пример.", exact=False)).to_be_visible()
     expect(page.locator("#budget-coefficient .budget-quotient")).not_to_have_text("—")
     page.get_by_role("button", name="Закрыть пример").click()
@@ -155,7 +160,7 @@ def test_budget_example_fits_mobile_and_home_link(browser, server):  # noqa: F81
         page = session.page
         page.locator("#home-covers a[href='#/budget']").click()
         expect(page.locator("#panel-budget")).to_be_visible()
-        page.get_by_role("button", name="Пример заполнения").click()
+        _show_synthetic_example(page)
         for view in ["Обзор", "Операции", "План"]:
             page.get_by_role("button", name=view, exact=True).click()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), view
@@ -186,7 +191,7 @@ def test_recurring_expense_requires_booking(demo):
 
 def test_dashboard_shows_workbook_charts_and_full_monthly_statement(demo):
     page = _open(demo)
-    page.get_by_role("button", name="Пример заполнения").click()
+    _show_synthetic_example(page)
     expect(page.get_by_role("heading", name="Темп повседневных расходов")).to_be_visible()
     expect(page.locator(".budget-lifetime")).to_contain_text("Всего потрачено")
     expect(page.locator(".budget-lifetime")).to_contain_text("Всего заработано")
@@ -227,4 +232,47 @@ def test_dashboard_month_note_is_saved_with_plan(demo):
     page.get_by_role("button", name="Сохранить", exact=True).click()
     page.get_by_role("button", name="Обзор", exact=True).click()
     expect(page.get_by_role("table", name="Итоговая таблица по месяцам")).to_contain_text("Сверены счета и расходы")
+    demo.check_clean()
+
+
+def test_workbook_example_is_read_only_and_uses_dashboard_columns(demo):
+    page = _open(demo)
+    _fill_entry(page, "income", "Личный журнал", "20")
+    day = datetime.strptime(_today(page), "%Y-%m-%d")
+    book = Workbook()
+    book.remove(book.active)
+    for name, category, amount in [("Доходы", "Оплата", 42000), ("Повседневные", "Еда", 12000), ("Крупные", "Покупка", 4000)]:
+        sheet = book.create_sheet(name)
+        sheet.append(["Дата", "Категория", "Сумма"])
+        sheet.append([day, category, amount])
+    assets = book.create_sheet("Отчёт о состоянии ден. средств")
+    assets.append(["Дата", "Наличные", "Счёт"])
+    assets.append([day, 15000, -2000, 0, 0, 0, 0, 1000, 700, 900000])
+    dashboard = book.create_sheet("Дашборд")
+    dashboard["F6"] = 900
+    dashboard["B10"] = day
+    dashboard["I10"] = -800
+    dashboard["M10"] = "Закрытие месяца"
+    savings = book.create_sheet("Накопления")
+    savings.append(["Дата", "Категория", "Сумма"])
+    savings.append([day, "Накопления", 640000])
+    buffer = io.BytesIO()
+    book.save(buffer)
+
+    page.get_by_role("button", name="Пример заполнения").click()
+    page.locator("#budget-example-file").set_input_files({
+        "name": "example.xlsx", "mimeType": "application/octet-stream", "buffer": buffer.getvalue(),
+    })
+    page.get_by_role("button", name="Открыть мои данные").click()
+    expect(page.get_by_text("Пример на ваших данных из Excel.", exact=False)).to_be_visible()
+    expect(page.locator(".budget-lifetime")).to_contain_text("42\xa0000 ₽")
+    expect(page.locator(".budget-lifetime")).to_contain_text("13\xa0300 ₽")
+    expect(page.locator(".budget-lifetime")).not_to_contain_text("640\xa0000 ₽")
+    expect(page.locator("#budget-root canvas")).to_have_count(6)
+    ledger = page.get_by_role("table", name="Итоговая таблица по месяцам")
+    expect(ledger).to_contain_text("Закрытие месяца")
+    expect(ledger).to_contain_text("−800 ₽")
+    assert page.evaluate("() => JSON.parse(localStorage.getItem('finserv.budget.v1')).entries.length") == 1
+    page.get_by_role("button", name="Закрыть пример").click()
+    expect(page.get_by_role("table", name="Операции бюджета")).to_contain_text("Личный журнал")
     demo.check_clean()

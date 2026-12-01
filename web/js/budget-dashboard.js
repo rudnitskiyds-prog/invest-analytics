@@ -29,13 +29,14 @@ function numberTable(title, headers, rows, { maxHeight, selectedMonth } = {}) {
   return wrap;
 }
 
-export function lifetimeCards({ all, snapshot }) {
+export function lifetimeCards({ all, snapshot }, workbookEarned = null) {
   const item = (label, value, note) => h("div", { class: "budget-metric" },
     h("dt", {}, label), h("dd", {}, value), h("dd", { class: "budget-metric-note" }, note));
   return h("dl", { class: "budget-summary budget-lifetime", "aria-label": "Итоги за всё время" },
     item("Чистые активы", snapshot ? money(netAssets(snapshot)) : "—", snapshot ? `Оценка на ${fmtDate(snapshot.date)}` : "По отчёту о средствах"),
     item("Всего потрачено", money(all.expenses), `Повседневные ${money(all.daily)} · крупные ${money(all.large)}`),
-    item("Всего заработано", money(all.income), "За весь журнал · без внутренних переводов"));
+    item("Всего заработано", money(workbookEarned ?? all.income), workbookEarned == null
+      ? "За весь журнал · без внутренних переводов" : "По итогу «Всего заработано» на листе «Дашборд»"));
 }
 
 export function paceCard({ latest, today, limit }) {
@@ -54,25 +55,29 @@ export function paceCard({ latest, today, limit }) {
       overspent ? `Темп выше лимита на ${approxMoney(average - limit)} в день` : "Темп в рамках лимита") : null);
 }
 
-function monthlyCard(rows, selected, pickMonth) {
+function monthlyCard(rows, selected, pickMonth, debtByMonth) {
   const title = "Итоговая таблица по месяцам";
   const columns = ["Месяц", "Повседневные", "В день", "Крупные", "Поступления", "Чистый доход", "Совокупный расход", "ДЗ / КЗ",
     "В портфель", "Сальдо", "На начало", "На конец", "Комментарий"];
   const record = (r) => {
     const s = r.snapshot;
+    const workbookDebt = debtByMonth?.get(r.month);
+    const debt = workbookDebt != null ? h("div", { class: "budget-debt" },
+      h("strong", {}, money(workbookDebt)), h("small", {}, "Из листа «Дашборд»")) : s ? h("div", { class: "budget-debt" },
+      h("strong", {}, money(s.receivable - s.payable)),
+      h("small", {}, `ДЗ ${money(s.receivable)}`), h("small", {}, `КЗ ${money(s.payable)}`), h("small", {}, fmtDate(s.date))) : "—";
     return {
       month: r.month,
       name: btn(fmtMonth(r.month), () => pickMonth(r.month), { "aria-label": `Выбрать месяц ${fmtMonth(r.month)}` }),
       cells: [money(r.daily), approxMoney(r.average), money(r.large), money(r.income + r.transfer),
-        money(r.income), money(r.expenses), s ? h("div", { class: "budget-debt" },
-          h("strong", {}, money(s.receivable - s.payable)),
-          h("small", {}, `ДЗ ${money(s.receivable)}`), h("small", {}, `КЗ ${money(s.payable)}`), h("small", {}, fmtDate(s.date))) : "—",
+        money(r.income), money(r.expenses), debt,
         money(r.portfolio), money(r.balance), money(r.opening), money(r.closing),
         h("span", { class: "budget-month-note" }, r.note || "—")],
     };
   };
   return card(title,
-    h("p", { class: "hint" }, "За всю историю журнала. Поступления включают записанные внутренние переводы. ДЗ / КЗ — разность между дебиторской и кредиторской задолженностью из последнего отчёта за месяц."),
+    h("p", { class: "hint" }, "За всю историю журнала. Поступления включают записанные внутренние переводы. ДЗ / КЗ — разность между дебиторской и кредиторской задолженностью.",
+      debtByMonth?.size ? " Где она указана на листе «Дашборд», используется значение из Excel." : " Используется последний отчёт о средствах за месяц."),
     rows.length ? numberTable(title, columns, rows.slice().reverse().map(record), { maxHeight: "420px", selectedMonth: selected }) :
       empty("Добавьте операции или отчёт о средствах, чтобы заполнить таблицу."),
     rows.length ? h("p", { class: "hint budget-month-scroll" }, "Прокрутите таблицу вправо, чтобы увидеть оставшиеся колонки.") : null,
@@ -136,10 +141,10 @@ function categoryCard(title, groups, total, plots) {
   return card(title, h("div", { class: "budget-donut" }, chart), table);
 }
 
-export function dashboardSections(result, { scope, selected, onScope, pickMonth, plots }) {
+export function dashboardSections(result, { scope, selected, onScope, pickMonth, plots, debtByMonth }) {
   const selector = (id, label) => btn(label, () => onScope(id), { id: `budget-analysis-${id}`, "aria-pressed": String(scope === id) });
   return [
-    monthlyCard(result.rows, selected, pickMonth),
+    monthlyCard(result.rows, selected, pickMonth, debtByMonth),
     h("div", { class: "budget-analysis-head" },
       h("div", {}, h("h3", {}, "Графики и разбивки"), h("p", { class: "hint" },
         scope === "all" && !result.rows.length ? "Период появится после заполнения журнала." :
