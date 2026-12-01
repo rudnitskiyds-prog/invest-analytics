@@ -907,3 +907,11 @@ main, .wrap { min-width: 0; }
 .pop-grid { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); }
 .pop-grid > li { min-width: 0; }
 @media (max-width: 600px) { .pop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Единый размер кнопок: 44 px везде, кроме плотных таблиц (там 32) */
+.btn, .btn-sm, .btn-primary, .btn-ghost { min-height: 44px; }
+.btn-icon { min-height: 44px; width: 44px; }
+table .btn, table .btn-sm, .budget-row-actions .btn, .budget-row-actions button { min-height: 32px; }
+.budget-picker button, .budget-picker input[type="month"] { min-height: 44px; }
+/* Готовые портфели: карточки одной высоты */
+#bt-strategies.check-list { display: grid; grid-auto-rows: 1fr; }
