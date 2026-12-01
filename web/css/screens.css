@@ -95,3 +95,6 @@ details.card > summary { cursor: pointer; }
   .dep-terms .seg-btn { flex: 1 1 auto; min-height: 44px; }
   .dep-toggles .dep-row-label { float: none; }
 }
+
+/* Ячейки с логотипом (inline-flex) садились на базовую линию и стояли ниже центра строки */
+.scr-table :is(td, th) > :is(.scr-ticker, .scr-issuer, .dep-bank, .dep-name) { display: flex; }
