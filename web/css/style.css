@@ -930,3 +930,11 @@ table .btn, table .btn-sm, .budget-row-actions .btn, .budget-row-actions button 
 .comp-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; }
 .comp-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .comp-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+/* Граница Марковица: плашки базовых активов — ровная сетка одинакового размера, название целиком */
+#fr-assets.chip-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); grid-auto-rows: 1fr; gap: 8px; }
+#fr-assets .chip { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-content: center; column-gap: 10px; row-gap: 2px; align-items: center; min-width: 0; padding: 8px 14px; border-radius: 14px; }
+#fr-assets .chip input { grid-row: 1 / span 2; margin: 0; accent-color: var(--brand-strong); width: 18px; height: 18px; }
+#fr-assets .chip-key { font-weight: 700; font-size: 14px; }
+#fr-assets .chip-name { grid-column: 2; font-size: 12.5px; line-height: 1.35; color: var(--text-muted); overflow-wrap: anywhere; }
+#fr-assets.chip-list { margin-bottom: 12px; }
