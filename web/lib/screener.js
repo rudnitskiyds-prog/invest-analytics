@@ -42,8 +42,10 @@ export const COLUMNS = {
     ...ID,
     { key: 'issuer', label: 'Управляющая компания', type: 'text', group: 'Фонд' },
     { key: 'asset_class', label: 'Класс активов', type: 'text', group: 'Фонд' },
+    { key: 'fund_type', label: 'Тип фонда', type: 'text', group: 'Фонд' },
     { key: 'strategy', label: 'Стратегия', type: 'text', group: 'Фонд' },
     { key: 'commission', label: 'Комиссия, % год.', type: 'pct', group: 'Фонд' },
+    { key: 'ret_12m', label: 'Доходность пая за 12 мес. (ЦБ)', type: 'pct', group: 'Фонд' },
     { key: 'td_1y', label: 'TD за год', type: 'pct', group: 'Фонд' },
     { key: 'te_1y', label: 'TE за год', type: 'pct', group: 'Фонд' },
     { key: 'aum_rub', label: 'СЧА', type: 'rub', group: 'Фонд' },
@@ -104,6 +106,7 @@ function stocks(stats, shares, fund) {
   const ti = byTicker(shares);
   const fd = fund && fund.data && typeof fund.data === 'object' ? fund.data : {};
   // все акции T-Invest и все акции из рейтинга: бумага без 36 мес. истории остаётся с пустыми коэффициентами
+  const cb = new Map(((cbr && cbr.funds) || []).filter((c) => c && c.isin).map((c) => [c.isin, c]));
   const ids = [...new Set([...st.keys(), ...ti.keys()])];
   return ids.map((secid) => {
     const t = ti.get(secid);
@@ -134,7 +137,18 @@ const MANUAL_RE = /^(ЗПИФ|РСХБ|ТКБ|Замещающие)/i; // ОПИ
 const LIVE = new Set(['Сформирован', 'Торгуется']);
 const DEAD = new Set(['Заблокирован', 'Закрыт']);
 
-function funds(stats, etfs, rus, trk, bench) {
+/** Категория по витрине ЦБ: пассивная стратегия на рыночный индекс Мосбиржи — индексный, на индикатор
+ * (RUSFAR, RUONIA, золото) или модельный портфель — пассивный, на индекс другого провайдера — квазииндексный. */
+function cbrCategory(c) {
+  if (!c || !c.strategy) return null;
+  if (c.strategy !== 'пассивная') return 'Активный';
+  const ix = c.index || '';
+  if (/RUSFAR|RUONIA|GLDRUB|золот|денежн|портфел|всепогод/i.test(ix)) return 'Пассивный';
+  if (/мосбирж/i.test(ix) && !/доходъ|атон|мкб|cbonds/i.test(ix)) return 'Индексный';
+  return 'Квазииндексный';
+}
+
+function funds(stats, etfs, rus, trk, bench, cbr) {
   const st = statsOf(stats, 'fund');
   // TD/TE индексных фондов (fund_tracking.json) и категории (fund_benchmarks.json)
   const tr = new Map(((trk && trk.funds) || []).filter((f) => f && f.ticker).map((f) => [f.ticker, f]));
@@ -146,28 +160,44 @@ function funds(stats, etfs, rus, trk, bench) {
     const t = ti.get(id);
     return (r && DEAD.has(r.trade_status)) || /^finex/i.test((t && t.name) || (r && r.name) || '');
   };
+  const cb = new Map(((cbr && cbr.funds) || []).filter((c) => c && c.isin).map((c) => [c.isin, c]));
   // фонды из рейтинга, справочника T-Invest и торгуемые БПИФ из RusETFs, кроме заблокированных и закрытых
   const ids = [...new Set([...st.keys(), ...ti.keys(), ...[...ru.entries()].filter(([, r]) => LIVE.has(r.trade_status)).map(([k]) => k)])]
     .filter((id) => !dead(id));
-  return ids.map((secid) => {
+  const rows = ids.map((secid) => {
     const t = ti.get(secid);
     const r = ru.get(secid) || {};
     const b = bm.get(secid);
+    const isin = (t && t.isin) || r.isin || (/^RU[0-9A-Z]{10}$/.test(secid) ? secid : null);
+    const c = cb.get(isin);
     const p1 = ((tr.get(secid) || {}).periods || {})['1Y'] || {};
     const fee = num(r.commission_pct) !== null ? r.commission_pct : t && t.fixed_commission;
     return {
       secid, name: (t && t.name) || r.name || (st.get(secid) || {}).name || secid, ...logo(t),
       issuer: r.issuer || null, asset_class: r.asset_class || null,
+      isin, fund_type: (c && c.type) || 'Биржевой', ret_12m: c ? num(c.ret_12m) : null,
       strategy: b && CATEGORY[b.category] ? CATEGORY[b.category]
-        : r.active_management === true ? 'Активный' : r.active_management === false ? 'Пассивный'
+        : cbrCategory(c) || (r.active_management === true ? 'Активный' : r.active_management === false ? 'Пассивный'
           // фонды денежного рынка следуют за индикатором (RUSFAR и т. п.) — пассивные, но не индексные
           : /репо|денежн|ликвидност/i.test(`${r.asset_class || ''} ${r.asset_subclass || ''} ${r.name || ''}`) ? 'Пассивный'
-            : MANUAL[secid] || (MANUAL_RE.test((t && t.name) || r.name || (st.get(secid) || {}).name || '') ? 'Активный' : null),
-      commission: pct(fee), aum_rub: num(r.aum_rub),
+            : MANUAL[secid] || (MANUAL_RE.test((t && t.name) || r.name || (st.get(secid) || {}).name || '') ? 'Активный' : null)),
+      commission: pct(num(fee) !== null ? fee : c && c.fee_max_pct), aum_rub: num(r.aum_rub),
       td_1y: num(p1.td_ann), te_1y: num(p1.te_ann),
       ...risk(st.get(secid)),
     };
   });
+  // остальные ПИФ из витрины ЦБ (открытые, интервальные, закрытые и биржевые без котировок у нас) — без биржевых метрик
+  const seen = new Set(rows.map((x) => x.isin).filter(Boolean));
+  for (const c of (cbr && cbr.funds) || []) {
+    if (!c || c.status !== 'Сформирован' || (c.isin && seen.has(c.isin))) continue;
+    rows.push({
+      secid: c.isin || `ПДУ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true,
+      issuer: c.uk || null, asset_class: c.category || null, fund_type: c.type, strategy: cbrCategory(c),
+      commission: pct(c.fee_max_pct), aum_rub: null, ret_12m: num(c.ret_12m), td_1y: null, te_1y: null,
+      ...risk(null),
+    });
+  }
+  return rows;
 }
 
 function bonds(file) {
@@ -196,11 +226,11 @@ export async function loadScreener(kind, { base, fetchImpl } = {}) {
     return { updated: (f && f.updated) || null, source: 'ISS MOEX', columns, rows: bonds(f) };
   }
   const names = kind === 'stocks' ? ['symbol_stats', 'tinvest_shares', 'fundamentals']
-    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks'];
-  const [stats, a, b, c, d] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
-  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d);
+    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks', 'cbr_funds'];
+  const [stats, a, b, c, d, e] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
+  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d, e);
   const source = kind === 'stocks' ? 'ISS MOEX (расчёт FinServ), T-Invest API'
-    : 'ISS MOEX (расчёт FinServ), RusETFs (rusetfs.com), T-Invest API';
+    : 'ISS MOEX (расчёт FinServ), Банк России (витрина ПИФ), RusETFs (rusetfs.com), T-Invest API';
   const updated = (stats && stats.updated) || (a && a.updated) || null;
   return { updated, source, columns, rows: sortRows(rows, 'secid', 'asc') };
 }

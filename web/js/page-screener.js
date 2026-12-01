@@ -46,6 +46,7 @@ const FILTERS = {
   ],
   funds: [
     { id: "cls", type: "select", keys: ["asset_class"], label: "Класс активов" },
+    { id: "ftype", type: "select", keys: ["fund_type"], label: "Тип фонда" },
     { id: "strat", type: "select", keys: ["strategy"], label: "Стратегия" },
     { id: "uk", type: "select", keys: ["issuer", "management_company"], label: "УК" },
     { id: "fee", type: "max", keys: ["fee", "commission", "commission_pct"], label: "Комиссия до, %" },
@@ -350,10 +351,12 @@ function renderResults() {
     sortableHead(cols, sort, onSort),
     h("tbody", {}, part.map((r) => h("tr", {
       class: "row-link",
-      onclick: (e) => { if (!e.target.closest("a, button")) location.hash = symbolHref(r.secid); },
+      onclick: (e) => { if (!r.no_quotes && !e.target.closest("a, button")) location.hash = symbolHref(r.secid); },
     }, cols.map((c, i) => (i === 0
       ? h("th", { scope: "row", class: "scr-first" },
-        h("a", { href: symbolHref(r.secid), class: "scr-ticker" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid)))
+        r.no_quotes  // ПИФ без биржевых торгов (витрина ЦБ): страницы бумаги нет
+          ? h("span", { class: "scr-ticker", title: "Фонд не торгуется на бирже: данные из витрины ПИФ Банка России" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid))
+          : h("a", { href: symbolHref(r.secid), class: "scr-ticker" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid)))
       : h("td", { class: [c.type !== "text" ? "num" : "", c.type === "pct" && /cagr|ret|yield|ytd/.test(c.key) ? signClass(r[c.key]) : ""].filter(Boolean).join(" ") || null },
         c.key === "strategy" && r.strategy
           ? h("span", { class: `badge ${{ Индексный: "badge-brand", Активный: "badge-sand" }[r.strategy] || ""}`.trim(), title: STRATEGY_HINT[r.strategy] || null }, r.strategy)
