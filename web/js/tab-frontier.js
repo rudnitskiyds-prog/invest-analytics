@@ -59,7 +59,7 @@ export function init(opts = {}) {
 }
 
 function shortName(n) {
-  return n.length > 34 ? `${n.slice(0, 32)}…` : n;
+  return n;  // целиком: плашки одной высоты, длинное название переносится
 }
 
 function syncRuoniaHint() {
