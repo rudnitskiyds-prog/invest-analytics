@@ -146,3 +146,9 @@
   .budget-lifetime .budget-metric-note { grid-column: 1 / -1; }
   .budget-velocity { gap: 8px; }
 }
+
+.budget-dialog .budget-fields input, .budget-dialog .budget-fields select { min-height: 44px; }
+.budget-dialog .toolbar button { min-height: 44px; }
+.budget-dialog input[type="file"] { height: 44px; padding: 0 10px; display: flex; align-items: center; }
+.budget-dialog form > button, .budget-dialog .toolbar button { min-height: 44px; }
+.budget-dialog input[type="file"]::file-selector-button { padding: 4px 12px; }

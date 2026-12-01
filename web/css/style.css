@@ -21,6 +21,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 button, input, select, textarea { font-family: inherit; }
+input[type="file"]::file-selector-button { font: inherit; font-weight: 600; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 999px; padding: 6px 14px; margin-right: 10px; cursor: pointer; }
 body {
   margin: 0;
   background: var(--bg);
