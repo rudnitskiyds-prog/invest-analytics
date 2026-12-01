@@ -5,7 +5,11 @@
   * TD = доходность фонда - доходность индекса; годовая — через (1+r)^(1/years)-1,
     years = YEARFRAC(старт, конец) по базису 30/360 US (умолчание Excel);
   * TD net = TD годовая + комиссия (TER) — «сколько отставание, если убрать комиссию»;
-  * TE = STDEV.S(разность дневных доходностей) * sqrt(248); СКО — так же; R2 = RSQ.
+  * TE = STDEV.S(разность дневных доходностей) * sqrt(252); СКО — так же; R2 = RSQ;
+  * «характерная» доходность — наклон регрессии ln(цены) по времени (годы), exp(наклон)-1: меньше
+    зависит от выбора дат начала и конца; характерное отклонение = характерная фонда - индекса;
+  * сбои iNAV: пара дней с противоположными всплесками разности, которые взаимно гасятся, —
+    цена фонда в первый из дней считается ошибкой публикации и исключается (clean_glitches).
 Все доли — в долях (0.0117 = 1,17 %). Без Streamlit.
 """
 from __future__ import annotations
@@ -16,7 +20,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-TRADING_DAYS = 248  # как в книге (STDEV.S * SQRT(248)); календарь торгов МосБиржи
+TRADING_DAYS = 252  # торговых дней в году (стандартная аннуализация)
 PERIODS = ("1M", "3M", "6M", "1Y", "all")
 _MONTHS = {"1M": 1, "3M": 3, "6M": 6, "1Y": 12}
 
@@ -48,6 +52,34 @@ def period_window(prices: pd.DataFrame, period: str) -> pd.DataFrame:
     return prices[prices.index >= start]
 
 
+def clean_glitches(fund_close: pd.Series, index_close: pd.Series, thr: float = 0.01) -> tuple[pd.Series, list[str]]:
+    """Убрать из ряда фонда дни-сбои публикации iNAV: разность дневных доходностей d_t и d_{t+1}
+    противоположного знака, обе по модулю > thr и почти гасят друг друга (|d_t + d_{t+1}| < 0,25·min).
+    Возвращает (очищенный ряд фонда, исключённые даты 'YYYY-MM-DD')."""
+    p = common_prices(fund_close, index_close)
+    if len(p) < 4:
+        return fund_close, []
+    r = p.pct_change()
+    d = (r["fund"] - r["index"]).to_numpy()
+    bad, i = [], 1
+    while i < len(d) - 1:
+        a, b = d[i], d[i + 1]
+        if abs(a) > thr and abs(b) > thr and a * b < 0 and abs(a + b) < 0.25 * min(abs(a), abs(b)):
+            bad.append(p.index[i])
+            i += 2
+        else:
+            i += 1
+    return fund_close.drop(bad, errors="ignore"), [x.strftime("%Y-%m-%d") for x in bad]
+
+
+def characteristic(prices: pd.Series) -> float:
+    """Характерная годовая доходность: exp(наклон МНК ln(цены) по годам) - 1."""
+    t = (prices.index - prices.index[0]).days / 365.25
+    if len(prices) < 3 or t[-1] <= 0:
+        return float("nan")
+    return float(math.exp(np.polyfit(np.asarray(t, float), np.log(prices.to_numpy(float)), 1)[0]) - 1)
+
+
 def _ann(total: float, years: float) -> float:
     return (1 + total) ** (1 / years) - 1 if years > 0 else float("nan")
 
@@ -64,7 +96,9 @@ def tracking_stats(prices: pd.DataFrame, commission: Optional[float] = None) -> 
     td = f_ann - i_ann
     k = math.sqrt(TRADING_DAYS)
     corr = r["fund"].corr(r["index"])
+    fc, ic = characteristic(prices["fund"]), characteristic(prices["index"])
     return {
+        "fund_char_ann": fc, "index_char_ann": ic, "td_char_ann": fc - ic,
         "fund_ret": float(f_tot), "index_ret": float(i_tot),
         "fund_ret_ann": float(f_ann), "index_ret_ann": float(i_ann),
         "td_total": float(f_tot - i_tot), "td_ann": float(td),

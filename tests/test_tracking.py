@@ -3,6 +3,9 @@ import json
 import math
 from pathlib import Path
 
+# Эталоны Excel посчитаны с √248; платформа аннуализирует по 252 торговым дням
+K252 = math.sqrt(252 / 248)
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -35,7 +38,7 @@ def stats(fund, index, commission):
 
 def test_excel_sbmx_mcftr():
     s = stats("SBMX", "MCFTR", 0.0095)
-    for k, v in dict(td_ann=-0.011713, te_ann=0.005549, sd_index=0.262782, sd_fund=0.261625,
+    for k, v in dict(td_ann=-0.011713, te_ann=0.005549 * K252, sd_index=0.262782 * K252, sd_fund=0.261625 * K252,
                      r2=0.999572, td_net_ann=-0.002213).items():
         assert s[k] == pytest.approx(v, abs=TOL), k
     assert s["n_obs"] == 247
@@ -44,20 +47,20 @@ def test_excel_sbmx_mcftr():
 def test_excel_eqmx_mcf2tr():
     s = stats("EQMX", "MCF2TR", 0.0067)
     assert s["td_ann"] == pytest.approx(-0.014393, abs=TOL)
-    assert s["te_ann"] == pytest.approx(0.006757, abs=TOL)
+    assert s["te_ann"] == pytest.approx(0.006757 * K252, abs=TOL)
 
 
 def test_excel_tmos_mcftr():
     s = stats("TMOS", "MCFTR", 0.0079)
-    for k, v in dict(td_ann=-0.006657, td_net_ann=0.001243, sd_fund=0.258158, r2=0.999327).items():
+    for k, v in dict(td_ann=-0.006657, td_net_ann=0.001243, sd_fund=0.258158 * K252, r2=0.999327).items():
         assert s[k] == pytest.approx(v, abs=TOL), k
     assert s["n_obs"] == 255
-    # Excel считал TE с sqrt(256); проверяем по формуле std(ddof=1)*sqrt(248)
+    # Excel считал TE с sqrt(256); проверяем по формуле std(ddof=1)*sqrt(252)
     f, i = excel_window(load("TMOS"), load("MCFTR"))
     p = common_prices(f, i)
     r = p.pct_change().dropna()
-    expected = (r["fund"] - r["index"]).std(ddof=1) * math.sqrt(248)
-    assert expected == pytest.approx(0.006834, abs=TOL)
+    expected = (r["fund"] - r["index"]).std(ddof=1) * math.sqrt(252)
+    assert expected == pytest.approx(0.006834 * K252, abs=TOL)
     assert s["te_ann"] == pytest.approx(expected, abs=1e-12)
 
 
@@ -161,7 +164,7 @@ def test_returns_only_on_common_dates():
     s = tracking_stats(p)
     r_f = np.array([102 / 100 - 1, 110 / 102 - 1, 111 / 110 - 1])
     r_i = np.array([202 / 200 - 1, 220 / 202 - 1, 222 / 220 - 1])
-    k = math.sqrt(248)
+    k = math.sqrt(252)
     assert s["n_obs"] == 3
     assert s["sd_fund"] == pytest.approx(r_f.std(ddof=1) * k)
     assert s["sd_index"] == pytest.approx(r_i.std(ddof=1) * k)

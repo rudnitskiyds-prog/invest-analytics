@@ -14,13 +14,15 @@ from pathlib import Path
 
 import pandas as pd
 
-from core.analytics.tracking import PERIODS, daily_series, tracking_report
+from core.analytics.tracking import PERIODS, clean_glitches, daily_series, tracking_report
 from core.data import iss
 
 DATA = Path(__file__).resolve().parent.parent / "public" / "data"
 YEARS = 2
 MIN_POINTS = 20
 MIN_INAV_COMMON = 60  # меньше общих дат с индексом — iNAV не используем
+# нетто-версии индексов (за вычетом налога на дивиденды для резидентов): сравнение с покупкой акций напрямую
+NET_INDEX = {"MCFTR": "MCFTRR", "MCF2TR": "MCF2TRR"}
 
 
 def _round(d):
@@ -114,13 +116,31 @@ def build_fund(b: dict, start: str):
     if fund is None or len(fund) < MIN_POINTS:
         return None, "мало котировок фонда в ISS"
     comm = b["commission_pct"] / 100 if b.get("commission_pct") is not None else None
+    glitches = []
+    if basis == "inav":  # сбои публикации iNAV (взаимно гасящиеся всплески) — не ошибка фонда
+        fund, glitches = clean_glitches(fund, idx)
     rep = tracking_report(fund, idx, comm)
+    net_code = NET_INDEX.get(b["index_code"])
+    if net_code:  # TD против нетто-индекса, годовая, по тем же периодам
+        try:
+            net = iss.index_history(net_code, start)
+            nrep = tracking_report(fund, net, comm) if len(net) >= MIN_POINTS else {}
+        except Exception:
+            nrep = {}
+        for p_ in PERIODS:
+            if rep.get(p_) and nrep.get(p_):
+                rep[p_]["td_vs_net_ann"] = nrep[p_]["td_ann"]
+                rep[p_]["td_vs_net_total"] = nrep[p_]["td_total"]
     if rep["all"] is None:
         return None, "нет общих дат фонда и индекса"
     ser = daily_series(fund, idx, "1Y")
     rec = {k: b.get(k) for k in ("ticker", "name", "issuer", "asset_type", "index_code", "index_name",
                                  "strategy", "commission_pct")}
-    rec.update(quality_note=quality_note(basis, rep["1Y"], comm, jump, sessions, b.get("mapping_note")), price_basis=basis,
+    note = quality_note(basis, rep["1Y"], comm, jump, sessions, b.get("mapping_note"))
+    if glitches:
+        g = f"Исключено дней со сбоем публикации iNAV или сдвигом учёта на день: {len(glitches)} ({', '.join(glitches[:4])}{'…' if len(glitches) > 4 else ''})"
+        note = f"{note}; {g}" if note else g
+    rec.update(quality_note=note, price_basis=basis, net_index_code=net_code, glitch_dates=glitches,
                aum_rub=b.get("aum_rub"), pdu_limit_pct=b.get("pdu_limit_pct"),
                first_date=str(max(fund.index[0], idx.index[0]).date()),
                last_date=ser["dates"][-1],
