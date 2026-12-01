@@ -6,7 +6,7 @@ import { DATA_BASE } from "./config.js";
 import { downloadCsv, h, notice, put, tableWrap } from "./dom.js";
 import { csvNum, fmtDate, fmtDateTime, fmtNum, fmtPct, parseNum } from "./format.js";
 import { hint, TERMS } from "./glossary.js";
-import { assetBadge, loadLogos } from "./logo.js";
+import { assetBadge, loadLogos, registerFundUk } from "./logo.js";
 import { href, parseHash, setQuery, symbolHref } from "./router.js";
 import { filterRows, loadScreener, sortRows } from "../lib/screener.js";
 
@@ -181,6 +181,7 @@ async function render(kind) {
   const filters = FILTERS[kind]
     .map((f) => ({ ...f, key: f.keys.find((k) => has.has(k)) }))
     .filter((f) => f.key);
+  if (kind === "funds") registerFundUk(data.rows.map((r) => [r.secid, r.issuer])); // логотип УК у всех её фондов
   st = { kind, data, filters, query, cols: loadCols(kind, data.columns), els: {} };
   put(body,
     h("p", { class: "scr-meta muted" },

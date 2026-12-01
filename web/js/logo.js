@@ -52,7 +52,12 @@ function loadUk() {
   loads.uk ||= fetch(DATA_BASE + "uk_logos.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { uk = j && typeof j === "object" ? j : null; });
   return loads.uk;
 }
-const ukOf = (key) => uk?.funds?.[key] || null;
+const extraUk = new Map();                                             // тикер/ISIN фонда → УК (скринер: витрина ЦБ, RusETFs)
+const ukOf = (key) => uk?.funds?.[key] || extraUk.get(key) || null;
+/** Дополнить соответствие «фонд → УК» (фонды, которых нет в uk_logos.json): логотип УК у всех её фондов. */
+export function registerFundUk(pairs) {
+  for (const [k, v] of pairs) if (k && v && !extraUk.has(String(k).toUpperCase())) extraUk.set(String(k).toUpperCase(), v);
+}
 
 /** Загрузить справочник один раз (акции и фонды; облигации — только при bonds=true). Ошибки сети не мешают — останутся кружки с буквами. */
 export const loadLogos = (bonds = false) => Promise.all([loadKind("share"), loadKind("fund"), loadUk(), bonds && loadKind("bond")]).then(() => brands);
