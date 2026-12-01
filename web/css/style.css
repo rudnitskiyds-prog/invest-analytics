@@ -915,3 +915,14 @@ table .btn, table .btn-sm, .budget-row-actions .btn, .budget-row-actions button 
 .budget-picker button, .budget-picker input[type="month"] { min-height: 44px; }
 /* Готовые портфели: карточки одной высоты */
 #bt-strategies.check-list { display: grid; grid-auto-rows: 1fr; }
+
+/* Готовые портфели: кольцо состава, цветная полоса у выбранного (цвет = линия на графике), галочки единого синего */
+#bt-strategies .check { position: relative; overflow: hidden; align-items: center; gap: 14px; padding: 10px 14px 10px 16px; border-radius: 14px; }
+#bt-strategies .check input { margin: 0; accent-color: var(--brand-strong); width: 18px; height: 18px; flex: none; }
+#bt-strategies .check.is-on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--pc); }
+#bt-strategies .check-body { gap: 4px; flex: 1; }
+#bt-strategies .check-title { font-size: 15px; font-weight: 700; color: var(--text); }
+.comp-ring { flex: none; display: block; width: 52px; height: 52px; }
+.comp-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; }
+.comp-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.comp-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }

@@ -137,40 +137,59 @@ export function init() {
         const idx = [...list.querySelectorAll("input:checked")].map((x) => x.value);
         S.set({ st: idx.length ? idx.join(",") : "none" });
       });
-      return h(
+      const label = h(
         "label",
         { class: "check" },
         box,
-        h("span", { class: "swatch", style: { background: colorOf(name) }, "aria-hidden": "true" }),
+        compositionRing(s.weights),
         h("span", { class: "check-body" },
           h("span", { class: "check-title" }, name),
-          h("span", { class: "check-note" }, weightsText(s.weights))),
+          compositionLegend(s.weights)),
       );
+      label.style.setProperty("--pc", colorOf(name));  // тот же цвет, что у линии портфеля на графике
+      const mark = () => label.classList.toggle("is-on", box.checked);
+      box.addEventListener("change", mark);
+      mark();
+      return label;
     }),
   );
 }
 
-const CLASS_WORDS = {
-  "Облигации гос.": "Гособлигации",
-  "Облигации корп.": "Корпоративные облигации",
-  "Денежный рынок": "Денежный рынок (почти как вклад)",
-};
+const CLASS_COLORS = { "Акции": "#427194", "Облигации гос.": "#95B7D0", "Облигации корп.": "#3F4F5A", "Золото": "#EBD3A0", "Денежный рынок": "#E39A92" };
+const CLASS_WORDS = { "Облигации гос.": "Гособлигации", "Облигации корп.": "Корп. облигации" };
 
-/** «Акции 30 % · Золото 30 % …» — доли суммируются по классу актива из каталога; коды индексов — серым в скобках. */
-function weightsText(w) {
+/** Состав портфеля: доли суммируются по классу актива, коды индексов каталога — в скобках. */
+function composition(w) {
   const cls = Object.fromEntries((engine.data?.CATALOG || []).map((c) => [c.key, c.assetClass]));
-  const groups = new Map();  // класс (или код, если его нет в каталоге) → { v, keys }
+  const groups = new Map();
   for (const [k, v] of entries(w)) {
-    const name = cls[k] ? (CLASS_WORDS[cls[k]] || cls[k]) : k;
-    const g = groups.get(name) || { v: 0, keys: [] };
+    const g = groups.get(cls[k] || k) || { v: 0, keys: [], color: CLASS_COLORS[cls[k]] || "#8C98A1", name: CLASS_WORDS[cls[k]] || cls[k] || k };
     g.v += v;
     if (cls[k]) g.keys.push(k);
-    groups.set(name, g);
+    groups.set(cls[k] || k, g);
   }
-  return [...groups].map(([name, { v, keys }]) => h("span", { class: "w-item" },
-    `${name} ${fmtPct(v, Math.round(v * 1000) % 10 ? 1 : 0)}`,
-    keys.length ? h("span", { class: "muted" }, ` (${keys.join(", ")})`) : null))
-    .flatMap((x, i) => (i ? [" · ", x] : [x]));
+  return [...groups.values()];
+}
+
+/** «● Акции (MCFTR) 30 %» — цвет метки совпадает с сектором кольца. */
+function compositionLegend(w) {
+  return h("span", { class: "check-note comp-legend" }, ...composition(w).map((c) => h("span", { class: "comp-item" },
+    h("i", { class: "comp-dot", style: { background: c.color }, "aria-hidden": "true" }),
+    `${c.name}${c.keys.length ? ` (${c.keys.join(", ")})` : ""} ${fmtPct(c.v, Math.round(c.v * 1000) % 10 ? 1 : 0)}`)));
+}
+
+/** Кольцо состава: сектор на каждый индекс, цвет — по классу актива. */
+function compositionRing(w) {
+  const size = 52, th = 9, r = (size - th) / 2, C = 2 * Math.PI * r;
+  let off = 0;
+  const arcs = composition(w).map((c) => {
+    const len = C * c.v, a = `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${c.color}" stroke-width="${th}" stroke-dasharray="${Math.max(len - 1.5, 0.5)} ${C - len + 1.5}" stroke-dashoffset="${-off}" transform="rotate(-90 ${size / 2} ${size / 2})"/>`;
+    off += len;
+    return a;
+  }).join("");
+  const wrap = h("span", { class: "comp-ring", "aria-hidden": "true" });
+  wrap.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${arcs}</svg>`;
+  return wrap;
 }
 
 function pickedIdx() {
