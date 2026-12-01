@@ -30,7 +30,7 @@ export const lastDay = (month) => {
 
 export const categoryKey = (name) => name.trim().replace(/\s+/g, " ").toLocaleLowerCase("ru");
 export const validCents = (n, min = 0) => Number.isSafeInteger(n) && n >= min && n <= MAX_CENTS;
-export const emptyPlan = () => ({ dailyLimit: 0, limits: [], ratios: [50, 30, 20], plannedIncome: 0 });
+export const emptyPlan = () => ({ dailyLimit: 0, limits: [], ratios: [50, 30, 20], plannedIncome: 0, note: "" });
 export const emptyBudget = () => ({ version: 1, entries: [], plans: {}, snapshots: [], rules: [], schedules: [], lastImport: [], opening: 0 });
 
 export function normalizeEntry(raw) {
@@ -85,10 +85,11 @@ export function normalizeBudget(raw) {
       seen.add(categoryKey(category));
       return { category: category.trim(), amount, group };
     });
-    const { ratios = [50, 30, 20], plannedIncome = 0 } = plan;
+    const { ratios = [50, 30, 20], plannedIncome = 0, note = "" } = plan;
     if (!Array.isArray(ratios) || ratios.length !== 3 || !ratios.every((n) => Number.isInteger(n) && n >= 0 && n <= 100) ||
         ratios.reduce((a, b) => a + b, 0) !== 100 || !validCents(plannedIncome)) throw new Error("Доли бюджета должны в сумме давать 100%.");
-    plans[month] = { dailyLimit: plan.dailyLimit, limits, ratios, plannedIncome };
+    if (typeof note !== "string" || note.length > 240) throw new Error("Комментарий к месяцу может содержать до 240 символов.");
+    plans[month] = { dailyLimit: plan.dailyLimit, limits, ratios, plannedIncome, note: note.trim() };
   }
   const rules = (raw.rules ?? []).map(({ match, category }) => {
     if (typeof match !== "string" || !categoryKey(match) || match.length > 64 ||
@@ -153,50 +154,94 @@ export function categoryBreakdown(entries) {
   return [...groups.values()].sort((a, b) => b.amount - a.amount || a.category.localeCompare(b.category, "ru"));
 }
 
-export function report(data, deposits, month, today) {
-  const current = today.slice(0, 7);
-  const end = month === current ? today : lastDay(month);
-  const first = addMonths(month, -11);
-  const months = Array.from({ length: 12 }, (_, i) => addMonths(first, i));
-  const history = new Map(months.map((key) => [key, { entries: [], deposits: [] }]));
+function monthLedger(data, deposits, first, end) {
+  const history = new Map();
+  for (let month = first; month <= end.slice(0, 7); month = addMonths(month, 1)) {
+    history.set(month, { entries: [], deposits: [], snapshot: null });
+  }
   const older = { entries: [], deposits: [] };
+  let latestDaily = "";
   for (const [key, rows] of [["entries", data.entries], ["deposits", deposits]]) {
     for (const row of rows) {
       if (row.date > end) continue;
       const target = row.date < `${first}-01` ? older : history.get(row.date.slice(0, 7));
       target?.[key].push(row);
+      if (row.kind === "daily" && row.date > latestDaily) latestDaily = row.date;
     }
   }
+  for (const snapshot of data.snapshots) {
+    if (snapshot.date > end) continue;
+    const target = history.get(snapshot.date.slice(0, 7));
+    if (target && (!target.snapshot || snapshot.date > target.snapshot.date)) target.snapshot = snapshot;
+  }
   let carry = data.opening + totals(older.entries, older.deposits).available;
-  const rows = months.map((key) => {
-    const group = history.get(key);
+  const rows = [...history].map(([month, group]) => {
     const sum = totals(group.entries, group.deposits);
     const opening = carry;
     carry += sum.available;
-    return { month: key, ...sum, opening, closing: carry };
+    const days = Number((month === latestDaily.slice(0, 7) ? latestDaily : lastDay(month)).slice(-2));
+    return {
+      month, ...sum, opening, closing: carry, days, average: sum.daily ? sum.daily / days : null,
+      snapshot: group.snapshot, latestDaily: month === latestDaily.slice(0, 7) ? latestDaily : "",
+      note: data.plans[month]?.note ?? "",
+    };
   });
-  const selected = history.get(month);
+  return { rows, selected: history.get(end.slice(0, 7)) };
+}
+
+export function report(data, deposits, month, today) {
+  const end = month === today.slice(0, 7) ? today : lastDay(month);
+  const first = addMonths(month, -11);
+  const { rows, selected } = monthLedger(data, deposits, first, end);
   const sum = rows.at(-1);
   const yearExpenses = rows.reduce((acc, r) => acc + r.expenses, 0);
   const monthsWithExpenses = rows.filter((r) => r.expenses > 0).length;
   const snapshot = data.snapshots.reduce((latest, item) =>
     item.date <= end && (!latest || item.date > latest.date) ? item : latest, null);
   const rentalAdjustment = (snapshot?.imputedRent ?? 0) * 12;
-  const dailyRows = selected.entries.filter((r) => r.kind === "daily");
-  const latestDaily = dailyRows.reduce((date, r) => r.date > date ? r.date : date, "");
-  const days = Number((month === current ? latestDaily : lastDay(month)).slice(-2));
-
   return {
     entries: selected.entries, deposits: selected.deposits, sum, rows, end, first,
-    average: dailyRows.length && days > 0 ? sum.daily / days : null, days, latestDaily, snapshot, yearExpenses, monthsWithExpenses, rentalAdjustment,
+    snapshot, yearExpenses, monthsWithExpenses, rentalAdjustment,
     freedom: snapshot && yearExpenses + rentalAdjustment > 0 ? netAssets(snapshot) / (yearExpenses + rentalAdjustment) : null,
     plan: data.plans[month] ?? emptyPlan(),
   };
 }
 
+export function dashboardReport(data, deposits, selected, today, scope) {
+  // Полный журнал строится один раз. Выбранный период меняет графики, а не итоги и таблицу.
+  const days = [...data.entries, ...deposits, ...data.snapshots].map((r) => r.date)
+    .concat(Object.keys(data.plans).map((month) => `${month}-01`)).filter((date) => date <= today);
+  const first = days.reduce((min, date) => date < min ? date : min, today).slice(0, 7);
+  const last = days.reduce((max, date) => date > max ? date : max, "");
+  const lastMonth = last.slice(0, 7);
+  const endOfHistory = !last || lastMonth === today.slice(0, 7) ? today : lastDay(lastMonth);
+  const ledger = last ? monthLedger(data, deposits, first, endOfHistory) : { rows: [] };
+  const latest = ledger.rows.find((row) => row.latestDaily) ?? null;
+  const snapshot = data.snapshots.reduce((max, row) => row.date <= today && (!max || row.date > max.date) ? row : max, null);
+  const allEntries = data.entries.filter((row) => row.date <= today);
+  const all = totals(allEntries);
+  const start = scope === "month" ? `${selected}-01` : scope === "year" ? `${addMonths(selected, -11)}-01` : `${first}-01`;
+  const end = scope === "all" || selected === today.slice(0, 7) ? today : lastDay(selected);
+  const entries = allEntries.filter((row) => row.date >= start && row.date <= end);
+  const period = totals(entries);
+  const weekdays = Array.from({ length: 7 }, () => ({ daily: 0, income: 0 }));
+  for (const row of entries) {
+    if (row.kind !== "daily" && row.kind !== "income") continue;
+    const day = (new Date(row.date).getUTCDay() + 6) % 7;
+    weekdays[day][row.kind] += row.amount;
+  }
+  return {
+    rows: ledger.rows, latest, limit: data.plans[latest?.month ?? selected]?.dailyLimit ?? 0, snapshot, all, today,
+    start, end, period,
+    timeline: ledger.rows.filter((row) => row.month >= start.slice(0, 7) && row.month <= end.slice(0, 7)),
+    weekdays, dailyCategories: categoryBreakdown(entries.filter((row) => row.kind === "daily")),
+    incomeCategories: categoryBreakdown(entries.filter((row) => row.kind === "income")),
+  };
+}
+
 export function sampleBudget(lastMonth) {
   const data = emptyBudget();
-  for (let i = 11; i >= 0; i--) {
+  for (let i = 17; i >= 0; i--) {
     const month = addMonths(lastMonth, -i);
     const operations = [
       ["02", "income", "Зарплата", 125_000, "Оплата за месяц"],
@@ -214,6 +259,8 @@ export function sampleBudget(lastMonth) {
     }));
   }
   data.opening = 25_000 * 100;
+  data.snapshots.push({ date: lastDay(addMonths(lastMonth, -2)), cash: 680_000, accounts: 20_000_000,
+    receivable: 2_500_000, payable: 3_900_000, portfolio: 67_000_000 });
   data.plans[lastMonth] = { dailyLimit: 700 * 100, limits: [
     { category: "Жильё", amount: 38_000 * 100 }, { category: "Продукты", amount: 12_000 * 100 },
     { category: "Транспорт", amount: 2_500 * 100 }, { category: "Кафе", amount: 3_000 * 100 },
