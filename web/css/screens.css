@@ -128,3 +128,5 @@ details.card > summary { cursor: pointer; }
 }
 .td-pick { font: inherit; font-weight: 700; color: var(--brand-strong); background: none; border: 0; padding: 0 6px; min-height: 32px; cursor: pointer; text-decoration: underline; }
 .td-flag-mark { display: inline-block; margin-left: 4px; font-weight: 700; color: var(--neg-text); }
+/* Ячейки с логотипом (inline-flex) садились на базовую линию и стояли ниже центра строки */
+.scr-table :is(td, th) > :is(.scr-ticker, .scr-issuer, .dep-bank, .dep-name) { display: flex; }
