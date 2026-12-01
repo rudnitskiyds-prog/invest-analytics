@@ -20,6 +20,7 @@ const ICONS = {
 export const IDX_SLUG = { "Акции": "eq", "Облигации гос.": "gov", "Облигации корп.": "corp", "Золото": "gold", "Денежный рынок": "cash" };
 
 const brands = { share: new Map(), fund: new Map(), bond: new Map() };   // SECID → {logo, color, name, brand}
+let ukManifest = null;                                                // img/uk/manifest.json: {УК: файл | "alias:УК"} — логотипы УК, которых нет в uk_logos.json
 let uk = null;                                                           // uk_logos.json (или null: нет файла / ошибка — запоминается)
 const idxClass = new Map();                                              // key → класс индекса
 const loads = {};
@@ -49,7 +50,10 @@ function loadKind(kind) {
 
 // Логотипы УК и эмитентов облигаций (public/data/uk_logos.json): один запрос на сессию
 function loadUk() {
-  loads.uk ||= fetch(DATA_BASE + "uk_logos.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { uk = j && typeof j === "object" ? j : null; });
+  loads.uk ||= Promise.all([
+    fetch(DATA_BASE + "uk_logos.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { uk = j && typeof j === "object" ? j : null; }),
+    fetch("img/uk/manifest.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { ukManifest = j && typeof j === "object" ? j : null; }),
+  ]);
   return loads.uk;
 }
 const extraUk = new Map();                                             // тикер/ISIN фонда → УК (скринер: витрина ЦБ, RusETFs)
@@ -103,9 +107,12 @@ export function logoFor(secid, kind = null) {
   const key = String(secid || "").toUpperCase();
   const ukName = (kind === "fund" || !kind) ? ukOf(key) : null;
   if (ukName) {
-    const e = uk.uk?.[ukName] || {};
+    let e = uk?.uk?.[ukName] || {};
     const mono = ukMono(ukName);
-    const file = typeof e.file === "string" && /^img\/uk\/[a-z0-9-]+\.(svg|png)$/.test(e.file) ? e.file : null;   // из JSON — только локальные логотипы
+    let mf = ukManifest?.[ukName];                       // логотипы владельца для УК вне uk_logos.json
+    if (typeof mf === "string" && mf.startsWith("alias:")) { e = uk?.uk?.[mf.slice(6)] || e; mf = null; }   // «ВИМ Сбережения» — как «ВИМ Инвестиции»
+    const own = typeof mf === "string" ? mf : e.file;
+    const file = typeof own === "string" && /^img\/uk\/[a-z0-9-]+\.(svg|png)$/.test(own) ? own : null;   // из JSON — только локальные логотипы
     return { url: file || cdnUrl(e.logo), color: hex(e.logo_color) || mono.color, initials: mono.initials, title: ukName, mono: mono.color };
   }
   const b = kind === "index" ? null : find(key, kind);
