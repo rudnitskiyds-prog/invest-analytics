@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import * as L from '../../web/lib/ledger.js';
 import * as A from '../../web/lib/portfolio-analytics.js';
-import { close } from './_helpers.mjs';
+import { close, routeFetch } from './_helpers.mjs';
 
 const EPS = 1e-9;
 let _id = 1000;
@@ -564,5 +564,131 @@ describe('пустая книга — без исключений', () => {
     assert.deepEqual(m.quotes, {}); assert.deepEqual(m.prices, { dates: [], cols: {} }); assert.equal(m.today, '2024-06-01');
     assert.ok(Array.isArray(m.warnings));
     assert.ok(calls.every((u) => !/^https?:/.test(u)), `запросы в сеть: ${calls.filter((u) => /^https?:/.test(u))}`);
+  });
+});
+
+// ============================================================ круг 2: долг недостающих пополнений, актив только с оценками и пр.
+describe('долг недостающих пополнений: погашение позже', () => {
+  const pf = (tx) => A.makeBook(state({ portfolios: [P(1, 'Счёт')], transactions: tx }));
+  const levels = (o) => o.warnings.filter((w) => /Счёт/.test(w.message)).map((w) => w.level);
+  test('кейс критика: BUY 100×1000 13.01, DEPOSIT 100 000 14.01 → стоимость 100 000, деньги 0, внесено 100 000, info', () => {
+    const book = pf([T(1, '2025-01-13', 'BUY', { id: 1, secid: 'S', qty: 100, price: 1000 }), T(1, '2025-01-14', 'DEPOSIT', { id: 2, amount: 100000 })]);
+    const m = market('2025-12-31', { S: { price: 1000, cls: 'share' } }, { prices: { dates: ['2025-01-13', '2025-01-14', '2025-06-30'], cols: { S: [1000, 1000, 1100] } } });
+    const o = A.overview(book, m);
+    assert.equal(o.value, 100000); assert.equal(o.cash, 0); assert.equal(o.netIn, 100000); assert.equal(o.profit, 0);
+    assert.deepEqual(levels(o), ['info']);
+    assert.ok(!o.warnings.some((w) => /не хватало/.test(w.message)));
+    const d = A.dynamics(book, m, { period: 'ALL', mode: 'capital' });
+    assert.deepEqual(d.invested, [100000, 100000, 100000], 'поток учтён один раз — в день недостачи');
+    close(d.periods.ALL.ret, 0.1, EPS, 'TWR не задваивает поток');
+    close(o.xirr, 0, 1e-9, 'XIRR при нулевой прибыли = 0 (поток не задвоен)');
+  });
+  test('частичное погашение: остаток долга — warn с суммой остатка', () => {
+    const book = pf([T(1, '2025-01-13', 'BUY', { id: 1, secid: 'S', qty: 100, price: 1000 }), T(1, '2025-01-14', 'DEPOSIT', { id: 2, amount: 60000 })]);
+    const o = A.overview(book, market('2025-12-31', { S: { price: 1000, cls: 'share' } }));
+    assert.equal(o.netIn, 100000); assert.equal(o.cash, 0); assert.equal(o.value, 100000);
+    const w = o.warnings.find((x) => /Счёт/.test(x.message));
+    assert.equal(w.level, 'warn'); assert.match(w.message, /40\s000/);
+  });
+  test('пополнение больше долга: излишек — обычный внешний поток в свою дату', () => {
+    const book = pf([T(1, '2025-01-13', 'BUY', { id: 1, secid: 'S', qty: 100, price: 1000 }), T(1, '2025-02-14', 'DEPOSIT', { id: 2, amount: 150000 })]);
+    const m = market('2025-12-31', { S: { price: 1000, cls: 'share' } }, { prices: { dates: ['2025-01-13', '2025-02-14'], cols: { S: [1000, 1000] } } });
+    const o = A.overview(book, m);
+    assert.equal(o.netIn, 150000); assert.equal(o.cash, 50000); assert.equal(o.value, 150000);
+    const d = A.dynamics(book, m, { period: 'ALL', mode: 'capital' });
+    assert.deepEqual(d.invested, [100000, 150000]);
+  });
+  test('пополнение после today не гасит долг (учитываются только операции ≤ today)', () => {
+    const book = pf([T(1, '2025-01-13', 'BUY', { id: 1, secid: 'S', qty: 100, price: 1000 }), T(1, '2025-03-01', 'DEPOSIT', { id: 2, amount: 100000 })]);
+    const o = A.overview(book, market('2025-02-01', { S: { price: 1000, cls: 'share' } }));
+    assert.equal(o.netIn, 100000); assert.deepEqual(levels(o), ['warn']);
+  });
+});
+
+describe('актив только с оценками', () => {
+  const st = (tx = [], extra = {}) => state({ portfolios: [P(1, 'Пенсия'), P(2, 'Другой')],
+    assets: [{ id: 5, portfolio_id: 1, name: 'НПФ', class: 'npf', note: '' }],
+    valuations: [{ id: 6, asset_id: 5, date: '2024-01-01', value: 500000 }, { id: 7, asset_id: 5, date: '2025-01-01', value: 550000 }], transactions: tx, ...extra });
+  test('синтетическая BUY на первую оценку; денег нет — долг; warn', () => {
+    const book = A.makeBook(st());
+    const m = market('2025-06-01');
+    const o = A.overview(book, m);
+    assert.equal(o.value, 550000); assert.equal(o.netIn, 500000); assert.equal(o.profit, 50000);
+    const w = o.warnings.find((x) => x.key === 'asset:5');
+    assert.equal(w.level, 'warn'); assert.match(w.message, /«НПФ»: нет операций вложения.*01\.01\.2024.*500\s000/);
+    const row = A.holdings(book, m).find((r) => r.key === 'asset:5');
+    assert.equal(row.invested, 500000); assert.equal(row.unrealized, 50000); assert.equal(row.noValuation, false);
+    assert.equal(A.profitBreakdown(book, m).total, 50000);
+  });
+  test('деньги на синтетическую BUY — из свободного остатка', () => {
+    const book = A.makeBook(st([T(1, '2023-12-01', 'DEPOSIT', { amount: 600000 })]));
+    const o = A.overview(book, market('2025-06-01'));
+    assert.equal(o.netIn, 600000); assert.equal(o.cash, 100000); assert.equal(o.value, 650000);
+    assert.ok(!o.warnings.some((w) => /не хватало|позже покупок/.test(w.message)));
+  });
+  test('BUY не позже первой оценки — синтетики нет', () => {
+    const book = A.makeBook(st([T(1, '2024-01-01', 'DEPOSIT', { amount: 480000 }), T(1, '2024-01-01', 'BUY', { asset_id: 5, amount: 480000 })]));
+    const o = A.overview(book, market('2025-06-01'));
+    assert.equal(o.netIn, 480000); assert.ok(!o.warnings.some((w) => w.key === 'asset:5'));
+    assert.equal(o.value, 550000);
+  });
+  test('выбор другого портфеля не тянет синтетику чужих активов; оценка после today не учитывается', () => {
+    const o = A.overview(A.makeBook(st(), [2]), market('2025-06-01'));
+    assert.equal(o.value, 0); assert.equal(o.netIn, 0); assert.deepEqual(o.warnings, []);
+    const early = A.overview(A.makeBook(st()), market('2023-06-01'));
+    assert.equal(early.value, 0); assert.ok(!early.warnings.some((w) => w.key === 'asset:5'));
+  });
+});
+
+describe('holdingsTotals и feesTaxes.total', () => {
+  test('value = overview.value (с деньгами); остальное — без денег', () => {
+    const book = structBook(), m = structMarket();
+    const rows = A.holdings(book, m);
+    const t = A.holdingsTotals(rows);
+    assert.equal(t.value, A.overview(book, m).value); assert.equal(t.value, 10000);
+    assert.equal(t.invested, 9000); assert.equal(t.unrealized, 0); assert.equal(t.noPriceCount, 0);
+    const m2 = structMarket(); m2.quotes.B1.price = null;
+    const t2 = A.holdingsTotals(A.holdings(book, m2));
+    assert.equal(t2.noPriceCount, 1); assert.equal(t2.value, A.overview(book, m2).value);
+    assert.deepEqual(A.holdingsTotals([]), { value: 0, invested: 0, unrealized: 0, totalPnl: 0, dayChange: 0, income12m: 0, noPriceCount: 0 });
+  });
+  test('feesTaxes.total = сумма по годам', () => {
+    const book = A.makeBook(state({ portfolios: [P(1, 'P')], transactions: [T(1, '2024-01-01', 'BUY', { secid: 'S', qty: 1, price: 10, fee: 2 }),
+      T(1, '2024-02-01', 'FEE', { amount: 5 }), T(1, '2025-01-01', 'TAX', { amount: 13 })] }));
+    assert.deepEqual(A.feesTaxes(book).total, { tradeFees: 2, fees: 5, taxes: 13, total: 20 });
+    assert.deepEqual(A.feesTaxes(A.makeBook({})).total, { tradeFees: 0, fees: 0, taxes: 0, total: 0 });
+  });
+});
+
+describe('monthlyReturns.monthsMerged', () => {
+  test('месяц после месяцев без данных охватывает их и помечен', () => {
+    const st = state({ portfolios: [P(1, 'P')], transactions: [T(1, '2024-01-20', 'DEPOSIT', { id: 1, amount: 1000 }), T(1, '2024-01-20', 'BUY', { id: 2, secid: 'X', qty: 10, price: 100 })] });
+    const prices = { dates: ['2024-01-20', '2024-01-31', '2024-04-30', '2024-05-31'], cols: { X: [100, 100, 120, 126] } };
+    const r = A.monthlyReturns(A.makeBook(st), market('2024-05-31', { X: { price: 126, cls: 'share' } }, { prices }));
+    const y = r.years[0];
+    assert.equal(y.monthsMerged.length, 12);
+    assert.deepEqual(y.monthsMerged.slice(0, 5), [false, false, false, true, false]);
+    assert.equal(y.months[1], null); assert.equal(y.months[2], null);
+    close(y.months[3], 0.2, EPS, 'апрель — от конца января'); close(y.months[4], 0.05, EPS, 'май');
+  });
+});
+
+describe('loadMarket: эмитент корпоративной облигации из NAME', () => {
+  test('«Мобильные ТелеСистемы 002P-02» → «Мобильные ТелеСистемы», без запроса эмитента (includeIssuer)', async () => {
+    const blk = (columns, data) => ({ columns, data });
+    const f = routeFetch((u) => {
+      if (/\/iss\/securities\/RU000A0TEST1\.json/.test(u)) {
+        return { description: blk(['name', 'title', 'value'], [['SECID', '', 'RU000A0TEST1'], ['NAME', '', 'Мобильные ТелеСистемы 002P-02'], ['SHORTNAME', '', 'МТС 2P-02'],
+          ['TYPE', '', 'exchange_bond'], ['GROUP', '', 'stock_bonds'], ['FACEVALUE', '', '1000']]),
+        boards: blk(['secid', 'boardid', 'market', 'engine', 'is_primary'], [['RU000A0TEST1', 'TQCB', 'bonds', 'stock', 1]]) };
+      }
+      return undefined;   // остальное — 404 (подменённый fetch, сети нет)
+    });
+    const book = A.makeBook(state({ portfolios: [P(1, 'P')], transactions: [T(1, '2024-01-10', 'BUY', { secid: 'RU000A0TEST1', qty: 1, price: 1000 })] }));
+    const m = await A.loadMarket(book, { base: './nowhere/', fetchImpl: f, today: '2024-06-01', benchmarks: [] });
+    assert.equal(m.meta.RU000A0TEST1.class, 'bond'); assert.equal(m.meta.RU000A0TEST1.ofz, false);
+    assert.equal(m.meta.RU000A0TEST1.issuer, 'Мобильные ТелеСистемы');
+    assert.ok(!f.calls.some((u) => /iss\.only=[^&]*issuer|emitent/i.test(u)), f.calls.join('\n'));
+    assert.ok(m.warnings.some((w) => w.key === 'RU000A0TEST1'), 'нет цены — предупреждение, но без исключения');
   });
 });

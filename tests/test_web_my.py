@@ -478,3 +478,65 @@ def test_mobile_375_no_horizontal_scroll(browser, server, hash_, ready):
         s.check_clean()
     finally:
         s.close()
+
+
+# ================================================================ круг 2: долг пополнений (info), периоды, нерыночный актив в ребалансировке
+D_LATE = (dt.date.today() - dt.timedelta(days=185)).isoformat()
+SEED_V2 = {"version": 2, "nextId": 50, "portfolios": [
+    {"id": 1, "name": "Покупки раньше пополнений", "kind": "broker", "created": D_BUY, "benchmark": "MCFTR", "target": {"SBER": 1.0},
+     "rebalance": "Q", "band": 0.05, "last_rebalance": None, "goals": {"income_month": None, "return_year": None}}],
+    "assets": [{"id": 2, "portfolio_id": 1, "name": "Вклад «Тестовый»", "class": "deposit", "note": ""}],
+    "valuations": [{"id": 3, "asset_id": 2, "date": D_LATE, "value": 51000}],
+    "transactions": [
+        {"id": 10, "portfolio_id": 1, "date": D_BUY, "type": "BUY", "secid": "SBER", "asset_id": None, "qty": SBER_QTY, "price": SBER_PRICE,
+         "amount": SBER_QTY * SBER_PRICE, "fee": 0, "note": ""},
+        {"id": 11, "portfolio_id": 1, "date": D_BUY, "type": "BUY", "secid": None, "asset_id": 2, "qty": 0, "price": 0, "amount": 50000, "fee": 0, "note": ""},
+        {"id": 12, "portfolio_id": 1, "date": D_LATE, "type": "DEPOSIT", "secid": None, "asset_id": None, "qty": 0, "price": 0,
+         "amount": SBER_QTY * SBER_PRICE + 50000, "fee": 0, "note": "внёс позже"}]}
+
+
+def _seeded(browser, server, **kw):
+    s = Session(browser, server, live=True, **kw)
+    s.page.add_init_script(f"if (!localStorage.getItem('{KEY}')) localStorage.setItem('{KEY}', {json.dumps(json.dumps(SEED_V2))});")
+    return s
+
+
+def test_my_late_deposit_info_and_short_periods(browser, server):
+    s = _seeded(browser, server)
+    try:
+        s.goto("", "#/my")
+        page = s.page
+        kp = _kpis(page)
+        page.wait_for_selector("#my-root .my-warn .notice", timeout=TIMEOUT)
+        infos = page.locator("#my-root .my-warn .notice-info").all_inner_texts()
+        warns = page.locator("#my-root .my-warn .notice-warn").all_inner_texts()
+        assert any("позже покупок" in t for t in infos), (infos, warns)
+        assert not any("не хватало денег" in t or "позже покупок" in t for t in warns), warns
+        # долг погашен: деньги 0, внесено = сумма пополнения, стоимость = SBER по текущей цене + оценка вклада
+        assert abs(_rub(kp["Стоимость"]) - (SBER_QTY * _now_price("SBER") + 51000)) <= 1, kp
+        assert _rub(kp["Прибыль"]) == pytest.approx(SBER_QTY * _now_price("SBER") + 51000 - (SBER_QTY * SBER_PRICE + 50000), abs=1), kp
+        # история ~190 дней: 1Y и 3Y — неактивные кнопки, 1M и ALL — активные
+        page.wait_for_selector(".my-seg-periods .seg-btn[data-k='3Y']", timeout=TIMEOUT)
+        dis = {k: page.locator(f".my-seg-periods .seg-btn[data-k='{k}']").is_disabled() for k in ("1M", "3M", "1Y", "3Y", "ALL")}
+        assert dis == {"1M": False, "3M": False, "1Y": True, "3Y": True, "ALL": False}, dis
+        _no_bad_text(page, "#my-root")
+        s.check_clean()
+    finally:
+        s.close()
+
+
+def test_rebalance_with_non_market_asset(browser, server):
+    s = _seeded(browser, server)
+    try:
+        s.goto("", "#/my/rebalance")
+        page = s.page
+        page.wait_for_selector("#rebalance-root section.card:has(h3:has-text('Отклонение'))", timeout=TIMEOUT)
+        page.wait_for_function(IDLE, timeout=TIMEOUT)
+        text = page.locator("#rebalance-root").inner_text()
+        assert "вне целевой структуры" in text and "Вклад «Тестовый»" in text, text[:1500]
+        _no_bad_text(page, "#rebalance-root")
+        rows = page.locator("section.card:has(h3:has-text('Отклонение')) tbody tr th").all_inner_texts()
+        assert rows == ["SBER"], rows
+        s.check_clean()
+    finally:
+        s.close()

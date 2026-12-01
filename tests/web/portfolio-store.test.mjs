@@ -565,3 +565,97 @@ describe('пример (EXAMPLE_STATE)', () => {
     assert.equal(store.portfolio(again[1]).name, `${ex.portfolios[1].name} (пример)`);
   });
 });
+
+// ============================================================ круг 2: мягкая миграция, резервные копии, addTxBatch
+describe('migrateV1 (мягкая миграция)', () => {
+  const doc = () => ({ version: 1, nextId: 30, portfolios: [{ id: 1, name: 'Хороший' }, { id: 'x', name: 'Битый' }, { id: 3, name: 'Второй' }],
+    transactions: [
+      { id: 10, portfolio_id: 1, date: '2024-01-03', type: 'DEPOSIT', amount: 100 },
+      { id: 11, portfolio_id: 1, date: '2024-13-03', type: 'DEPOSIT', amount: 1 },     // битая дата
+      { id: 12, portfolio_id: 'x', date: '2024-01-03', type: 'DEPOSIT', amount: 1 },   // операция битого портфеля
+      { id: 13, portfolio_id: 3, date: '2024-01-04', type: 'GIFT', amount: 1 },        // неизвестный тип
+      { id: 14, portfolio_id: 3, date: '2024-01-05', type: 'DEPOSIT', amount: 50 }] });
+  test('битые портфели и операции пропускаются (и операции пропущенного портфеля), номера — исходные', async () => {
+    const { migrateV1 } = await fresh(fakeStorage());
+    const { state, skipped } = migrateV1(doc());
+    assert.deepEqual(state.portfolios.map((p) => p.name), ['Хороший', 'Второй']);
+    assert.deepEqual(state.transactions.map((t) => t.id), [10, 14]);
+    assert.equal(skipped.length, 3, skipped.join(' | '));
+    assert.ok(skipped.some((s) => /Портфель №2/.test(s)));
+    assert.ok(skipped.some((s) => /Операция №2/.test(s)));
+    assert.ok(skipped.some((s) => /Операция №4/.test(s)));
+    assert.equal(state.version, 2); assert.ok(state.nextId >= 30);
+  });
+  test('корректный v1 — без пропусков; в store.warning() — список пропущенного, ключ v1 не трогается', async () => {
+    const { migrateV1 } = await fresh(fakeStorage());
+    assert.deepEqual(migrateV1(V1_DOC).skipped, []);
+    const src = JSON.stringify(doc());
+    const ls = fakeStorage({ [V1]: src });
+    const { store } = await fresh(ls);
+    assert.equal(store.portfolios().length, 2);
+    assert.match(store.warning() || '', /пропущены записи \(3\)/);
+    store.createPortfolio('Новый');
+    assert.equal(ls.data[V1], src); assert.ok(!(`${KEY}.bak` in ls.data), 'частично перенесённые данные не уходят в .bak');
+  });
+  test('импорт JSON остаётся строгим', async () => {
+    const { store } = await fresh(fakeStorage());
+    rejects(() => store.importJson(JSON.stringify(doc())), /Портфель №2/);
+    assert.deepEqual(store.portfolios(), []);
+  });
+});
+
+describe('normalize: даты и дубли оценок', () => {
+  test('две оценки одного актива на одну дату — остаётся последняя, без ошибки', async () => {
+    const { normalize } = await fresh(fakeStorage());
+    const s = normalize({ version: 2, portfolios: [{ id: 1, name: 'P' }], assets: [{ id: 2, portfolio_id: 1, name: 'A', class: 'npf' }],
+      valuations: [{ id: 3, asset_id: 2, date: '2024-01-01', value: 1 }, { id: 4, asset_id: 2, date: '2024-01-02', value: 5 }, { id: 5, asset_id: 2, date: '2024-01-01', value: 2 }], transactions: [] });
+    assert.deepEqual(s.valuations.filter((v) => v.date === '2024-01-01').map((v) => v.value), [2]);
+    assert.equal(s.valuations.length, 2);
+  });
+});
+
+describe('резервные копии', () => {
+  const v2 = (name) => JSON.stringify({ version: 2, nextId: 5, portfolios: [{ id: 1, name }], transactions: [] });
+  test('replace трижды: .bak — последняя, .bak.1/.bak.2 — предыдущие, метки новыми первыми (не больше 3)', async () => {
+    const ls = fakeStorage();
+    const { store } = await fresh(ls);
+    store.createPortfolio('Исходный');
+    for (const n of ['A', 'B', 'C', 'D']) store.importJson(v2(n), 'replace');
+    assert.match(ls.data[`${KEY}.bak`], /"C"/); assert.match(ls.data[`${KEY}.bak.1`], /"B"/); assert.match(ls.data[`${KEY}.bak.2`], /"A"/);
+    assert.ok(!(`${KEY}.bak.3` in ls.data));
+    const meta = JSON.parse(ls.data[`${KEY}.bak.meta`]);
+    assert.equal(meta.length, 3); assert.ok(meta.every((x) => !Number.isNaN(Date.parse(x))));
+    assert.deepEqual([...meta].sort().reverse(), meta, 'новые первыми');
+    assert.deepEqual(store.portfolios().map((p) => p.name), ['D']);
+  });
+  test('нечитаемые данные уходят в .bak перед первой записью, прежняя копия сдвигается в .bak.1', async () => {
+    const ls = fakeStorage({ [KEY]: '{битый', [`${KEY}.bak`]: 'старая копия' });
+    const { store } = await fresh(ls);
+    assert.match(store.warning() || '', /не удалось прочитать/);
+    store.createPortfolio('P');
+    assert.equal(ls.data[`${KEY}.bak`], '{битый'); assert.equal(ls.data[`${KEY}.bak.1`], 'старая копия');
+  });
+});
+
+describe('addTxBatch', () => {
+  test('атомарно: пара DEPOSIT + BUY актива → массив id', async () => {
+    const { store } = await fresh(fakeStorage());
+    const p = store.createPortfolio('P'); const a = store.addAsset(p, { name: 'Вклад', class: 'deposit' });
+    let calls = 0; store.subscribe(() => calls++);
+    const ids = store.addTxBatch([{ portfolio_id: p, date: '2024-01-10', type: 'DEPOSIT', amount: 1000 }, { portfolio_id: p, date: '2024-01-10', type: 'BUY', asset_id: a, amount: 1000 }]);
+    assert.equal(ids.length, 2); assert.ok(ids[1] === ids[0] + 1);
+    assert.deepEqual(store.transactions(p).map((t) => [t.id, t.type, t.asset_id]), [[ids[0], 'DEPOSIT', null], [ids[1], 'BUY', a]]);
+    assert.equal(calls, 1, 'одно уведомление на пачку');
+  });
+  test('ошибка в любой операции — ничего не добавлено, «Операция N: …»', async () => {
+    const ls = fakeStorage();
+    const { store } = await fresh(ls);
+    const p = store.createPortfolio('P');
+    const sets = ls.sets;
+    rejects(() => store.addTxBatch([{ portfolio_id: p, date: '2024-01-10', type: 'DEPOSIT', amount: 1 }, { portfolio_id: p, date: '2024-01-10', type: 'GIFT', amount: 1 }]), /^Операция 2: .*неизвестный тип/);
+    rejects(() => store.addTxBatch([{ portfolio_id: 99, date: '2024-01-10', type: 'DEPOSIT', amount: 1 }]), /^Операция 1: портфель не найден/);
+    rejects(() => store.addTxBatch([]), /Нет операций/);
+    assert.deepEqual(store.transactions(p), []); assert.equal(ls.sets, sets);
+    assert.equal(store.addTxBatch([{ portfolio_id: p, date: '2024-01-10', type: 'DEPOSIT', amount: 1 }])[0], p + 1, 'неудачная пачка не расходует id');
+  });
+});
