@@ -14,12 +14,13 @@
   --demo-bg: var(--sand-soft);
   --demo-border: var(--sand);
   --mono: var(--font);   /* моноширинный не используется (CONTRACT «Шрифт чисел») */
-  --code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --code: var(--font);   /* только Montserrat: единый шрифт сайта */
   --wrap: 1240px;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+button, input, select, textarea { font-family: inherit; }
 body {
   margin: 0;
   background: var(--bg);

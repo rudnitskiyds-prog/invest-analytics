@@ -254,7 +254,7 @@ function controls() {
   const fields = [
     h("label", { class: "field" }, h("span", {}, "Сумма вклада, ₽"), amt,
       h("small", { id: "dep-amt-note", class: "muted" }, "Отсекает вклады с другой мин./макс. суммой")),
-    h("label", { class: "field" }, h("span", {}, "Номинальная ставка от, % год."),
+    h("label", { class: "field" }, h("span", {}, "Ставка от, % год."),
       h("input", {
         type: "text", inputmode: "decimal", value: q("rmin"), placeholder: "например, 15", autocomplete: "off",
         onchange: (e) => setQ({ rmin: e.target.value.trim() }),
@@ -472,6 +472,7 @@ function renderScatter() {
       },
       options: {
         color: t.text,
+        layout: { padding: { right: 18, bottom: 4 } },
         interaction: { mode: "nearest", intersect: true },
         onHover: (e, els) => { e.native.target.style.cursor = els.length ? "pointer" : "default"; },
         onClick: (e, els) => {
