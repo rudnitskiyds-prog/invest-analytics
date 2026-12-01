@@ -19,6 +19,7 @@ export function fmtNum(x, digits = 0, { group = true } = {}) {
 
 export const fmtPct = (x, digits = 1) => (isNum(x) ? `${fmtNum(x * 100, digits)}${NBSP}%` : "—");
 export const fmtRub = (x) => (isNum(x) ? `${fmtNum(x, 0)}${NBSP}₽` : "—");
+export const fmtKopecks = (x) => (isNum(x) ? `${fmtNum(x / 100, x % 100 ? 2 : 0)} ₽` : "—");
 export const fmtCoef = (x, digits = 3) => fmtNum(x, digits);
 
 /** «2011-01-31» → «31.01.2011». */

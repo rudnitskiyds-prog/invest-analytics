@@ -1,10 +1,11 @@
 import { $, downloadCsv, h, notice, put, tableWrap } from "./dom.js";
-import { barChart, destroyChart } from "./charts.js";
-import { fmtDate, fmtMonth, fmtNum, fmtPct, parseNum, csvNum } from "./format.js";
+import { destroyChart } from "./charts.js";
+import { dashboardSections, lifetimeCards, paceCard } from "./budget-dashboard.js";
+import { fmtDate, fmtKopecks as money, fmtMonth, fmtNum, fmtPct, parseNum, csvNum } from "./format.js";
 import { href } from "./router.js";
 import { readBudget, changeBudget, BUDGET_KEY } from "./budget-store.js";
 import { store as portfolios, STORE_KEY as PORTFOLIO_KEY } from "./portfolio-store.js";
-import { KINDS, MAX_CENTS, addMonths, categoryBreakdown, categoryKey, emptyPlan, expenseGroup, freedomLevel,
+import { KINDS, MAX_CENTS, addMonths, categoryBreakdown, categoryKey, dashboardReport, emptyPlan, expenseGroup, freedomLevel,
   isExpense, lastDay, localDate, netAssets, normalizeEntry, report, sampleBudget, scheduledRows, validCents, validDate, validMonth } from "../lib/budget.js";
 import { decodeStatement, findNewRows, previewStatement } from "../lib/budget-statement.js";
 
@@ -19,13 +20,13 @@ const CATEGORY_SUGGESTIONS = {
 };
 const FREEDOM_URL = "https://vc.ru/money/590299-kak-ya-vyvel-matematicheskii-sposob-opredelit-stepen-vashei-finansovoi-svobody";
 let month = "";
-let ownMonth = "";
+let ownSelection = null;
 let example = null;
 let view = "overview";
+let scope = "all";
 let flash = "";
 
 const visible = () => !$("#panel-budget")?.hidden;
-const money = (cents) => `${fmtNum(cents / 100, cents % 100 ? 2 : 0)} ₽`;
 const monthName = (value) => new Date(`${value}-15T12:00:00`).toLocaleDateString("ru-RU", { month: "long", year: "numeric" });
 const btn = (label, onclick, attrs = {}) => h("button", { type: "button", class: "btn btn-sm", onclick, ...attrs }, label);
 const field = (label, control) => h("div", { class: "field" }, h("label", { for: control.id }, label), control);
@@ -241,14 +242,17 @@ function limitDialog(old = null, category = "") {
 function settingsDialog(data, plan) {
   const daily = moneyInput("budget-daily-limit", plan.dailyLimit || null);
   const opening = moneyInput("budget-opening", data.opening || null);
+  const note = textInput("budget-month-note", plan.note, 240);
   dialog("Параметры бюджета", [
     h("div", { class: "budget-fields" }, field("Лимит повседневных расходов в день, ₽", daily), field("Начальный остаток журнала, ₽", opening)),
+    field("Комментарий к месяцу", note),
     h("p", { class: "hint" }, "Дневной лимит действует для выбранного месяца. Начальный остаток учитывается один раз, до первой операции журнала."),
   ], () => {
     changeBudget((draft) => {
       const saved = draft.plans[month] ??= emptyPlan();
       saved.dailyLimit = cents(daily, { allowBlank: true });
       draft.opening = cents(opening, { allowBlank: true, min: -MAX_CENTS });
+      saved.note = note.value;
     });
     showMessage("Параметры сохранены.", "#budget-view-plan");
   });
@@ -562,65 +566,23 @@ function freedomCard(result, editable) {
       h("a", { href: FREEDOM_URL, target: "_blank", rel: "noopener noreferrer" }, "Методика КФС")));
 }
 
-function overview(data, result, editable, plots) {
-  const { entries, average, days, latestDaily, plan, rows, sum } = result;
-  const distribution = categoryBreakdown(entries.filter(isExpense));
-  const inflows = categoryBreakdown(entries.filter((row) => row.kind === "income"));
-  const progress = (group, total) => group.length ? h("ul", { class: "budget-category-bars" },
-    group.map(({ category, amount }) => h("li", {},
-      h("div", {}, h("span", {}, category), h("strong", {}, money(amount)), h("small", {}, fmtPct(amount / total, 0))),
-      h("progress", { value: amount, max: total, "aria-label": `Доля категории «${category}»` })))) : h("p", { class: "muted" }, "За этот месяц записей нет.");
-  const history = rows.filter((row) => row.income || row.expenses || row.portfolio || row.transfer);
-  const chart = h("canvas", { role: "img", "aria-label": "Доходы, расходы и переводы в портфель по месяцам" });
-  if (history.length) plots.push(() => {
-    const labels = rows.map((row) => fmtMonth(row.month));
-    const series = [
-      { name: "Доходы", values: rows.map((row) => row.income / 100), color: "#427194" },
-      { name: "Расходы", values: rows.map((row) => row.expenses / 100), color: "#ba6f60" },
-      { name: "В портфель", values: rows.map((row) => row.portfolio / 100), color: "#6d8980" },
-    ];
-    barChart(chart, { labels, series, yTitle: "₽" });
-  });
-  const last = rows.at(-2);
-  const delta = last.expenses ? (sum.expenses - last.expenses) / last.expenses : null;
-  const partialCompare = result.end !== lastDay(month);
-  const weekdays = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-  const weekdayAmounts = Array.from({ length: 7 }, () => 0);
-  for (const row of entries.filter((row) => row.kind === "daily")) {
-    weekdayAmounts[(new Date(row.date).getUTCDay() + 6) % 7] += row.amount;
-  }
-  const dailyChart = h("canvas", { role: "img", "aria-label": "Повседневные расходы по дням недели" });
-  if (sum.daily) plots.push(() => barChart(dailyChart, {
-    labels: weekdays, values: weekdayAmounts.map((n) => n / 100), name: "Повседневные расходы", yTitle: "₽",
-  }));
-  const largest = entries.filter(isExpense).sort((a, b) => b.amount - a.amount).slice(0, 5);
+function overview(data, deposits, result, editable, plots, today) {
+  const full = dashboardReport(data, deposits, month, today, scope);
+  const largest = result.entries.filter(isExpense).sort((a, b) => b.amount - a.amount).slice(0, 5);
+  const onScope = (next) => {
+    scope = next;
+    draw(`#budget-analysis-${next}`);
+  };
+  const pickMonth = (next) => {
+    month = next;
+    draw("#budget-month");
+  };
   return [
-    h("div", { class: "budget-overview-grid" },
-      card("Доходы и расходы по месяцам", history.length
-        ? h("div", { class: "budget-chart" }, chart)
-        : h("div", { class: "budget-empty" }, h("p", {}, "Пока нет операций за последние 12 месяцев."),
-          editable ? btn("Добавить доход", () => entryDialog(null, "income")) : null),
-      h("dl", { class: "budget-pace" },
-        metric("В среднем в день", average == null ? "—" : money(Math.round(average)), latestDaily ? `Повседневные расходы · ${days} дн.` : null),
-        metric("Дневной лимит", plan.dailyLimit ? money(plan.dailyLimit) : "—",
-          plan.dailyLimit && average != null ? (average > plan.dailyLimit ? "Темп выше лимита" : "Темп в рамках лимита") : null,
-          plan.dailyLimit && average > plan.dailyLimit ? "budget-negative" : "")),
-      latestDaily ? h("p", { class: "hint" }, `Последний повседневный расход — ${fmtDate(latestDaily)}.`) : null),
-      freedomCard(result, editable)),
-    h("div", { class: "budget-columns" },
-      card("Расходы по категориям", progress(distribution, sum.expenses),
-        distribution.length ? h("p", { class: "hint" }, `Крупнейшая категория — ${distribution[0].category}.`) : null),
-      card("Доходы по категориям", progress(inflows, sum.income))),
-    sum.expenses ? h("div", { class: "budget-columns" },
-      sum.daily ? card("Повседневные расходы по дням недели", h("div", { class: "budget-chart" }, dailyChart)) : null,
-      card("Крупнейшие траты месяца", budgetTable(["Дата", "Категория", "Сумма"],
-        largest.map((row) => [fmtDate(row.date), row.category, money(row.amount)]), "Крупнейшие траты месяца"))) : null,
-    card("Отчёт по месяцам",
-      delta != null ? h("p", { class: "hint" }, `Расходы к предыдущему месяцу: ${delta > 0 ? "+" : ""}${fmtPct(delta)}.${partialCompare ? " Выбранный месяц ещё не завершён." : ""}`) : null,
-    history.length ? budgetTable(["Месяц", "Повседневные", "Крупные", "Доходы", "Трансферты", "Сальдо", "В портфель", "Остаток"],
-        rows.slice().reverse().map((row) => [fmtMonth(row.month), money(row.daily), money(row.large), money(row.income),
-          money(row.transfer), money(row.balance), money(row.portfolio), money(row.closing)]), "Доходы, расходы и остатки по месяцам") :
-        h("p", { class: "muted" }, "Месячный отчёт появится после добавления операций.")),
+    lifetimeCards(full),
+    h("div", { class: "budget-overview-grid" }, paceCard(full), freedomCard(result, editable)),
+    ...dashboardSections(full, { scope, selected: month, onScope, pickMonth, plots }),
+    largest.length ? card("Крупнейшие траты выбранного месяца", budgetTable(["Дата", "Категория", "Сумма"],
+      largest.map((row) => [fmtDate(row.date), row.category, money(row.amount)]), "Крупнейшие траты месяца")) : null,
     data.snapshots.length ? h("details", { class: "card budget-card" }, h("summary", {}, "История отчётов о средствах"),
       budgetTable(["Дата", "Наличные", "Счета", "Дебиторская", "Кредиторская", "Портфель", "Другие активы", "Чистые активы", "Действия"],
         data.snapshots.slice().sort((a, b) => b.date.localeCompare(a.date)).map((row) => [
@@ -720,7 +682,7 @@ function planView(data, result, editable) {
       changeBudget((draft) => {
         if (draft.plans[month]) throw new Error("На этот месяц уже задан план.");
         if (!draft.plans[prev]) throw new Error("План предыдущего месяца не найден.");
-        draft.plans[month] = structuredClone(draft.plans[prev]);
+        draft.plans[month] = { ...structuredClone(draft.plans[prev]), note: "" };
       });
       showMessage("План предыдущего месяца скопирован.", "#budget-view-plan");
     } catch (error) { showMessage(error.message, "#budget-feedback"); }
@@ -739,7 +701,7 @@ function planView(data, result, editable) {
       h("div", { class: "toolbar" }, editable ? btn("Добавить лимит", () => limitDialog()) : null,
         editable ? btn("Подставить средние траты", fillFromHistory) : null,
         editable && !data.plans[month] && data.plans[prev] ? btn("Взять план прошлого месяца", copy) : null,
-        editable ? btn("Дневной лимит и начальный остаток", () => settingsDialog(data, plan)) : null),
+        editable ? btn("Параметры месяца", () => settingsDialog(data, plan)) : null),
       h("p", { class: "hint" }, `По категориям с лимитом — ${money(spent)} из ${money(planned)}. Вне лимитов — ${money(sum.expenses - spent)}.`),
       plan.limits.length ? budgetTable(["Категория", "Группа", "Лимит", "Факт", "Осталось", ...(editable ? ["Действия"] : [])],
         plan.limits.map((limit) => {
@@ -775,13 +737,15 @@ function planView(data, result, editable) {
 function switchExample() {
   if (example) {
     example = null;
-    month = ownMonth;
+    ({ month, view, scope } = ownSelection);
+    ownSelection = null;
     draw("#budget-example");
   } else {
-    ownMonth = month;
+    ownSelection = { month, view, scope };
     month = addMonths(localDate().slice(0, 7), -1);
     example = sampleBudget(month);
     view = "overview";
+    scope = "all";
     draw("#budget-example");
   }
 }
@@ -824,7 +788,7 @@ function draw(focus = null) {
     h("div", { class: "budget-tabs", role: "group", "aria-label": "Разделы бюджета" },
       views.map(([key, label]) => btn(label, () => { view = key; draw(`#budget-view-${key}`); },
         { id: `budget-view-${key}`, "aria-pressed": String(view === key) }))),
-    view === "overview" ? overview(data, result, editable, plots) :
+    view === "overview" ? overview(data, deposits, result, editable, plots, today) :
       view === "operations" ? journal(data, result, deposits, editable) : planView(data, result, editable));
   if (window.Chart) for (const plot of plots) plot();
   if (focus) $(focus)?.focus({ preventScroll: true });

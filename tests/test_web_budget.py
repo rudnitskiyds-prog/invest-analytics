@@ -54,24 +54,24 @@ def test_journal_transfer_and_sample_keep_correct_balances(demo):
     page.locator("#budget-deposit-amount").fill("100")
     page.get_by_role("button", name="Сохранить", exact=True).click()
     expect(table.locator("tbody tr")).to_have_count(5)
-    expect(page.locator(".budget-summary")).to_contain_text("500 ₽")
-    expect(page.locator(".budget-summary")).to_contain_text("400,25 ₽")
+    expect(page.get_by_label("Итоги месяца", exact=True)).to_contain_text("500 ₽")
+    expect(page.get_by_label("Итоги месяца", exact=True)).to_contain_text("400,25 ₽")
 
     page.get_by_role("button", name="В портфель ✓").click()
     page.locator("#budget-deposit-amount").fill("150")
     page.get_by_role("button", name="Сохранить", exact=True).click()
     expect(table.locator("tbody tr")).to_have_count(5)
-    expect(page.locator(".budget-summary")).to_contain_text("450 ₽")
+    expect(page.get_by_label("Итоги месяца", exact=True)).to_contain_text("450 ₽")
     stored = page.evaluate("() => JSON.parse(localStorage.getItem('finserv.portfolio.v1')).transactions")
     assert len(stored) == 1 and stored[0]["amount"] == 150 and stored[0]["type"] == "DEPOSIT"
     page.reload()
-    expect(page.locator(".budget-summary")).to_contain_text("450 ₽")
+    expect(page.get_by_label("Итоги месяца", exact=True)).to_contain_text("450 ₽")
 
     page.get_by_role("button", name="Пример заполнения").click()
     expect(page.get_by_text("Учебный пример.", exact=False)).to_be_visible()
     expect(page.locator("#budget-coefficient .budget-quotient")).not_to_have_text("—")
     page.get_by_role("button", name="Закрыть пример").click()
-    expect(page.locator(".budget-summary")).to_contain_text("450 ₽")
+    expect(page.get_by_label("Итоги месяца", exact=True)).to_contain_text("450 ₽")
     assert page.evaluate("() => JSON.parse(localStorage.getItem('finserv.budget.v1')).entries.length") == 4
     demo.check_clean()
 
@@ -144,7 +144,7 @@ def test_plan_and_imputed_rent_in_coefficient(demo):
     page.get_by_role("button", name="Сохранить", exact=True).click()
     expect(page.locator("#budget-coefficient .budget-quotient")).to_contain_text("2,43")
     expect(page.locator("#budget-coefficient")).to_contain_text("Предварительно")
-    expect(page.locator(".budget-summary")).to_contain_text("2\xa0500 ₽")
+    expect(page.get_by_label("Итоги месяца", exact=True)).to_contain_text("2\xa0500 ₽")
     demo.check_clean()
 
 
@@ -181,4 +181,50 @@ def test_recurring_expense_requires_booking(demo):
     page.get_by_role("button", name="План", exact=True).click()
     expect(payments).to_contain_text("Записан")
     expect(page.get_by_role("button", name="Записать расход")).to_have_count(0)
+    demo.check_clean()
+
+
+def test_dashboard_shows_workbook_charts_and_full_monthly_statement(demo):
+    page = _open(demo)
+    page.get_by_role("button", name="Пример заполнения").click()
+    expect(page.get_by_role("heading", name="Темп повседневных расходов")).to_be_visible()
+    expect(page.locator(".budget-lifetime")).to_contain_text("Всего потрачено")
+    expect(page.locator(".budget-lifetime")).to_contain_text("Всего заработано")
+    ledger = page.get_by_role("table", name="Итоговая таблица по месяцам")
+    assert ledger.locator("thead th").all_inner_texts() == [
+        "Месяц", "Повседневные", "В день", "Крупные", "Поступления", "Чистый доход", "Совокупный расход", "ДЗ / КЗ",
+        "В портфель", "Сальдо", "На начало", "На конец", "Комментарий",
+    ]
+    expect(ledger.locator("tbody tr")).to_have_count(18)
+    expect(ledger.locator("tbody tr").first).to_contain_text("ДЗ")
+    canvas = page.locator("#budget-root canvas")
+    expect(canvas).to_have_count(6)
+    assert canvas.evaluate_all("(els) => els.map(el => Chart.getChart(el).config.type)") == [
+        "bar", "line", "bar", "bar", "doughnut", "doughnut",
+    ]
+    assert canvas.first.evaluate("(el) => Chart.getChart(el).options.scales.y.stacked")
+    assert canvas.nth(1).evaluate("(el) => Chart.getChart(el).data.datasets.every(s => s.fill === 'origin')")
+    assert canvas.nth(3).evaluate("(el) => Chart.getChart(el).options.indexAxis") == "y"
+    weekday = page.get_by_role("table", name="Распределение доходов по дням недели")
+    expect(weekday.locator("tbody tr")).to_have_count(7)
+    expect(weekday).to_contain_text("К повседневным расходам")
+
+    page.get_by_role("button", name="12 месяцев", exact=True).click()
+    assert canvas.first.evaluate("(el) => Chart.getChart(el).data.labels.length") == 12
+    page.get_by_role("button", name="Выбранный месяц", exact=True).click()
+    assert canvas.first.evaluate("(el) => Chart.getChart(el).data.labels.length") == 1
+    expect(ledger.locator("tbody tr")).to_have_count(18)
+    expect(page.locator("#budget-root")).not_to_contain_text("эмансипации")
+    expect(page.locator("#budget-root")).not_to_contain_text("унитаз")
+    demo.check_clean()
+
+
+def test_dashboard_month_note_is_saved_with_plan(demo):
+    page = _open(demo)
+    page.get_by_role("button", name="План", exact=True).click()
+    page.get_by_role("button", name="Параметры месяца", exact=True).click()
+    page.locator("#budget-month-note").fill("Сверены счета и расходы")
+    page.get_by_role("button", name="Сохранить", exact=True).click()
+    page.get_by_role("button", name="Обзор", exact=True).click()
+    expect(page.get_by_role("table", name="Итоговая таблица по месяцам")).to_contain_text("Сверены счета и расходы")
     demo.check_clean()

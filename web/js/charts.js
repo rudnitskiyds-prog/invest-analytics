@@ -156,10 +156,10 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
         label: s.name,
         data: labels.map((d) => (m.has(d) ? m.get(d) : null)),
         borderColor: color,
-        backgroundColor: color,
+        backgroundColor: fill && /^#[0-9a-f]{6}$/i.test(color) ? `${color}33` : color,
         borderWidth: 2,
         borderDash: s.bench ? [6, 4] : [],
-        pointRadius: 0,
+        pointRadius: labels.length === 1 ? 4 : 0,
         pointHoverRadius: 3,
         pointHitRadius: 4,
         spanGaps: true,
@@ -195,6 +195,7 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
       },
       y: {
         type: log ? "logarithmic" : "linear",
+        beginAtZero: fill && !log,
         title: axisTitle(yTitle, t),
         grid: { color: t.grid },
         border: { display: false },
@@ -223,7 +224,8 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
  * labels — подписи оси X. Один ряд задаётся name и values, несколько — series с name, values и color.
  * muted — индексы столбцов приглушённого цвета (например, будущие купоны).
  */
-export function barChart(canvas, { labels, values, name, series = null, yTitle, xTitle = "", yFormat = "num", muted = [] }) {
+export function barChart(canvas, { labels, values, name, series = null, yTitle, xTitle = "", yFormat = "num", muted = [],
+  stacked = false, horizontal = false }) {
   const fmt = Y_FORMATS[yFormat];
   const mutedSet = new Set(muted);
   return renderChart(canvas, () => {
@@ -243,19 +245,24 @@ export function barChart(canvas, { labels, values, name, series = null, yTitle, 
     const narrow = window.innerWidth < 600;
     if (series) htmlLegend(canvas, narrow ? datasets : []);
     const opts = baseOptions({ legend: !!series && !narrow });
+    const categoryAxis = horizontal ? "y" : "x";
+    const valueAxis = horizontal ? "x" : "y";
+    opts.indexAxis = categoryAxis;
     opts.plugins.tooltip.callbacks = {
       title: (items) => String(items[0]?.label ?? ""),
-      label: (it) => ` ${it.dataset.label}: ${fmt.tip(it.parsed.y)}${mutedSet.has(it.dataIndex) ? " (ожидается)" : ""}`,
+      label: (it) => ` ${it.dataset.label}: ${fmt.tip(it.parsed[valueAxis])}${mutedSet.has(it.dataIndex) ? " (ожидается)" : ""}`,
     };
     opts.scales = {
-      x: {
+      [categoryAxis]: {
         title: axisTitle(xTitle, t),
+        stacked,
         grid: { display: false },
         border: { color: t.grid },
-        ticks: { color: t.muted, autoSkip: true, maxTicksLimit: xTickLimit(14), maxRotation: 0, minRotation: 0 },
+        ticks: { color: t.muted, autoSkip: !horizontal, maxTicksLimit: xTickLimit(14), maxRotation: 0, minRotation: 0 },
       },
-      y: {
+      [valueAxis]: {
         title: axisTitle(yTitle, t),
+        stacked,
         grid: { color: t.grid },
         border: { display: false },
         beginAtZero: true,
