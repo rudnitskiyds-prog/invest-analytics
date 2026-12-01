@@ -207,6 +207,24 @@ def _history(secid: str, q: dict) -> dict:
             "history.cursor": block(["INDEX", "TOTAL", "PAGESIZE"], [(start, len(df), PAGE_HISTORY)])}
 
 
+def _bond_history_all_boards(secid: str, q: dict) -> dict:
+    """История облигации по всем режимам (/history/engines/stock/markets/bonds/securities/{id}): полная цена в «Моём портфеле».
+    Строки основного режима; CLOSE и LEGALCLOSEPRICE — закрытие, ACCINT — синтетический НКД (как у board-истории), номинал 1000 ₽."""
+    df = _window(ohlc(secid), q)
+    start = int(q.get("start") or 0)
+    part = df.iloc[start:start + PAGE_HISTORY]
+    board = SECURITIES[secid]["board"]
+    data = {"TRADEDATE": None, "BOARDID": board, "CLOSE": None, "LEGALCLOSEPRICE": None, "ACCINT": None,
+            "FACEVALUE": 1000, "FACEUNIT": "SUR", "CURRENCYID": "SUR", "SECID": secid}
+    cols = (q.get("history.columns") or "SECID,TRADEDATE,BOARDID,CLOSE,LEGALCLOSEPRICE,ACCINT,FACEVALUE,FACEUNIT,CURRENCYID").split(",")
+    rows = []
+    for d, r in part.iterrows():
+        row = {**data, "TRADEDATE": d.date().isoformat(), "CLOSE": r.close, "LEGALCLOSEPRICE": r.close, "ACCINT": d.day / 2}
+        rows.append(tuple(row.get(c) for c in cols))
+    return {"history": block(cols, rows),
+            "history.cursor": block(["INDEX", "TOTAL", "PAGESIZE"], [(start, len(df), PAGE_HISTORY)])}
+
+
 def _bondization(secid: str, q: dict) -> dict:
     dates = pd.date_range("2021-11-17", "2041-05-15", freq="182D").union(pd.DatetimeIndex(["2041-05-15"]))
     rows = [(secid, d.date().isoformat(), 35.4, 35.4, 7.1) for d in dates]
@@ -262,6 +280,9 @@ def respond(url: str):
     m = re.fullmatch(r"/iss/history/engines/stock/markets/bonds/boards/[^/]+/securities/([^/]+)\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, _history(m.group(1), q)
+    m = re.fullmatch(r"/iss/history/engines/stock/markets/bonds/securities/([^/]+)\.json", path)
+    if m and m.group(1) in SECURITIES and SECURITIES[m.group(1)]["cls"] == "bond":
+        return 200, _bond_history_all_boards(m.group(1), q)
     m = re.fullmatch(r"/iss/securities/([^/]+)/dividends\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, {"dividends": block(["secid", "registryclosedate", "value", "currencyid"], [])}

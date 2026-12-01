@@ -36,6 +36,7 @@ const addMonths = (d, n) => {
 };
 const monthOf = (d) => d.slice(0, 7);
 /** Предыдущий рабочий день (пн–пт): последний день покупки под дивиденды при exDate = следующий рабочий день. */
+const nextWeekday = (d) => { let x = addDays(d, 1); while ([0, 6].includes(new Date(x + 'T00:00:00Z').getUTCDay())) x = addDays(x, 1); return x; };
 const prevWeekday = (d) => { let x = addDays(d, -1); while ([0, 6].includes(new Date(x + 'T00:00:00Z').getUTCDay())) x = addDays(x, -1); return x; };
 const cmpTx = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id ?? 0) - (b.id ?? 0));
 const sum = (a, f = (x) => x) => a.reduce((s, x) => s + (Number(f(x)) || 0), 0);
@@ -97,7 +98,7 @@ const marketClass = (cls) => (cls === 'share' || cls === 'bond' || cls === 'fund
  * opts: base — каталог public/data, fetchImpl, today (ISO), benchmarks — ключи рядов (по умолчанию бенчмарки
  * портфелей + MCFTR + IMOEX).
  * -> {today, start, quotes: {SECID: {price, prev, change, changePct, name, kind, board, market, faceValue, currency, lot}},
- *     prices: Frame (руб./бумага, облигации — без НКД), bench: {KEY: Series}, coupons: {SECID: [{date, value, rate}]},
+ *     prices: Frame (руб./бумага; облигации — полная цена с НКД на дату, quotes.priceHistoryRubFull), bench: {KEY: Series}, coupons: {SECID: [{date, value, rate}]},
  *     bonds: {SECID: {amortizations, offers, matDate, offerDate}}, dividends: {SECID: [loadDividends]},
  *     meta: {SECID: {class, sector, issuer, name, isin, board, ofz?, fundClass?, manager?}}, warnings: [{key, message}]}
  */
@@ -125,17 +126,21 @@ export async function loadMarket(book, { base, fetchImpl, today, benchmarks } = 
   const bondIds = secids.filter((s) => info[s]?.cls === 'bond');
   const divIds = secids.filter((s) => info[s] && info[s].cls !== 'bond');
 
+  const bzP = D.mapLimit(bondIds, 3, (s) => S.loadCoupons(s, { fetchImpl }).catch((e) => { warn(s, `${s}: не загрузились купоны и погашения (${e.message}).`); return null; }));
   const [hist, bz, divs, files, benchArr] = await Promise.all([
     D.mapLimit(secids, 3, async (s) => {
       try {
-        const f = await Q.priceHistoryRub([s], start, today, { fetchImpl });
+        // полная цена: облигации — с НКД на дату (методика «Моего портфеля»; совпадает с текущей оценкой в overview)
+        const k = bondIds.indexOf(s);
+        const cp = k >= 0 ? (await bzP)[k] : null;
+        const f = await Q.priceHistoryRubFull([s], start, today, { fetchImpl, coupons: cp ? { [s]: cp.coupons } : {} });
         const v = f.cols[s] || [];
         const dates = [], values = [];
         f.dates.forEach((d, i) => { if (Number.isFinite(v[i])) { dates.push(d); values.push(v[i]); } });
         return dates.length ? { dates, values } : null;
       } catch (e) { warn(s, `${s}: не загрузилась история цен (${e.message}) — бумага не входит в динамику.`); return null; }
     }),
-    D.mapLimit(bondIds, 3, (s) => S.loadCoupons(s, { fetchImpl }).catch((e) => { warn(s, `${s}: не загрузились купоны и погашения (${e.message}).`); return null; })),
+    bzP,
     Promise.all(divIds.map((s) => S.loadDividends(s, { base, fetchImpl }).catch(() => []))),
     filesP, benchP,
   ]);
@@ -164,22 +169,31 @@ export async function loadMarket(book, { base, fetchImpl, today, benchmarks } = 
     let price = q && Number.isFinite(q.price) ? q.price : null;
     if (price == null && h) {
       price = h.values[h.values.length - 1];
-      if (held.has(s)) warn(s, `${s}: нет текущей котировки — взята последняя цена закрытия ${h.dates[h.dates.length - 1]}${cls === 'bond' ? ' (без НКД)' : ''}.`);
+      if (held.has(s)) warn(s, `${s}: нет текущей котировки — взята последняя цена закрытия ${h.dates[h.dates.length - 1]}${cls === 'bond' ? ' (с НКД)' : ''}.`);
     } else if (price == null && held.has(s)) {
       warn(s, `${s}: нет цены — бумага не входит в стоимость портфеля.`);
     }
-    // изменение за день: с прошлого закрытия (по свечам); в неторговый день — 0
+    // ACCRUEDINT в котировке ISS — на дату расчётов (T+1): накануне купона он уже 0, хотя купон получит держатель на сегодня;
+    // такой купон добавляется к цене (как НКД в истории ACCINT), чтобы оценка совпадала с рядом стоимости
+    let couponDue = null;
+    if (cls === 'bond' && price != null && coupons[s]) {
+      const settle = nextWeekday(today);
+      const cp = coupons[s].find((x) => x.date > today && x.date <= settle && x.value != null);
+      if (cp && q && Number.isFinite(q.price)) { couponDue = cp.value; price += cp.value; }
+    }
+    // изменение за день: с прошлого закрытия
     let change = null;
     if (h && price != null) {
       const n = h.dates.length, lastD = h.dates[n - 1];
-      if (lastD === today && n > 1) change = cls === 'bond' ? h.values[n - 1] - h.values[n - 2] : price - h.values[n - 2];
-      else if (lastD < today) change = cls === 'bond' ? 0 : price - h.values[n - 1];
+      // история — полная цена (облигации с НКД), как и текущая котировка
+      if (lastD === today && n > 1) change = price - h.values[n - 2];
+      else if (lastD < today) change = price - h.values[n - 1];
     }
     const prev = change != null && price != null ? price - change : null;
     const tsr = shares.get(s), te = etfs.get(s), fr = funds.get(s), bf = bondsFile.get(s);
     const name = q?.name || inf?.shortName || tsr?.name || te?.name || s;
     quotes[s] = { price, prev, change, changePct: prev ? change / prev : null, name, kind: inf?.cls || null, board: q?.board || inf?.board || null,
-      market: q?.market || inf?.market || null, faceValue: inf?.faceValue ?? bf?.facevalue ?? null, currency: q?.currency || inf?.currency || 'RUB', lot: q?.lot ?? 1 };
+      market: q?.market || inf?.market || null, couponDue, faceValue: inf?.faceValue ?? bf?.facevalue ?? null, currency: q?.currency || inf?.currency || 'RUB', lot: q?.lot ?? 1 };
     const m = { class: cls, name, isin: inf?.isin || null, board: quotes[s].board, sector: null, issuer: null };
     if (cls === 'share') {
       m.sector = tsr?.sector ? SECTOR_LABELS[tsr.sector] || tsr.sector : null;
