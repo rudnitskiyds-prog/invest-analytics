@@ -15,7 +15,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 55      # Сбор 25 + Рейтинги 15 + Портфели 10 + подготовка и сохранение
+    timeout-minutes: 130     # Сбор 25 + Рейтинги 15 + Портфели 10 + фонды (ЦБ, СЧА, ПИФ, TD/TE) 55 + сохранение
     steps:
       - uses: actions/checkout@v4
 
@@ -25,7 +25,7 @@ jobs:
           cache: pip
 
       - name: Зависимости
-        run: pip install pandas numpy requests
+        run: pip install pandas numpy requests openpyxl
 
       - name: Проверка доступа к источникам
         continue-on-error: true
@@ -137,6 +137,38 @@ jobs:
         if: success() || failure()
         timeout-minutes: 10      # бюджет сборщика — до 100 с на каждый из трёх агрегаторов
         run: python -m scripts.collect_data --only deposits
+
+      - name: Витрина ПИФ Банка России
+        # public/data/cbr_funds.json: тип фонда, стратегия по ПДУ, вознаграждения, доходность пая (файл ЦБ
+        # обновляется ежемесячно; тот же выпуск — файл не меняется). Сбой не трогает прежний файл
+        if: success() || failure()
+        timeout-minutes: 5
+        run: python -m scripts.import_cbr_funds
+
+      - name: СЧА биржевых фондов
+        # public/data/fund_aum.json: CAPITALIZATION из истории iNAV (ISS, борд INAV)
+        if: success() || failure()
+        timeout-minutes: 10
+        run: python -m scripts.collect_fund_aum
+
+      - name: Биржевые ПИФ без рейтинга
+        # public/data/zpif_stats.json: ЗПИФ/ОПИФ из витрины ЦБ с торгами на бирже — коэффициенты по ценам ISS (от 12 мес.)
+        if: success() || failure()
+        timeout-minutes: 30
+        run: python -m scripts.collect_zpif_stats
+
+      - name: Стоимость пая и СЧА с сайтов УК
+        # public/data/uk_nav.json: раскрытие на сайтах Первой, ВИМ, Альфа-Капитала, Т-Капитала, ДОХОДЪ (паузы ≥ 1,2 с);
+        # история копится от запуска к запуску; сбой УК не затирает прежние данные
+        if: success() || failure()
+        timeout-minutes: 20
+        run: python -m scripts.collect_uk_nav
+
+      - name: TD и TE индексных фондов
+        # public/data/fund_tracking.json: iNAV за основную сессию против индекса (fund_benchmarks.json)
+        if: success() || failure()
+        timeout-minutes: 10
+        run: python -m scripts.collect_fund_tracking
 
       - name: Сохранить изменения
         if: always()          # уже записанные файлы (ЦБ, status.json) коммитим и при сбое/таймауте сбора и рейтингов
