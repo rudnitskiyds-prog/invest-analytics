@@ -106,7 +106,6 @@ function stocks(stats, shares, fund) {
   const ti = byTicker(shares);
   const fd = fund && fund.data && typeof fund.data === 'object' ? fund.data : {};
   // все акции T-Invest и все акции из рейтинга: бумага без 36 мес. истории остаётся с пустыми коэффициентами
-  const cb = new Map(((cbr && cbr.funds) || []).filter((c) => c && c.isin).map((c) => [c.isin, c]));
   const ids = [...new Set([...st.keys(), ...ti.keys()])];
   return ids.map((secid) => {
     const t = ti.get(secid);
