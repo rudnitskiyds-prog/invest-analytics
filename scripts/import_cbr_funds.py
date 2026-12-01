@@ -77,6 +77,11 @@ def main(argv: list[str]) -> int:
     if len(data["funds"]) < 100:  # защита от неожиданного формата: рабочий файл не затираем
         print(f"ОШИБКА: найдено только {len(data['funds'])} фондов — формат файла изменился?", file=sys.stderr)
         return 1
+    if OUT.exists():  # тот же выпуск витрины — файл не трогаем (ежедневный запуск без лишних коммитов)
+        old = json.loads(OUT.read_text(encoding="utf-8"))
+        if old.get("as_of") == data["as_of"] and old.get("funds") == data["funds"]:
+            print(f"витрина на {data['as_of']} не изменилась")
+            return 0
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"фондов: {len(data['funds'])}, на дату {data['as_of']}")
     return 0

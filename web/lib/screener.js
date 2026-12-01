@@ -147,7 +147,8 @@ function cbrCategory(c) {
   return 'Квазииндексный';
 }
 
-function funds(stats, etfs, rus, trk, bench, cbr) {
+function funds(stats, etfs, rus, trk, bench, cbr, aumf) {
+  const aum = (aumf && aumf.funds) || {}; // СЧА биржевых фондов из ISS (iNAV CAPITALIZATION) — приоритетнее RusETFs
   const st = statsOf(stats, 'fund');
   // TD/TE индексных фондов (fund_tracking.json) и категории (fund_benchmarks.json)
   const tr = new Map(((trk && trk.funds) || []).filter((f) => f && f.ticker).map((f) => [f.ticker, f]));
@@ -180,7 +181,7 @@ function funds(stats, etfs, rus, trk, bench, cbr) {
           // фонды денежного рынка следуют за индикатором (RUSFAR и т. п.) — пассивные, но не индексные
           : /репо|денежн|ликвидност/i.test(`${r.asset_class || ''} ${r.asset_subclass || ''} ${r.name || ''}`) ? 'Пассивный'
             : MANUAL[secid] || (MANUAL_RE.test((t && t.name) || r.name || (st.get(secid) || {}).name || '') ? 'Активный' : null)),
-      commission: pct(num(fee) !== null ? fee : c && c.fee_max_pct), aum_rub: num(r.aum_rub),
+      commission: pct(num(fee) !== null ? fee : c && c.fee_max_pct), aum_rub: num((aum[secid] || {}).aum_rub) ?? num(r.aum_rub),
       td_1y: num(p1.td_ann), te_1y: num(p1.te_ann),
       ...risk(st.get(secid)),
     };
@@ -225,9 +226,9 @@ export async function loadScreener(kind, { base, fetchImpl } = {}) {
     return { updated: (f && f.updated) || null, source: 'ISS MOEX', columns, rows: bonds(f) };
   }
   const names = kind === 'stocks' ? ['symbol_stats', 'tinvest_shares', 'fundamentals']
-    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks', 'cbr_funds'];
-  const [stats, a, b, c, d, e] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
-  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d, e);
+    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks', 'cbr_funds', 'fund_aum'];
+  const [stats, a, b, c, d, e, g] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
+  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d, e, g);
   const source = kind === 'stocks' ? 'ISS MOEX (расчёт FinServ), T-Invest API'
     : 'ISS MOEX (расчёт FinServ), Банк России (витрина ПИФ), RusETFs (rusetfs.com), T-Invest API';
   const updated = (stats && stats.updated) || (a && a.updated) || null;
