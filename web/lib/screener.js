@@ -168,7 +168,8 @@ export function normUk(name) {
   return UK_ALIAS[s.toLowerCase()] || s;
 }
 
-function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf) {
+function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
+  const un = (uknav && uknav.funds) || {}; // стоимость пая и СЧА с сайтов УК: СЧА и коэффициенты для ПИФ без биржевых данных
   // особые фонды (заблокированные активы, бывшие ОПИФ/БПИФ с иностранными активами) — по номеру правил ДУ
   const flags = (flagsf && flagsf.by_rules) || {};
   const special = (c) => (c && c.rules_no && flags[String(c.rules_no).slice(0, 4)] ? flags[String(c.rules_no).slice(0, 4)].label : null);
@@ -206,7 +207,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf) {
           // фонды денежного рынка следуют за индикатором (RUSFAR и т. п.) — пассивные, но не индексные
           : /репо|денежн|ликвидност/i.test(`${r.asset_class || ''} ${r.asset_subclass || ''} ${r.name || ''}`) ? 'Пассивный'
             : MANUAL[secid] || (MANUAL_RE.test((t && t.name) || r.name || (st.get(secid) || {}).name || '') ? 'Активный' : null)),
-      commission: pct(num(fee) !== null ? fee : c && c.fee_max_pct), aum_rub: num((aum[secid] || {}).aum_rub) ?? num(r.aum_rub),
+      commission: pct(num(fee) !== null ? fee : c && c.fee_max_pct), aum_rub: num((aum[secid] || {}).aum_rub) ?? num(r.aum_rub) ?? num((un[isin] || {}).aum_rub),
       td_1y: num(p1.td_ann), te_1y: num(p1.te_ann),
       ...risk(st.get(secid)),
     };
@@ -218,10 +219,10 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf) {
     rows.push({
       secid: c.isin || `ПДУ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true,
       issuer: normUk(c.uk), asset_class: c.category || null, special: special(c), fund_type: c.type, strategy: cbrCategory(c),
-      commission: pct(c.fee_max_pct), aum_rub: null, td_1y: null, te_1y: null,
+      commission: pct(c.fee_max_pct), aum_rub: num((un[c.isin] || {}).aum_rub), td_1y: null, te_1y: null,
       ret_1m: num(c.ret_1m), ret_3m: num(c.ret_3m), ret_6m_cbr: num(c.ret_6m), ret_12m: num(c.ret_12m),
       // торгуемые на бирже ПИФ без рейтинга: коэффициенты по ценам ISS от 12 мес. (zpif_stats.json), без score
-      ...risk(zp[c.isin]),
+      ...risk(zp[c.isin] || un[c.isin]),
     });
   }
   return rows;
@@ -253,11 +254,11 @@ export async function loadScreener(kind, { base, fetchImpl } = {}) {
     return { updated: (f && f.updated) || null, source: 'ISS MOEX', columns, rows: bonds(f) };
   }
   const names = kind === 'stocks' ? ['symbol_stats', 'tinvest_shares', 'fundamentals']
-    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks', 'cbr_funds', 'fund_aum', 'zpif_stats', 'fund_flags'];
-  const [stats, a, b, c, d, e, g, z, fl] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
-  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d, e, g, z, fl);
+    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks', 'cbr_funds', 'fund_aum', 'zpif_stats', 'fund_flags', 'uk_nav'];
+  const [stats, a, b, c, d, e, g, z, fl, un] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
+  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d, e, g, z, fl, un);
   const source = kind === 'stocks' ? 'ISS MOEX (расчёт FinServ), T-Invest API'
-    : 'ISS MOEX (расчёт FinServ), Банк России (витрина ПИФ), RusETFs (rusetfs.com), T-Invest API';
+    : 'ISS MOEX (расчёт FinServ), Банк России (витрина ПИФ), сайты управляющих компаний, RusETFs (rusetfs.com), T-Invest API';
   const updated = (stats && stats.updated) || (a && a.updated) || null;
   return { updated, source, columns, rows: sortRows(rows, 'secid', 'asc') };
 }

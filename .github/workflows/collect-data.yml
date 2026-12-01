@@ -15,7 +15,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 110     # Сбор 25 + Рейтинги 15 + Портфели 10 + фонды (ЦБ, СЧА, ПИФ, TD/TE) 55 + сохранение
+    timeout-minutes: 130     # Сбор 25 + Рейтинги 15 + Портфели 10 + фонды (ЦБ, СЧА, ПИФ, TD/TE) 55 + сохранение
     steps:
       - uses: actions/checkout@v4
 
@@ -156,6 +156,13 @@ jobs:
         if: success() || failure()
         timeout-minutes: 30
         run: python -m scripts.collect_zpif_stats
+
+      - name: Стоимость пая и СЧА с сайтов УК
+        # public/data/uk_nav.json: раскрытие на сайтах Первой, ВИМ, Альфа-Капитала, Т-Капитала, ДОХОДЪ (паузы ≥ 1,2 с);
+        # история копится от запуска к запуску; сбой УК не затирает прежние данные
+        if: success() || failure()
+        timeout-minutes: 20
+        run: python -m scripts.collect_uk_nav
 
       - name: TD и TE индексных фондов
         # public/data/fund_tracking.json: iNAV за основную сессию против индекса (fund_benchmarks.json)
