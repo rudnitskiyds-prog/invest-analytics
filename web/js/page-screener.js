@@ -104,7 +104,7 @@ export function colHint(key) {
 }
 
 /** Заголовок таблицы с сортировкой по клику (aria-sort на th, кнопка внутри — для клавиатуры). */
-export function sortableHead(cols, sort, onSort) {
+export function sortableHead(cols, sort, onSort, extra = null) {
   return h("thead", {}, h("tr", {}, cols.map((c) => {
     const num = c.type !== "text";
     const on = sort.key === c.key;
@@ -114,7 +114,7 @@ export function sortableHead(cols, sort, onSort) {
     },
     h("button", { type: "button", class: "th-sort", onclick: () => onSort(c.key, num) },
       c.label, h("span", { class: "th-arrow", "aria-hidden": "true" }, on ? (sort.dir === "asc" ? "▲" : "▼") : "")),
-    colHint(c.key));
+    colHint(c.key), extra ? extra(c) : null);
   })));
 }
 
@@ -178,11 +178,9 @@ async function render(kind) {
   }
   const { query } = parseHash();
   const has = new Set(data.columns.map((c) => c.key));
-  const filters = FILTERS[kind]
-    .map((f) => ({ ...f, key: f.keys.find((k) => has.has(k)) }))
-    .filter((f) => f.key);
+  const filters = []; // фильтры — в шапке колонок (как в Excel), см. openColFilter
   if (kind === "funds") registerFundUk(data.rows.map((r) => [r.secid, r.issuer])); // логотип УК у всех её фондов
-  st = { kind, data, filters, query, cols: loadCols(kind, data.columns), els: {} };
+  st = { kind, data, filters, query, cols: loadCols(kind, data.columns), els: {}, cf: {} };
   put(body,
     h("p", { class: "scr-meta muted" },
       `Данные на ${fmtDateTime(data.updated)} · источник: ${data.source || "—"}`),
@@ -247,6 +245,7 @@ function controls() {
 }
 
 function resetAll() {
+  st.cf = {};
   const keep = ["sort", "dir"];
   const drop = [...st.query.keys()].filter((k) => !keep.includes(k));
   setQ(Object.fromEntries(drop.map((k) => [k, null])));
@@ -325,7 +324,7 @@ function currentSort() {
 
 function selectedRows() {
   const sort = currentSort();
-  const rows = filterRows(st.data.rows, currentFilters());
+  const rows = applyColFilters(filterRows(st.data.rows, currentFilters()));
   return { rows: sort.key ? sortRows(rows, sort.key, sort.dir) : rows, sort };
 }
 
@@ -349,7 +348,7 @@ function renderResults() {
   };
   put(st.els.table, tableWrap(h("table", { class: "scr-table" },
     h("caption", { class: "sr-only" }, `${KINDS[st.kind]}: скринер`),
-    sortableHead(cols, sort, onSort),
+    sortableHead(cols, sort, onSort, colFilterBtn),
     h("tbody", {}, part.map((r) => h("tr", {
       class: "row-link",
       onclick: (e) => { if (!r.no_quotes && !e.target.closest("a, button")) location.hash = symbolHref(r.secid); },
@@ -359,7 +358,9 @@ function renderResults() {
           ? h("span", { class: "scr-ticker", title: "Фонд не торгуется на бирже: данные из витрины ПИФ Банка России" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid))
           : h("a", { href: symbolHref(r.secid), class: "scr-ticker" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid)))
       : h("td", { class: [c.type !== "text" ? "num" : "", c.type === "pct" && /cagr|ret|yield|ytd/.test(c.key) ? signClass(r[c.key]) : ""].filter(Boolean).join(" ") || null },
-        c.key === "strategy" && r.strategy
+        c.key === "special" && r.special
+          ? h("span", { class: "badge badge-rose", title: "Пометка по раскрытию УК и новостям о заблокированных фондах" }, r.special)
+          : c.key === "strategy" && r.strategy
           ? h("span", { class: `badge ${{ Индексный: "badge-brand", Активный: "badge-sand" }[r.strategy] || ""}`.trim(), title: STRATEGY_HINT[r.strategy] || null }, r.strategy)
           : c.key === "issuer" && r.issuer
           ? h("span", { class: "scr-issuer" }, assetBadge(r.secid, 20, "fund"), h("span", {}, r.issuer))   // логотип УК — бренд ETF
@@ -369,6 +370,122 @@ function renderResults() {
     h("span", { class: "muted" }, `Страница ${page} из ${pages}`),
     h("button", { type: "button", class: "btn btn-sm", disabled: page >= pages, onclick: () => setQ({ page: page + 1 }, { keepPage: true }) }, "Вперёд →"),
   ] : []);
+}
+
+// ---------------------------------------------------------------- фильтры в шапке колонок (как в Excel)
+
+const blank = (v) => v == null || v === "";
+const isPctCol = (c) => /^pct/.test(c.type);
+
+/** Применить фильтры колонок: текст — выбранные значения, числа — «от/до»; пустые — по флажку «(Пусто)». */
+function applyColFilters(rows) {
+  const fs = Object.entries(st.cf);
+  if (!fs.length) return rows;
+  return rows.filter((r) => fs.every(([k, f]) => {
+    const v = r[k];
+    if (blank(v)) return f.blanks;
+    if (f.vals) return f.vals.has(String(v));
+    if (isNum(f.min) && !(v >= f.min)) return false;
+    if (isNum(f.max) && !(v <= f.max)) return false;
+    return true;
+  }));
+}
+
+function colFilterBtn(c) {
+  const on = !!st.cf[c.key];
+  const btnEl = h("button", {
+    type: "button", class: `cf-btn${on ? " is-on" : ""}`, "aria-haspopup": "dialog",
+    "aria-label": `Фильтр: ${c.label}${on ? " (включён)" : ""}`, title: on ? "Фильтр включён" : "Фильтр",
+    onclick: (e) => { e.stopPropagation(); openColFilter(c, e.currentTarget); },
+  });
+  const b = btnEl;
+  b.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 3h12l-4.5 5.5V13l-3 1.5V8.5z" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+  return b;
+}
+
+let pop = null;
+function closePop() {
+  if (!pop) return;
+  pop.remove();
+  pop = null;
+  document.removeEventListener("pointerdown", outside, true);
+  document.removeEventListener("keydown", onEsc, true);
+}
+const outside = (e) => { if (pop && !pop.contains(e.target) && !e.target.closest(".cf-btn")) closePop(); };
+const onEsc = (e) => { if (e.key === "Escape") closePop(); };
+
+function openColFilter(c, btn) {
+  closePop();
+  const num = c.type !== "text";
+  const cur = st.cf[c.key] || null;
+  const all = st.data.rows.map((r) => r[c.key]);
+  const hasBlank = all.some(blank);
+  const sortBtns = h("div", { class: "cf-sort" },
+    h("button", { type: "button", class: "btn btn-sm", onclick: () => { closePop(); setQ({ sort: c.key, dir: "asc" }); } }, num ? "По возрастанию" : "А → Я"),
+    h("button", { type: "button", class: "btn btn-sm", onclick: () => { closePop(); setQ({ sort: c.key, dir: "desc" }); } }, num ? "По убыванию" : "Я → А"));
+  let body;
+  let read;
+  if (!num) {
+    const values = [...new Set(all.filter((v) => !blank(v)).map(String))].sort((a, b) => a.localeCompare(b, "ru"));
+    const checked = new Set(cur?.vals ? [...cur.vals] : values);
+    let blanks = cur ? cur.blanks : true;
+    const list = h("div", { class: "cf-list" });
+    const search = h("input", { type: "search", placeholder: "Поиск", autocomplete: "off", "aria-label": "Поиск значения", oninput: () => draw() });
+    const box = (label, on, change, cls = "") => h("label", { class: `cf-item ${cls}`.trim() },
+      h("input", { type: "checkbox", checked: on, onchange: (e) => change(e.target.checked) }), h("span", {}, label));
+    const draw = () => {
+      const qv = search.value.trim().toLowerCase();
+      const shown = values.filter((v) => !qv || v.toLowerCase().includes(qv));
+      const allOn = shown.every((v) => checked.has(v)) && (!hasBlank || blanks);
+      put(list,
+        box("(Выделить все)", allOn, (on) => { shown.forEach((v) => (on ? checked.add(v) : checked.delete(v))); if (hasBlank) blanks = on; draw(); }, "cf-all"),
+        shown.slice(0, 400).map((v) => box(v, checked.has(v), (on) => { if (on) checked.add(v); else checked.delete(v); draw(); })),
+        shown.length > 400 ? h("p", { class: "muted cf-more" }, `Ещё ${fmtNum(shown.length - 400)} — уточните поиск`) : null,
+        hasBlank ? box("(Пусто)", blanks, (on) => { blanks = on; draw(); }) : null);
+    };
+    draw();
+    body = [search, list];
+    read = () => (checked.size === values.length && (blanks || !hasBlank) ? null : { vals: new Set(checked), blanks });
+  } else {
+    const pct = isPctCol(c);
+    const k = pct ? 100 : 1;
+    const inp = (v, ph) => h("input", { type: "text", inputmode: "decimal", value: isNum(v) ? String(+(v * k).toFixed(4)).replace(".", ",") : "", placeholder: ph, "aria-label": `${c.label} ${ph}` });
+    const lo = inp(cur?.min, "от");
+    const hi = inp(cur?.max, "до");
+    const bl = h("input", { type: "checkbox", checked: cur ? cur.blanks : true });
+    body = [h("div", { class: "cf-range" }, lo, h("span", { "aria-hidden": "true" }, "–"), hi, pct ? h("span", { class: "muted" }, "%") : null),
+      hasBlank ? h("label", { class: "cf-item" }, bl, h("span", {}, "(Пусто) — показывать строки без значения")) : null];
+    read = () => {
+      const a = parseNum(lo.value);
+      const b = parseNum(hi.value);
+      const min = Number.isFinite(a) ? a / k : null;
+      const max = Number.isFinite(b) ? b / k : null;
+      const blanks = hasBlank ? bl.checked : true;
+      return min === null && max === null && blanks ? null : { min, max, blanks };
+    };
+  }
+  const apply = () => {
+    const f = read();
+    if (f) st.cf[c.key] = f;
+    else delete st.cf[c.key];
+    closePop();
+    setQ({});
+  };
+  pop = h("div", { class: "cf-pop card", role: "dialog", "aria-label": `Фильтр: ${c.label}` },
+    h("p", { class: "cf-title" }, c.label),
+    sortBtns, body,
+    h("div", { class: "cf-actions" },
+      h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: apply }, "Применить"),
+      h("button", { type: "button", class: "btn btn-sm", onclick: () => { delete st.cf[c.key]; closePop(); setQ({}); } }, "Очистить")));
+  document.body.append(pop);
+  const r = btn.getBoundingClientRect();
+  const w = Math.min(320, window.innerWidth - 24);
+  pop.style.width = `${w}px`;
+  pop.style.left = `${Math.max(12, Math.min(r.left + window.scrollX, window.scrollX + window.innerWidth - w - 12))}px`;
+  pop.style.top = `${r.bottom + window.scrollY + 6}px`;
+  pop.querySelector("input")?.focus();
+  document.addEventListener("pointerdown", outside, true);
+  document.addEventListener("keydown", onEsc, true);
 }
 
 function exportCsv() {
