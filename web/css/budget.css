@@ -14,8 +14,8 @@
 .budget-period p { margin: 3px 0 0; }
 .budget-picker { display: flex; gap: 8px; align-items: flex-end; }
 .budget-picker .field { min-width: 0; margin: 0; }
-.budget-picker button { min-width: 40px; min-height: 42px; font-size: 19px; line-height: 1; }
-.budget-picker input[type="month"] { min-height: 42px; }
+.budget-picker button { min-width: 44px; min-height: 44px; font-size: 19px; line-height: 1; }
+.budget-picker input[type="month"] { min-height: 44px; }
 .budget-feedback { margin: 0; color: var(--text-muted); }
 .budget-feedback:empty { display: none; }
 .budget-summary {

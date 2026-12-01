@@ -930,3 +930,13 @@ table .btn, table .btn-sm, .budget-row-actions .btn, .budget-row-actions button 
 .comp-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; }
 .comp-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .comp-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+/* Единые поля: input и select одной высоты, радиуса и вида (в таблицах — компактные) */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="button"], [type="submit"]), select):not(.pf-table *) {
+  height: 44px; min-height: 44px; padding-top: 0; padding-bottom: 0; border-radius: var(--radius-sm);
+}
+select:not(.pf-table *) {
+  appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%2355646E' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+}
+.idx-sort-btn { min-height: 44px; }
