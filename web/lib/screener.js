@@ -46,6 +46,7 @@ export const COLUMNS = {
     { key: 'strategy', label: 'Стратегия', type: 'text', group: 'Фонд' },
     { key: 'commission', label: 'Комиссия, % год.', type: 'pct', group: 'Фонд' },
     { key: 'aum_rub', label: 'СЧА', type: 'rub', group: 'Фонд' },
+    { key: 'bench_doc', label: 'Бенчмарк', type: 'text', group: 'Фонд' },
     { key: 'td_1y', label: 'TD за год', type: 'pct', group: 'Фонд' },
     { key: 'te_1y', label: 'TE за год', type: 'pct', group: 'Фонд' },
     // доходность подряд: пай за 1/3/6/12 мес. (витрина ЦБ), затем годовая CAGR и риск (ISS)
@@ -54,7 +55,6 @@ export const COLUMNS = {
     { key: 'ret_6m_cbr', label: 'Доходность пая за 6 мес. (ЦБ)', type: 'pct', group: 'Доходность' },
     { key: 'ret_12m', label: 'Доходность пая за 12 мес. (ЦБ)', type: 'pct', group: 'Доходность' },
     ...RISK,
-    { key: 'bench_doc', label: 'Бенчмарк по документам', type: 'text', group: 'Фонд' },
     { key: 'special', label: 'Примечания', type: 'text', group: 'Фонд' },
   ],
   bonds: [
@@ -226,7 +226,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
   for (const c of (cbr && cbr.funds) || []) {
     if (!c || c.status !== 'Сформирован' || (c.isin && seen.has(c.isin))) continue;
     rows.push({
-      secid: c.isin || `ПДУ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true, bench_doc: benchText(c),
+      secid: c.isin || `№ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true, bench_doc: benchText(c),
       issuer: normUk(c.uk), asset_class: c.category || null, special: special(c), fund_type: c.type, strategy: cbrCategory(c),
       commission: pct(c.fee_max_pct), aum_rub: num((un[c.isin] || {}).aum_rub), td_1y: null, te_1y: null,
       ret_1m: num(c.ret_1m), ret_3m: num(c.ret_3m), ret_6m_cbr: num(c.ret_6m), ret_12m: num(c.ret_12m),
