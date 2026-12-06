@@ -146,8 +146,33 @@ let reopenPicker = null;   // после смены выбора меню ост
 
 registerFacts("/my", () => facts);
 
+/** Карточки показателей в одном ряду: названия в две строки у одних и в одну у других сбивали уровень значений —
+ * выравниваем высоту названия по самому высокому в ряду. */
+function alignKpis() {
+  const root = $("#my-root");
+  if (!root) return;
+  root.querySelectorAll(".kpis").forEach((row) => {
+    const names = [...row.querySelectorAll(":scope > .kpi > .kpi-name")];
+    names.forEach((n) => { n.style.minHeight = ""; });
+    const byTop = new Map();
+    names.forEach((n) => {
+      const k = Math.round(n.closest(".kpi").getBoundingClientRect().top);
+      (byTop.get(k) || byTop.set(k, []).get(k)).push(n);
+    });
+    byTop.forEach((g) => {
+      const hMax = Math.max(...g.map((n) => n.getBoundingClientRect().height));
+      g.forEach((n) => { n.style.minHeight = `${hMax}px`; });
+    });
+  });
+}
+
 export function init() {
   store.subscribe(() => { if (isShown() && !isExample()) draw(); });
+  let raf = 0;
+  const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(alignKpis); };
+  const root = $("#my-root");
+  if (root) new MutationObserver(schedule).observe(root, { childList: true, subtree: true });
+  window.addEventListener("resize", schedule);
 }
 const isShown = () => !$("#panel-my")?.hidden;
 const isExample = () => parseHash().query.get("example") === "1";
