@@ -412,6 +412,7 @@ function closePop() {
   document.removeEventListener("pointerdown", outside, true);
   document.removeEventListener("keydown", onEsc, true);
 }
+window.addEventListener("hashchange", () => closePop());   // окно фильтра не остаётся на другой странице
 const outside = (e) => { if (pop && !pop.contains(e.target) && !e.target.closest(".cf-btn")) closePop(); };
 const onEsc = (e) => { if (e.key === "Escape") closePop(); };
 
