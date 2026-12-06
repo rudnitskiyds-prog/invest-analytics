@@ -319,6 +319,7 @@ function currentFilters() {
 
 function currentSort() {
   const key = q("sort");
+  if (!key && st.kind === "funds") return { key: "aum_rub", dir: "desc" };   // фонды по умолчанию — от большего СЧА к меньшему
   return { key: st.data.columns.some((c) => c.key === key) ? key : null, dir: q("dir") === "asc" ? "asc" : "desc" };
 }
 
@@ -411,6 +412,7 @@ function closePop() {
   document.removeEventListener("pointerdown", outside, true);
   document.removeEventListener("keydown", onEsc, true);
 }
+window.addEventListener("hashchange", () => closePop());   // окно фильтра не остаётся на другой странице
 const outside = (e) => { if (pop && !pop.contains(e.target) && !e.target.closest(".cf-btn")) closePop(); };
 const onEsc = (e) => { if (e.key === "Escape") closePop(); };
 
@@ -432,7 +434,7 @@ function openColFilter(c, btn) {
     const list = h("div", { class: "cf-list" });
     const search = h("input", { type: "search", placeholder: "Поиск", autocomplete: "off", "aria-label": "Поиск значения", oninput: () => draw() });
     const box = (label, on, change, cls = "") => h("label", { class: `cf-item ${cls}`.trim() },
-      h("input", { type: "checkbox", checked: on, onchange: (e) => change(e.target.checked) }), h("span", {}, label));
+      h("input", { type: "checkbox", checked: on, onchange: (e) => change(e.target.checked) }), h("span", { title: label }, label));
     const draw = () => {
       const qv = search.value.trim().toLowerCase();
       const shown = values.filter((v) => !qv || v.toLowerCase().includes(qv));

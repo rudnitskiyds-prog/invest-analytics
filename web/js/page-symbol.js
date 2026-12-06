@@ -284,13 +284,30 @@ function render() {
       put(head, notice("warn", `Справка по ${t} недоступна: ${why}. Остальные блоки строятся по истории торгов.`));
     });
 
-  pInfo.catch(() => null).then((info) => {
+  pInfo.catch(() => null).then(async (info) => {
     if (my !== gen) return;
     const cls = info?.cls ?? null;
-    const benchKey = (route.query.get("b") || info?.benchmark || engine.symbol?.DEFAULT_BENCHMARKS?.[cls] || "MCFTR").toUpperCase();
+    // фонд: бенчмарк по документам (витрина ЦБ) или наиболее подходящий по классу; название — как в ЦБ
+    let fund = null;
+    if (cls === "fund") {
+      try {
+        const fi = await libFn("symbol", "loadFundInfo")(t, { base: DATA_BASE });
+        const cbr = await libFn("symbol", "loadCbrFund")(info?.isin || fi?.info?.isin, { base: DATA_BASE });
+        const bm = libFn("symbol", "fundBenchmark")({ indexText: cbr?.index, assetClass: fi?.info?.asset_class, subclass: fi?.info?.asset_subclass, name: cbr?.name || info?.name });
+        fund = { cbr, bm, rus: fi?.info || null };
+      } catch (e) {
+        console.warn(e);
+      }
+      if (my !== gen) return;
+      if (fund?.cbr?.name) {
+        $("#sym-title").textContent = fund.cbr.name;
+        $("#sym-lead").textContent = `${t}${info?.shortName ? ` · ${info.shortName}` : ""}`;
+      }
+    }
+    const benchKey = (route.query.get("b") || fund?.bm?.key || info?.benchmark || engine.symbol?.DEFAULT_BENCHMARKS?.[cls] || "MCFTR").toUpperCase();
     const cmp = (route.query.get("cmp") || "").toUpperCase();
     renderToolbar(toolbar, t, benchKey, cmp);
-    buildBlocks(blocks, { t, info, cls, benchKey, cmp });
+    buildBlocks(blocks, { t, info, cls, benchKey, cmp, fund });
   });
 }
 
@@ -346,7 +363,7 @@ function renderToolbar(box, t, benchKey, cmp) {
 // ---------------------------------------------------------------- блоки
 
 function buildBlocks(root, ctx) {
-  const { t, info, cls, benchKey, cmp } = ctx;
+  const { t, info, cls, benchKey, cmp, fund } = ctx;
   const pPrice = priceOf(t, cls);
   const pBench = pPrice.then((p) => benchOf(benchKey, p.ret.dates[0]));
   pBench.catch(() => {});
@@ -668,6 +685,39 @@ function buildBlocks(root, ctx) {
         scale,
         scale ? h("div", { class: "ter-legend" }, h("span", {}, pct(m.min)), h("span", {}, "фонды того же класса: межквартильный диапазон и медиана · точка — этот фонд"), h("span", {}, pct(m.max))) : null,
         src);
+    });
+  }
+
+  // Бенчмарк и характеристики фонда по документам (витрина ЦБ)
+  if (cls === "fund" && ctx.fund?.cbr) {
+    block(root, { id: "docbench", title: "Бенчмарк и стратегия" }, (body, live, setSub) => {
+      const { cbr, bm } = ctx.fund;
+      setSub("Источник: витрина данных ПИФ Банка России.");
+      const rows = [
+        ["Тип фонда", cbr.type], ["Стратегия", cbr.strategy],
+        ["Бенчмарк", cbr.index || "не указан"],
+        ["Допустимое отклонение", cbr.deviation],
+        ["Для сравнения выбран", `${bm.key}${bm.source === "doc" ? " — индекс фонда" : " — наиболее подходящий по классу активов"}`],
+      ].filter(([, v]) => v);
+      put(body, h("dl", { class: "facts" }, rows.map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v)))));
+    });
+  }
+
+  // Структура портфеля — с сайта УК (если фонд там раскрыт)
+  if (cls === "fund") {
+    block(root, { id: "structure", title: "Структура портфеля" }, async (body, live, setSub) => {
+      const st = await libFn("symbol", "loadFundStructure")(info?.isin || ctx.fund?.rus?.isin, { base: DATA_BASE });
+      if (!live()) return;
+      if (!st || !(st.by_class || st.by_sector || st.top)) return "skip";
+      setSub(`Источник: сайт управляющей компании${st.as_of ? `, данные на ${fmtDate(st.as_of)}` : ""}${st.source_url ? "" : ""}.`);
+      const list = (title, rows) => (rows && rows.length ? h("div", { class: "str-col" }, h("h4", { class: "str-title" }, title),
+        h("ul", { class: "str-list" }, rows.map((r) => h("li", {},
+          h("span", { class: "str-name", title: r.name }, r.name),
+          h("span", { class: "str-bar", "aria-hidden": "true" }, h("i", { style: { width: `${Math.max(1, Math.min(100, r.pct))}%` } })),
+          h("span", { class: "str-pct" }, `${fmtNum(r.pct, 1)} %`))))) : null);
+      put(body,
+        h("div", { class: "str-grid" }, list("По классам активов", st.by_class), list("По отраслям", st.by_sector), list("Крупнейшие позиции", st.top)),
+        st.source_url ? h("p", { class: "source" }, "Страница фонда: ", h("a", { href: st.source_url, rel: "noopener", target: "_blank" }, new URL(st.source_url).hostname)) : null);
     });
   }
 

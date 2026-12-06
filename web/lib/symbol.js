@@ -598,3 +598,59 @@ export async function fetchLastPrices(secids, { fetchImpl } = {}) {
   }
   return out;
 }
+
+// ---------------------------------------------------------------- бенчмарк фонда по документам (витрина ЦБ)
+
+/** Коды индексов, для которых есть ряды (ISS/ЦБ), и алиасы из текстов ПДУ. */
+const DOC_CODES = new Set(['MCFTR', 'MCF2TR', 'IMOEX', 'MEBCTR', 'IRDIVTR', 'MESMTR', 'MOEXIT', 'MIPOTR', 'MEMMTR', 'RGBITR',
+  'RUGBITR1Y', 'RUGBITR3Y', 'RUGBITR5+', 'RUGBITR10Y', 'RUCBTRNS', 'RUCBTR3YNS', 'RUCBITR1Y', 'RUCEU', 'RUFLBITR', 'RUCNYTR',
+  'RUABITR', 'RUCBTR2A3A3Y', 'RUGBINFTR', 'RUEYBCSTR', 'RUONIA', 'RUSFARIND', 'GOLD_CBR']);
+const DOC_ALIAS = { MCFTRR: 'MCFTR', RUSFAR: 'RUSFARIND', GLDRUB_TOM: 'GOLD_CBR', GLDRUB: 'GOLD_CBR' };
+
+/**
+ * Бенчмарк фонда: ключ ряда для сравнения и откуда он взят.
+ *  1) индекс из правил ДУ (текст витрины ЦБ) — по коду в тексте;
+ *  2) иначе наиболее подходящий по классу активов и названию (денежный рынок — RUONIA, госдолг — RGBITR, …).
+ * -> { key, source: 'doc' | 'class', text: текст ЦБ | null }
+ */
+export function fundBenchmark({ indexText = null, assetClass = '', subclass = '', name = '' } = {}) {
+  const text = String(indexText || '');
+  const up = text.toUpperCase();
+  for (const m of up.matchAll(/[A-Z][A-Z0-9_+]{3,}/g)) {
+    const code = DOC_ALIAS[m[0]] || m[0];
+    if (DOC_CODES.has(code)) return { key: code, source: 'doc', text: text || null };
+  }
+  if (/золот/i.test(text)) return { key: 'GOLD_CBR', source: 'doc', text };
+  const hay = `${assetClass} ${subclass} ${name}`.toLowerCase();
+  let key = 'MCFTR';
+  if (/денежн|репо|ликвидност|накопител|сберег/.test(hay)) key = 'RUONIA';
+  else if (/золот|драгмет|товар/.test(hay)) key = 'GOLD_CBR';
+  else if (/госдолг|офз|государственн/.test(hay)) key = 'RGBITR';
+  else if (/флоатер|плаваю/.test(hay)) key = 'RUFLBITR';
+  else if (/облигац/.test(hay)) key = 'RUCBTRNS';
+  return { key, source: 'class', text: text || null };
+}
+
+/** Запись фонда из витрины ПИФ ЦБ по ISIN (public/data/cbr_funds.json) или null. */
+export async function loadCbrFund(isin, { base, fetchImpl } = {}) {
+  if (!isin) return null;
+  try {
+    const json = await getCached(`${baseDir(base)}cbr_funds.json`, fetchImpl, 'json', 2);
+    const id = String(isin).toUpperCase();
+    return (Array.isArray(json && json.funds) ? json.funds : []).find((f) => f && String(f.isin).toUpperCase() === id) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Структура портфеля фонда с сайта УК (public/data/fund_structure.json) по ISIN или null. */
+export async function loadFundStructure(isin, { base, fetchImpl } = {}) {
+  if (!isin) return null;
+  try {
+    const json = await getCached(`${baseDir(base)}fund_structure.json`, fetchImpl, 'json', 2);
+    const rec = json && json.funds && json.funds[String(isin).toUpperCase()];
+    return rec ? { ...rec, updated: json.updated } : null;
+  } catch {
+    return null;
+  }
+}
