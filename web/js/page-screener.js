@@ -433,7 +433,7 @@ function openColFilter(c, btn) {
     const list = h("div", { class: "cf-list" });
     const search = h("input", { type: "search", placeholder: "Поиск", autocomplete: "off", "aria-label": "Поиск значения", oninput: () => draw() });
     const box = (label, on, change, cls = "") => h("label", { class: `cf-item ${cls}`.trim() },
-      h("input", { type: "checkbox", checked: on, onchange: (e) => change(e.target.checked) }), h("span", {}, label));
+      h("input", { type: "checkbox", checked: on, onchange: (e) => change(e.target.checked) }), h("span", { title: label }, label));
     const draw = () => {
       const qv = search.value.trim().toLowerCase();
       const shown = values.filter((v) => !qv || v.toLowerCase().includes(qv));

@@ -123,8 +123,9 @@ details.card > summary { cursor: pointer; }
 .cf-title { margin: 0; font-weight: 700; font-size: 14px; color: var(--deep); }
 .cf-sort { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .cf-sort .btn { min-height: 36px; }
-.cf-list { display: grid; gap: 2px; max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px; }
-.cf-item { display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+.cf-list { display: block; max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px; }
+.cf-item { display: flex; align-items: flex-start; gap: 8px; padding: 5px 2px; font-size: 13px; line-height: 1.35; cursor: pointer; }
+.cf-item > span { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .cf-item input { flex: none; accent-color: var(--brand-strong); width: 16px; height: 16px; margin: 0; }
 .cf-all { font-weight: 600; }
 .cf-more { font-size: 12px; margin: 4px 0 0; }
