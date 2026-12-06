@@ -654,3 +654,14 @@ export async function loadFundStructure(isin, { base, fetchImpl } = {}) {
     return null;
   }
 }
+
+/** Стоимость пая и СЧА с сайта УК (public/data/uk_nav.json) по ISIN или null. */
+export async function loadUkNav(isin, { base, fetchImpl } = {}) {
+  if (!isin) return null;
+  try {
+    const json = await getCached(`${baseDir(base)}uk_nav.json`, fetchImpl, 'json', 2);
+    return (json && json.funds && json.funds[String(isin).toUpperCase()]) || null;
+  } catch {
+    return null;
+  }
+}

@@ -352,11 +352,13 @@ function renderResults() {
     sortableHead(cols, sort, onSort, colFilterBtn),
     h("tbody", {}, part.map((r) => h("tr", {
       class: "row-link",
-      onclick: (e) => { if (!r.no_quotes && !e.target.closest("a, button")) location.hash = symbolHref(r.secid); },
+      onclick: (e) => { if ((!r.no_quotes || r.isin) && !e.target.closest("a, button")) location.hash = symbolHref(r.no_quotes ? r.isin : r.secid); },
     }, cols.map((c, i) => (i === 0
       ? h("th", { scope: "row", class: "scr-first" },
-        r.no_quotes  // ПИФ без биржевых торгов (витрина ЦБ): страницы бумаги нет
+        r.no_quotes && !r.isin  // ПИФ без биржевых торгов и без ISIN: страницы нет
           ? h("span", { class: "scr-ticker", title: "Фонд не торгуется на бирже: данные из витрины ПИФ Банка России" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid))
+          : r.no_quotes  // ПИФ без биржевых торгов: карточка по ISIN (витрина ЦБ, сайт УК, структура)
+          ? h("a", { href: symbolHref(r.isin), class: "scr-ticker", title: "Карточка фонда: данные ЦБ и сайта УК" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid))
           : h("a", { href: symbolHref(r.secid), class: "scr-ticker" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid)))
       : h("td", { class: [c.type !== "text" ? "num" : "", c.type === "pct" && /cagr|ret|yield|ytd/.test(c.key) ? signClass(r[c.key]) : ""].filter(Boolean).join(" ") || null },
         c.key === "special" && r.special
