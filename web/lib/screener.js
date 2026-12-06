@@ -226,7 +226,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
   for (const c of (cbr && cbr.funds) || []) {
     if (!c || c.status !== 'Сформирован' || (c.isin && seen.has(c.isin))) continue;
     rows.push({
-      secid: c.isin || `№ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true, bench_doc: benchText(c),
+      secid: c.isin || `ПДУ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true, bench_doc: benchText(c),
       issuer: normUk(c.uk), asset_class: c.category || null, special: special(c), fund_type: c.type, strategy: cbrCategory(c),
       commission: pct(c.fee_max_pct), aum_rub: num((un[c.isin] || {}).aum_rub), td_1y: null, te_1y: null,
       ret_1m: num(c.ret_1m), ret_3m: num(c.ret_3m), ret_6m_cbr: num(c.ret_6m), ret_12m: num(c.ret_12m),
