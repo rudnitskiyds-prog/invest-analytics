@@ -703,6 +703,24 @@ function buildBlocks(root, ctx) {
     });
   }
 
+  // Структура портфеля — с сайта УК (если фонд там раскрыт)
+  if (cls === "fund") {
+    block(root, { id: "structure", title: "Структура портфеля" }, async (body, live, setSub) => {
+      const st = await libFn("symbol", "loadFundStructure")(info?.isin || ctx.fund?.rus?.isin, { base: DATA_BASE });
+      if (!live()) return;
+      if (!st || !(st.by_class || st.by_sector || st.top)) return "skip";
+      setSub(`Источник: сайт управляющей компании${st.as_of ? `, данные на ${fmtDate(st.as_of)}` : ""}${st.source_url ? "" : ""}.`);
+      const list = (title, rows) => (rows && rows.length ? h("div", { class: "str-col" }, h("h4", { class: "str-title" }, title),
+        h("ul", { class: "str-list" }, rows.map((r) => h("li", {},
+          h("span", { class: "str-name", title: r.name }, r.name),
+          h("span", { class: "str-bar", "aria-hidden": "true" }, h("i", { style: { width: `${Math.max(1, Math.min(100, r.pct))}%` } })),
+          h("span", { class: "str-pct" }, `${fmtNum(r.pct, 1)} %`))))) : null);
+      put(body,
+        h("div", { class: "str-grid" }, list("По классам активов", st.by_class), list("По отраслям", st.by_sector), list("Крупнейшие позиции", st.top)),
+        st.source_url ? h("p", { class: "source" }, "Страница фонда: ", h("a", { href: st.source_url, rel: "noopener", target: "_blank" }, new URL(st.source_url).hostname)) : null);
+    });
+  }
+
   // Следование за индексом — только для индексных фондов из fund_tracking.json (иначе блок убирается);
   // не зависит от справки ISS: тикер ищется прямо в файле
   block(root, { id: "tracking", title: "Следование за индексом: TD и TE" }, (body, live, setSub) => renderTracking(body, t, setSub));

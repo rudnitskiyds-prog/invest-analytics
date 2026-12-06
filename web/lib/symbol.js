@@ -642,3 +642,15 @@ export async function loadCbrFund(isin, { base, fetchImpl } = {}) {
     return null;
   }
 }
+
+/** Структура портфеля фонда с сайта УК (public/data/fund_structure.json) по ISIN или null. */
+export async function loadFundStructure(isin, { base, fetchImpl } = {}) {
+  if (!isin) return null;
+  try {
+    const json = await getCached(`${baseDir(base)}fund_structure.json`, fetchImpl, 'json', 2);
+    const rec = json && json.funds && json.funds[String(isin).toUpperCase()];
+    return rec ? { ...rec, updated: json.updated } : null;
+  } catch {
+    return null;
+  }
+}
