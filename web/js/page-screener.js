@@ -319,6 +319,7 @@ function currentFilters() {
 
 function currentSort() {
   const key = q("sort");
+  if (!key && st.kind === "funds") return { key: "aum_rub", dir: "desc" };   // фонды по умолчанию — от большего СЧА к меньшему
   return { key: st.data.columns.some((c) => c.key === key) ? key : null, dir: q("dir") === "asc" ? "asc" : "desc" };
 }
 

@@ -284,13 +284,30 @@ function render() {
       put(head, notice("warn", `Справка по ${t} недоступна: ${why}. Остальные блоки строятся по истории торгов.`));
     });
 
-  pInfo.catch(() => null).then((info) => {
+  pInfo.catch(() => null).then(async (info) => {
     if (my !== gen) return;
     const cls = info?.cls ?? null;
-    const benchKey = (route.query.get("b") || info?.benchmark || engine.symbol?.DEFAULT_BENCHMARKS?.[cls] || "MCFTR").toUpperCase();
+    // фонд: бенчмарк по документам (витрина ЦБ) или наиболее подходящий по классу; название — как в ЦБ
+    let fund = null;
+    if (cls === "fund") {
+      try {
+        const fi = await libFn("symbol", "loadFundInfo")(t, { base: DATA_BASE });
+        const cbr = await libFn("symbol", "loadCbrFund")(info?.isin || fi?.info?.isin, { base: DATA_BASE });
+        const bm = libFn("symbol", "fundBenchmark")({ indexText: cbr?.index, assetClass: fi?.info?.asset_class, subclass: fi?.info?.asset_subclass, name: cbr?.name || info?.name });
+        fund = { cbr, bm, rus: fi?.info || null };
+      } catch (e) {
+        console.warn(e);
+      }
+      if (my !== gen) return;
+      if (fund?.cbr?.name) {
+        $("#sym-title").textContent = fund.cbr.name;
+        $("#sym-lead").textContent = `${t}${info?.shortName ? ` · ${info.shortName}` : ""}`;
+      }
+    }
+    const benchKey = (route.query.get("b") || fund?.bm?.key || info?.benchmark || engine.symbol?.DEFAULT_BENCHMARKS?.[cls] || "MCFTR").toUpperCase();
     const cmp = (route.query.get("cmp") || "").toUpperCase();
     renderToolbar(toolbar, t, benchKey, cmp);
-    buildBlocks(blocks, { t, info, cls, benchKey, cmp });
+    buildBlocks(blocks, { t, info, cls, benchKey, cmp, fund });
   });
 }
 
@@ -346,7 +363,7 @@ function renderToolbar(box, t, benchKey, cmp) {
 // ---------------------------------------------------------------- блоки
 
 function buildBlocks(root, ctx) {
-  const { t, info, cls, benchKey, cmp } = ctx;
+  const { t, info, cls, benchKey, cmp, fund } = ctx;
   const pPrice = priceOf(t, cls);
   const pBench = pPrice.then((p) => benchOf(benchKey, p.ret.dates[0]));
   pBench.catch(() => {});
@@ -668,6 +685,21 @@ function buildBlocks(root, ctx) {
         scale,
         scale ? h("div", { class: "ter-legend" }, h("span", {}, pct(m.min)), h("span", {}, "фонды того же класса: межквартильный диапазон и медиана · точка — этот фонд"), h("span", {}, pct(m.max))) : null,
         src);
+    });
+  }
+
+  // Бенчмарк и характеристики фонда по документам (витрина ЦБ)
+  if (cls === "fund" && ctx.fund?.cbr) {
+    block(root, { id: "docbench", title: "Бенчмарк и стратегия по документам" }, (body, live, setSub) => {
+      const { cbr, bm } = ctx.fund;
+      setSub("Источник: витрина данных ПИФ Банка России (правила доверительного управления).");
+      const rows = [
+        ["Тип фонда", cbr.type], ["Стратегия по ПДУ", cbr.strategy],
+        ["Бенчмарк по документам", cbr.index || "в правилах не указан"],
+        ["Допустимое отклонение", cbr.deviation],
+        ["Для сравнения выбран", `${bm.key}${bm.source === "doc" ? " — индекс из правил фонда" : " — наиболее подходящий по классу активов"}`],
+      ].filter(([, v]) => v);
+      put(body, h("dl", { class: "facts" }, rows.map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v)))));
     });
   }
 

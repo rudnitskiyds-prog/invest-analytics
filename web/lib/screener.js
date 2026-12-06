@@ -54,6 +54,7 @@ export const COLUMNS = {
     { key: 'ret_6m_cbr', label: 'Доходность пая за 6 мес. (ЦБ)', type: 'pct', group: 'Доходность' },
     { key: 'ret_12m', label: 'Доходность пая за 12 мес. (ЦБ)', type: 'pct', group: 'Доходность' },
     ...RISK,
+    { key: 'bench_doc', label: 'Бенчмарк по документам', type: 'text', group: 'Фонд' },
     { key: 'special', label: 'Примечания', type: 'text', group: 'Фонд' },
   ],
   bonds: [
@@ -143,6 +144,12 @@ const DEAD = new Set(['Заблокирован', 'Закрыт']);
 
 /** Категория по витрине ЦБ: пассивная стратегия на рыночный индекс Мосбиржи — индексный, на индикатор
  * (RUSFAR, RUONIA, золото) или модельный портфель — пассивный, на индекс другого провайдера — квазииндексный. */
+/** Бенчмарк по ПДУ — текст витрины ЦБ без лишних пробелов и маркеров списка. */
+function benchText(c) {
+  const t = c && c.index ? String(c.index).replace(/[•\n]+/g, ' ').replace(/\s+/g, ' ').trim() : '';
+  return t || null;
+}
+
 function cbrCategory(c) {
   if (!c || !c.strategy) return null;
   if (c.strategy !== 'пассивная') return 'Активный';
@@ -199,7 +206,9 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
     const p1 = ((tr.get(secid) || {}).periods || {})['1Y'] || {};
     const fee = num(r.commission_pct) !== null ? r.commission_pct : t && t.fixed_commission;
     return {
-      secid, name: (t && t.name) || r.name || (st.get(secid) || {}).name || secid, ...logo(t),
+      // название фонда — как в витрине ЦБ (если фонд там есть), иначе из T-Invest / RusETFs
+      secid, name: (c && c.name) || (t && t.name) || r.name || (st.get(secid) || {}).name || secid, ...logo(t),
+      bench_doc: benchText(c),
       issuer: normUk(r.issuer || (c && c.uk)), asset_class: r.asset_class || null,
       isin, special: special(c), fund_type: (c && c.type) || 'Биржевой', ret_1m: c ? num(c.ret_1m) : null, ret_3m: c ? num(c.ret_3m) : null, ret_6m_cbr: c ? num(c.ret_6m) : null, ret_12m: c ? num(c.ret_12m) : null,
       strategy: b && CATEGORY[b.category] ? CATEGORY[b.category]
@@ -217,7 +226,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
   for (const c of (cbr && cbr.funds) || []) {
     if (!c || c.status !== 'Сформирован' || (c.isin && seen.has(c.isin))) continue;
     rows.push({
-      secid: c.isin || `ПДУ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true,
+      secid: c.isin || `ПДУ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true, bench_doc: benchText(c),
       issuer: normUk(c.uk), asset_class: c.category || null, special: special(c), fund_type: c.type, strategy: cbrCategory(c),
       commission: pct(c.fee_max_pct), aum_rub: num((un[c.isin] || {}).aum_rub), td_1y: null, te_1y: null,
       ret_1m: num(c.ret_1m), ret_3m: num(c.ret_3m), ret_6m_cbr: num(c.ret_6m), ret_12m: num(c.ret_12m),

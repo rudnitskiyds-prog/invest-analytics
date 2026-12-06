@@ -67,7 +67,7 @@ export async function renderTracking(body, ticker, setSub) {
 
   const seg = h("div", { class: "seg td-seg", role: "group", "aria-label": "Период" });
   const kpis = h("div", { class: "kpis td-kpis" });
-  const c1 = h("canvas", { "aria-label": "Расчётная цена пая и значение индекса на двух шкалах" });
+  const c1 = h("canvas", { "aria-label": "Накопленная доходность фонда и индекса за выбранный период" });
   const c2 = h("canvas", { "aria-label": "Разность дневных доходностей фонда и индекса" });
   const chartNote = h("p", { class: "muted td-chart-note" });
 
@@ -93,13 +93,11 @@ export async function renderTracking(body, ticker, setSub) {
 
     const s = slice(f.series, cur === "all" ? null : cur);
     if (!s) return;
-    // график от 100 уже есть в блоке «Динамика» выше — здесь цена пая и индекс по двум шкалам
-    lineChart(c1, s.raw ? {
-      series: [{ name: `${f.ticker}, ₽ (слева)`, dates: s.dates, values: s.fund }, { name: `${f.index_code || "Индекс"}, пункты (справа)`, dates: s.dates, values: s.index, axis: "right", color: "#E39A92" }],
-      yTitle: "Расчётная цена пая, ₽", yFormat: "price", y2Title: "Значение индекса", y2Format: "num",
-    } : {
-      series: [{ name: f.ticker, dates: s.dates, values: s.fund }, { name: f.index_code || "Индекс", dates: s.dates, values: s.index, bench: true }],
-      yTitle: "База 100", yFormat: "num",
+    // накопленная доходность фонда и индекса за выбранный период, % от начала периода
+    const cum = (arr) => arr.map((v) => (isNum(v) && isNum(arr[0]) && arr[0] ? v / arr[0] - 1 : null));
+    lineChart(c1, {
+      series: [{ name: f.ticker, dates: s.dates, values: cum(s.fund) }, { name: f.index_code || "Индекс", dates: s.dates, values: cum(s.index), bench: true }],
+      yTitle: "Накопленная доходность, %", yFormat: "pct",
     });
     lineChart(c2, { series: [{ name: "Фонд − индекс", dates: s.dates, values: s.td }], yTitle: "%", yFormat: "pct2" });
     chartNote.textContent = cur === "all" ? "Графики — за последний год: ряды по дням хранятся за 12 месяцев." : "";
@@ -112,7 +110,7 @@ export async function renderTracking(body, ticker, setSub) {
     f.quality_note ? notice("warn", f.quality_note) : null,
     kpis,
     h("div", { class: "td-charts" },
-      h("div", { class: "td-chart" }, h("h4", { class: "td-chart-title" }, "Цена пая и индекс (две шкалы)"), h("div", { class: "chart-box short" }, c1)),
+      h("div", { class: "td-chart" }, h("h4", { class: "td-chart-title" }, "Накопленная доходность: фонд и индекс"), h("div", { class: "chart-box short" }, c1)),
       h("div", { class: "td-chart" }, h("h4", { class: "td-chart-title" }, "Разность дневных доходностей, %"), h("div", { class: "chart-box short" }, c2))),
     chartNote,
     h("p", { class: "muted td-foot" },
