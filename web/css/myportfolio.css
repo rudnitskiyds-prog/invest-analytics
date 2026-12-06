@@ -251,3 +251,17 @@ input[type="file"] { font: inherit; font-size: 13px; max-width: 100%; }
 .kpi-value.my-incomplete + .kpi-sub { color: var(--sand-strong); font-weight: 600; }
 .my-footnote { font-size: 12px; margin-top: 8px; }
 .seg-btn:disabled { cursor: not-allowed; opacity: .55; }
+
+/* Единый уровень плашек и элементов управления: карточки в ряду одной высоты, кнопки по 44 px */
+.my-grid-main, .my-grid-2, .my-grid-3 { align-items: stretch; }
+#panel-my .seg { align-items: stretch; }
+#panel-my .seg-btn { min-height: 44px; }
+#panel-my .btn-link { min-height: 44px; display: inline-flex; align-items: center; }
+#panel-my .pick { min-height: 44px; }
+/* заголовки плашек на одном уровне (со ссылкой справа и без неё); пять показателей Обзора — равные колонки */
+.my-card-head { min-height: 44px; align-items: center; }
+.my-kpis { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }   /* карточки занимают всю строку при любом их числе */
+@media (max-width: 700px) { .my-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#panel-my summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+#panel-my .kpis { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
+@media (max-width: 700px) { #panel-my .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
