@@ -233,6 +233,52 @@ export function rerender() {
   if (route) render();
 }
 
+/** Структура портфеля фонда (данные сайта УК). false — нечего показывать. */
+function renderStructure(body, setSub, st) {
+  if (!st || !(st.by_class || st.by_sector || st.top)) return false;
+  setSub(`Источник: сайт управляющей компании${st.as_of ? `, данные на ${fmtDate(st.as_of)}` : ""}.`);
+  const list = (title, rows) => (rows && rows.length ? h("div", { class: "str-col" }, h("h4", { class: "str-title" }, title),
+    h("ul", { class: "str-list" }, rows.map((r) => h("li", {},
+      h("span", { class: "str-name", title: r.name }, r.name),
+      h("span", { class: "str-bar", "aria-hidden": "true" }, h("i", { style: { width: `${Math.max(1, Math.min(100, r.pct))}%` } })),
+      h("span", { class: "str-pct" }, `${fmtNum(r.pct, 1)} %`))))) : null);
+  put(body,
+    h("div", { class: "str-grid" }, list("По классам активов", st.by_class), list("По отраслям", st.by_sector), list("Крупнейшие позиции", st.top)),
+    st.source_url ? h("p", { class: "source" }, "Страница фонда: ", h("a", { href: st.source_url, rel: "noopener", target: "_blank" }, new URL(st.source_url).hostname)) : null);
+  return true;
+}
+
+/** Карточка ПИФ без биржевых торгов (ключ — ISIN): данные витрины ЦБ, сайта УК; страницы ISS у такого фонда нет. */
+async function renderCbrFund(root, isin, my) {
+  const cbr = await libFn("symbol", "loadCbrFund")(isin, { base: DATA_BASE });
+  if (my !== gen) return true;
+  if (!cbr) return false;
+  const [nav, st] = await Promise.all([libFn("symbol", "loadUkNav")(isin, { base: DATA_BASE }), libFn("symbol", "loadFundStructure")(isin, { base: DATA_BASE })]);
+  if (my !== gen) return true;
+  const bm = libFn("symbol", "fundBenchmark")({ indexText: cbr.index, name: cbr.name });
+  $("#sym-title").textContent = cbr.name || isin;
+  $("#sym-lead").textContent = [cbr.uk, cbr.type ? `${cbr.type} фонд` : null, cbr.rules_no ? `ПДУ ${cbr.rules_no}` : null].filter(Boolean).join(" · ");
+  document.title = `${cbr.name || isin} — FinServ`;
+  const clean = (v) => (v ? String(v).replace(/[•\n]+/g, " ").replace(/\s+/g, " ").trim() : null);
+  const facts = [["Тип фонда", cbr.type], ["Стратегия", cbr.strategy], ["Бенчмарк", clean(cbr.index) || "не указан"],
+    ["Допустимое отклонение", clean(cbr.deviation)], ["Управляющая компания", cbr.uk], ["ISIN", isin],
+    ["Вознаграждение УК", clean(cbr.fee_uk)], ["Максимальные расходы", clean(cbr.fee_max)], ["Статус", cbr.status]].filter(([, v]) => v);
+  const pct = (v) => (typeof v === "number" ? fmtPct(v, 2) : "—");
+  const kpis = [["Доходность за 1 мес.", pct(cbr.ret_1m)], ["за 3 мес.", pct(cbr.ret_3m)], ["за 6 мес.", pct(cbr.ret_6m)], ["за 12 мес.", pct(cbr.ret_12m)],
+    ["СЧА", nav?.aum_rub ? fmtBigRub(nav.aum_rub) : "—"], ["Стоимость пая", nav?.nav?.length ? `${fmtNum(nav.nav[nav.nav.length - 1][1], 2)} ₽` : "—"]];
+  const canvas = h("canvas", { "aria-label": "Стоимость пая" });
+  put(root,
+    h("div", { class: "sym-head" }, h("dl", { class: "facts" }, facts.map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v))))),
+    h("div", { class: "notice notice-info", role: "status" }, "Фонд не торгуется на бирже, поэтому котировок, графика цены и коэффициентов Мосбиржи здесь нет. Данные — витрина ПИФ Банка России и сайт управляющей компании."),
+    h("div", { class: "kpis" }, kpis.map(([k, v]) => kpi(k, v, k.startsWith("Доходность") || k.startsWith("за ") ? "по данным ЦБ" : ""))),
+    nav?.nav?.length > 2 ? h("section", { class: "card sym-block" }, h("h3", { class: "card-title" }, "Стоимость пая"),
+      h("p", { class: "card-sub" }, `Источник: сайт управляющей компании, данные на ${fmtDate(nav.nav_date)}.`), h("div", { class: "chart-box" }, canvas)) : null,
+    st && (st.by_class || st.by_sector || st.top) ? (() => { const body = h("div", { class: "blk-body" }); const sub = h("p", { class: "card-sub" }); const sec = h("section", { class: "card sym-block" }, h("h3", { class: "card-title" }, "Структура портфеля"), sub, body); renderStructure(body, (t) => { sub.textContent = t; }, st); return sec; })() : null,
+    h("p", { class: "muted" }, `Для сравнения выбран бенчмарк: ${bm.key}. Справочный расчёт, не инвестиционная рекомендация.`));
+  if (nav?.nav?.length > 2) lineChart(canvas, { series: [{ name: "Стоимость пая", dates: nav.nav.map((r) => r[0]), values: nav.nav.map((r) => r[1]) }], yTitle: "₽", yFormat: "price" });
+  return true;
+}
+
 function render() {
   const my = ++gen;
   facts = [];
@@ -254,6 +300,12 @@ function render() {
   }
   if (!/^[A-Z0-9][A-Z0-9_.-]{0,31}$/.test(t)) {
     put(root, notice("error", `«${t}» не похоже на тикер Мосбиржи. Воспользуйтесь поиском в шапке.`));
+    return;
+  }
+  if (/^RU[0-9A-Z]{10}$/.test(t) && engine.ok) {
+    // ПИФ без биржевых торгов (ISIN из витрины ЦБ) — отдельная карточка без ISS
+    put(root, skeleton(4));
+    renderCbrFund(root, t, my).then((ok) => { if (!ok && my === gen) put(root, notice("warn", `${t}: фонд не найден в витрине ПИФ Банка России, на Мосбирже страницы тоже нет.`)); }).catch((e) => { if (my === gen) put(root, notice("warn", humanize(e))); });
     return;
   }
   if (!engine.ok && !engine.error) {
@@ -706,18 +758,9 @@ function buildBlocks(root, ctx) {
   // Структура портфеля — с сайта УК (если фонд там раскрыт)
   if (cls === "fund") {
     block(root, { id: "structure", title: "Структура портфеля" }, async (body, live, setSub) => {
-      const st = await libFn("symbol", "loadFundStructure")(info?.isin || ctx.fund?.rus?.isin, { base: DATA_BASE });
+      const st = await libFn("symbol", "loadFundStructure")(info?.isin || ctx.fund?.rus?.isin || ctx.fund?.cbr?.isin, { base: DATA_BASE });
       if (!live()) return;
-      if (!st || !(st.by_class || st.by_sector || st.top)) return "skip";
-      setSub(`Источник: сайт управляющей компании${st.as_of ? `, данные на ${fmtDate(st.as_of)}` : ""}${st.source_url ? "" : ""}.`);
-      const list = (title, rows) => (rows && rows.length ? h("div", { class: "str-col" }, h("h4", { class: "str-title" }, title),
-        h("ul", { class: "str-list" }, rows.map((r) => h("li", {},
-          h("span", { class: "str-name", title: r.name }, r.name),
-          h("span", { class: "str-bar", "aria-hidden": "true" }, h("i", { style: { width: `${Math.max(1, Math.min(100, r.pct))}%` } })),
-          h("span", { class: "str-pct" }, `${fmtNum(r.pct, 1)} %`))))) : null);
-      put(body,
-        h("div", { class: "str-grid" }, list("По классам активов", st.by_class), list("По отраслям", st.by_sector), list("Крупнейшие позиции", st.top)),
-        st.source_url ? h("p", { class: "source" }, "Страница фонда: ", h("a", { href: st.source_url, rel: "noopener", target: "_blank" }, new URL(st.source_url).hostname)) : null);
+      if (!renderStructure(body, setSub, st)) return "skip";
     });
   }
 
