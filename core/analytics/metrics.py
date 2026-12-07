@@ -865,7 +865,7 @@ def format_metrics_table(df: pd.DataFrame) -> pd.DataFrame:
 def rolling_metric(prices: pd.Series, window: int, kind: str = "sharpe",
                    rf: RateLike = 0.0, benchmark: Optional[pd.Series] = None,
                    freq: str = "M") -> pd.Series:
-    """Скользящие Шарп / волатильность / бета (окно в периодах freq)."""
+    """Скользящие Шарп / волатильность / бета / Саммерс (окно в периодах freq)."""
     p = resample_prices(prices.dropna(), freq)
     n = PERIODS[freq]
     r = to_returns(p)
@@ -877,4 +877,10 @@ def rolling_metric(prices: pd.Series, window: int, kind: str = "sharpe",
     if kind == "beta" and benchmark is not None:
         rb = to_returns(resample_prices(benchmark.dropna(), freq)).reindex(r.index)
         return r.rolling(window).cov(rb) / rb.rolling(window).var()
+    if kind == "summers" and benchmark is not None:
+        rb = to_returns(resample_prices(benchmark.dropna(), freq))
+        df = pd.concat([r, rb], axis=1, join="inner").dropna()
+        out = [summers(w.iloc[:, 0], w.iloc[:, 1], rf, n)
+               for w in (df.iloc[i - window:i] for i in range(window, len(df) + 1))]
+        return pd.Series(out, df.index[window - 1:], dtype=float)
     raise ValueError(kind)

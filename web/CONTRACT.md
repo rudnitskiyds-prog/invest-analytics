@@ -106,6 +106,7 @@ export function volatility(r, n), sharpe(r, rf, n), downsideDeviation(r, mar, n)
 export function beta(r, rm), correlation(r, rm), jensenAlpha(r, rm, rf, n), treynor(r, rm, rf, n)
 export function trackingError(r, rm, n), informationRatio(r, rm, n), omega(r, threshold, n), schwager(r)
 export function summers(r, rm, rf = 0, n, annReturn)   // Rf + (Rp−Rf)·LPMm/LPMp, годовая доля; NaN — нет дат / LPMp = 0
+export function rollingSummers(series, benchmark, rf = 0, freq = "M", window = год) -> Series   // по ценам, только полные окна
 export function varHistoric(r, level=0.95), cvarHistoric(r, level=0.95)
 export function computeAll(series, benchmark|null, rf, freq='M') -> MetricsReport
        // ключи как MetricsReport в Python: start, end, periods_per_year, total_return, cagr, volatility,

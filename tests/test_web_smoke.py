@@ -590,7 +590,7 @@ def _assert_blocks_ok(page, ids):
         assert loc.locator(".notice-error, .notice-warn").count() == 0, f"#sym-{i}: {body[:600]}"
 
 
-SHARE_BLOCKS = ["key", "chart", "periods", "momentum", "monthly", "rating", "relative", "riskret", "tail", "divs", "drawdowns", "vol"]
+SHARE_BLOCKS = ["key", "chart", "periods", "momentum", "monthly", "rating", "relative", "riskret", "summers", "tail", "divs", "drawdowns", "vol"]
 
 
 def test_live_home_leaders_and_search(live):
@@ -631,6 +631,7 @@ def test_live_symbol_share(live):
     rel = page.locator("#sym-relative").inner_text()
     assert "R²" in rel and "Захват роста" in rel and "Бета" in rel
     assert "Коэф. Мартина" in page.locator("#sym-riskret").inner_text()
+    assert page.locator("#sym-summers canvas").count() == 1
     divs = page.locator("#sym-divs").inner_text()
     assert "T-Invest" in divs and page.locator("#sym-divs table").count() >= 2
     assert page.locator("#sym-drawdowns tbody tr").count() >= 1

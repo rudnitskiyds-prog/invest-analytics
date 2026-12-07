@@ -351,6 +351,19 @@ export function summers(r, rm, rf = 0, n, annReturn) {
   return rfa + (mean - rfa) * dm / dp;
 }
 
+/** Скользящий Саммерс по ценам: окно window периодов freq (по умолчанию год), только полные окна; NaN пропускаются. */
+// ponytail: пересчёт каждого окна целиком (~0,7 с на 10 лет дневных); скользящие суммы — если начнёт тормозить.
+export function rollingSummers(series, benchmark, rf = 0, freq = 'M', window = PERIODS[freq]) {
+  const j = joinInner(toReturns(resample(clean(series), freq)), toReturns(resample(clean(benchmark), freq)));
+  const out = { dates: [], values: [] };
+  for (let i = window; i <= j.x.length; i++) {
+    const dates = j.dates.slice(i - window, i);
+    const v = summers({ dates, values: j.x.slice(i - window, i) }, { dates, values: j.y.slice(i - window, i) }, rf, PERIODS[freq]);
+    if (Number.isFinite(v)) { out.dates.push(j.dates[i - 1]); out.values.push(v); }
+  }
+  return out;
+}
+
 /** Швагер Sw = ΣProfit / Σ|Loss| по доходностям периодов (стандартное определение). */
 export function schwager(r) {
   let g = 0, l = 0;

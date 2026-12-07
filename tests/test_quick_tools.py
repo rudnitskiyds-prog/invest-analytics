@@ -150,3 +150,16 @@ def test_parity_python_js():
     assert c["avg"] == pytest.approx(py["avg"])
     for k in ("minPair", "maxPair"):
         assert (c[k]["a"], c[k]["b"]) == (py[k]["a"], py[k]["b"]) and c[k]["value"] == pytest.approx(py[k]["value"])
+
+
+def test_rolling_summers_python_js():
+    idx = pd.date_range("2022-01-31", periods=30, freq="ME")
+    a = pd.Series(100 * np.cumprod(1 + np.tile([0.05, -0.03, 0.02, -0.01, 0.0], 6)), idx)
+    b = pd.Series(100 * np.cumprod(1 + np.tile([0.03, -0.04, 0.01], 10)), idx)
+    py = M.rolling_metric(a, 12, "summers", 0.1, b, "M")
+    assert len(py) == len(a) - 12 and py.index[-1] == idx[-1]
+    ra, rb = M.to_returns(a), M.to_returns(b)
+    assert py.iloc[-1] == pytest.approx(M.summers(ra.iloc[-12:], rb.iloc[-12:], 0.1, 12))
+    d = [str(x.date()) for x in idx]
+    js = _js("M.rollingSummers(D.a, D.b, 0.1, 'M')", {"a": {"dates": d, "values": a.tolist()}, "b": {"dates": d, "values": b.tolist()}})
+    assert js["dates"] == [str(x.date()) for x in py.index] and js["values"] == pytest.approx(py.tolist())
