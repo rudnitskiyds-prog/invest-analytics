@@ -457,7 +457,8 @@ export function overview(book, market, today) {
       income: { target: g.income, actual: passiveMonthAvg, share: g.income ? passiveMonthAvg / g.income : null },
       return: { target: g.ret, actual: irr, share: g.ret && irr != null ? irr / g.ret : null },
     },
-    counts: { assets: open.length, issuers: issuers.size, portfolios: book.portfolios.length },
+    // «Деньги» — такая же строка в таблице активов, поэтому и в счётчике шапки
+    counts: { assets: open.length + (Math.abs(c.cash) > 0.005 || open.length ? 1 : 0), issuers: issuers.size, portfolios: book.portfolios.length },
     netIn: c.netIn, cash: c.cash, warnings,
   };
 }

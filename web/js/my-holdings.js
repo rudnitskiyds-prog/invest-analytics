@@ -72,7 +72,7 @@ export function tabAssets(ctx) {
       kpi("Стоимость", fmtRub(total), np ? incompleteNote(np) : null, { cls: np ? "my-incomplete" : "" }),
       kpi("Вложено в активы", fmtRub(sum("invested"))),
       kpi("Прибыль по открытым позициям", signRub(sum("unrealized")), np ? incompleteNote(np) : null, { cls: np ? "my-incomplete" : signCls(sum("unrealized")) }),
-      kpi("Доход за 12 месяцев", fmtRub(sum("income12m")), "купоны, дивиденды, проценты, аренда")),
+      kpi("Доход за 12 месяцев", fmtRub(sum("income12m")), "только по тому, что есть сейчас, без проданного")),
     card("Активы", [filterBox, tableBox], { sub: "Нажмите на заголовок столбца, чтобы отсортировать. «За всё время» — с выплатами и закрытыми сделками." }),
     safe(() => driftCard(ctx, rows), "Отклонение от целевых долей"),
   ];
