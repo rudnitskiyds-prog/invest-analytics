@@ -34,6 +34,19 @@ export function colorOf(name, { bench = false } = {}) {
   return palette()[registry.get(name) % 8];
 }
 
+/** Цвета одного графика не совпадают: ряду с занятым цветом закрепляется следующий свободный (явные и бенчмарк не меняются). */
+export function distinctColors(series) {
+  const used = new Set(series.map((s) => s.color).filter(Boolean));
+  return series.map((s) => {
+    if (s.color || s.bench) return s.color ?? BENCH;
+    let c = colorOf(s.name);
+    for (let i = PALETTE.indexOf(c), k = 1; used.has(c) && k < PALETTE.length; k++) c = PALETTE[(i + k) % PALETTE.length];
+    registry.set(s.name, PALETTE.indexOf(c));
+    used.add(c);
+    return c;
+  });
+}
+
 // ---------------------------------------------------------------- тема
 
 export function themeColors() {
@@ -150,11 +163,12 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
   series.forEach((s) => s.dates.forEach((d) => all.add(d)));
   const labels = [...all].sort();
   const fmt = Y_FORMATS[yFormat];
+  const colors = distinctColors(series);
   return renderChart(canvas, () => {
     const t = themeColors();
-    const datasets = series.map((s) => {
+    const datasets = series.map((s, i) => {
       const m = new Map(s.dates.map((d, i) => [d, s.values[i]]));
-      const color = s.color ?? colorOf(s.name, { bench: s.bench });
+      const color = colors[i];
       return {
         label: s.name,
         data: labels.map((d) => (m.has(d) ? m.get(d) : null)),
@@ -239,10 +253,12 @@ export function barChart(canvas, { labels, values, name, series = null, yTitle, 
   stacked = false, horizontal = false }) {
   const fmt = Y_FORMATS[yFormat];
   const mutedSet = new Set(muted);
+  const rows = series || [{ name, values }];
+  const colors = distinctColors(rows);
   return renderChart(canvas, () => {
     const t = themeColors();
-    const datasets = (series || [{ name, values }]).map((s) => {
-      const color = s.color ?? colorOf(s.name);
+    const datasets = rows.map((s, i) => {
+      const color = colors[i];
       return {
         label: s.name,
         data: s.values,

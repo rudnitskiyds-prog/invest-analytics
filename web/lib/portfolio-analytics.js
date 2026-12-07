@@ -109,8 +109,6 @@ export async function loadMarket(book, { base, fetchImpl, today, benchmarks } = 
   const secids = [...new Set(book.tx.map((t) => t.secid).filter(Boolean))].sort();
   const first = book.tx.length ? book.tx[0].date : addDays(today, -365);
   const start = addDays(first < today ? first : today, -10);
-  // предупреждения о ценах — только по бумагам, которые сейчас в портфеле (закрытым цена нужна лишь для истории)
-  const held = new Set(L.positions(book.tx.filter((t) => t.date <= today)).positions.filter((p) => p.qty > 1e-9 && p.secid).map((p) => p.secid));
   const benchKeys = [...new Set(benchmarks || [...book.portfolios.map((p) => p.benchmark).filter(Boolean), ...DEFAULT_BENCHMARKS])];
 
   const filesP = Promise.all(['tinvest_shares', 'tinvest_etfs', 'screener_bonds', 'rusetfs_funds'].map((n) => loadFile(base, n, fetchImpl)));
@@ -144,6 +142,17 @@ export async function loadMarket(book, { base, fetchImpl, today, benchmarks } = 
     Promise.all(divIds.map((s) => S.loadDividends(s, { base, fetchImpl }).catch(() => []))),
     filesP, benchP,
   ]);
+  // сплиты: цены ISS уже в новых бумагах — количество в операциях и дивиденды на бумагу приводятся к ним же
+  const splitArr = await D.mapLimit(divIds, D.ISS_PARALLEL, (s) => S.fetchSplits(s, { fetchImpl }));
+  const splits = {};
+  divIds.forEach((s, i) => {
+    const sp = splitArr[i].splits.filter((x) => x.date <= today);
+    if (sp.length) splits[s] = sp;
+    divs[i] = divs[i].map((d) => ({ ...d, value: d.value * S.splitFactors([d.recordDate], sp)[0] }));
+  });
+  // предупреждения о ценах — только по бумагам, которые сейчас в портфеле (с учётом дроблений)
+  const held = new Set(L.positions(L.applySplits(book.tx.filter((t) => t.date <= today), splits)).positions.filter((p) => p.qty > 1e-9 && p.secid).map((p) => p.secid));
+  if (splitArr.some((x) => !x.ok)) warn(null, 'Список сплитов Мосбиржи не загрузился — после дробления бумаги стоимость может быть неверной.');
   const [tsh, tetf, sbonds, rus] = files;
   const shares = byTicker(tsh), etfs = byTicker(tetf), funds = byTicker(rus);
   const bondsFile = new Map((Array.isArray(sbonds?.data) ? sbonds.data : []).filter((r) => r && r.secid).map((r) => [r.secid, r]));
@@ -216,7 +225,7 @@ export async function loadMarket(book, { base, fetchImpl, today, benchmarks } = 
   const bench = {};
   for (const [k, v] of benchArr) if (v && v.dates?.length) bench[k] = v;
   const prices = Object.keys(series).length ? D.alignFrame(series, { mode: 'union' }) : { dates: [], cols: {} };
-  return { today, start, quotes, prices, bench, coupons, bonds, dividends, meta, warnings };
+  return { today, start, quotes, prices, bench, coupons, bonds, dividends, meta, splits, warnings };
 }
 
 // ================================================================== общий расчёт (кэш на пару book × market)
@@ -285,7 +294,7 @@ function ctxOf(book, market, today) {
 }
 
 function buildCtx(book, market, today) {
-  const { tx: txAll, notes } = withImplicitDeposits(book, today);
+  const { tx: txAll, notes } = withImplicitDeposits({ ...book, tx: L.applySplits(book.tx, market.splits) }, today);
   const tx = txAll;
   const vals = book.valuations.filter((v) => v.date <= today);
   const quotes = market.quotes || {}, meta = market.meta || {};
@@ -341,7 +350,7 @@ function buildCtx(book, market, today) {
   const netIn = sum(flows, (f) => f.amount);
   let _hist = null;
   return {
-    today, txAll, tx, vals, rows, cash, total, flows, netIn, notes, assetById, pfById, from12, income12, incomeAll, lastInc,
+    today, splits: market.splits, txAll, tx, vals, rows, cash, total, flows, netIn, notes, assetById, pfById, from12, income12, incomeAll, lastInc,
     get hist() {
       _hist ??= L.valueHistory(txAll, market.prices || { dates: [], cols: {} }, { valuations: vals });
       return _hist;
@@ -394,7 +403,7 @@ export function holdingsTotals(rows) {
 function goalsOf(book, c) {
   const pfValue = new Map();
   for (const p of book.portfolios) {
-    const sub = { ...book, portfolios: [p], tx: book.tx.filter((t) => t.portfolio_id === p.id) };
+    const sub = { ...book, portfolios: [p], tx: L.applySplits(book.tx.filter((t) => t.portfolio_id === p.id), c.splits) };
     const { positions, cash } = L.positions(withImplicitDeposits(sub, c.today).tx, { valuations: c.vals });
     let v = cash;
     for (const r of positions) {

@@ -125,9 +125,11 @@ export function rebase(seriesOrFrame, base=100) -> same type  // / первое 
 export const REBAL_LABELS
 export function runBacktest(frame, {weights, initial=1e6, rebalance='A', band=null, commission=0,
                                     contribution=0, contributionFreq='M', taxRate=0, start, end})
-  -> {equity: Series, invested: Series, weights: Frame, trades: [{date, asset, amount, reason}],
+  -> {equity: Series, twr: Series, invested: Series, weights: Frame, trades: [{date, asset, amount, reason}],
       rebalanceDates: string[], costs, taxes, turnover}
 ```
+`twr` — доходность без влияния пополнений (`twr_series` в Python): `r_t = (V_t − C_t) / V_{t−1} − 1`, `C_t` —
+пополнение в дату t.
 
 ## web/lib/frontier.js  (`api`)
 
@@ -688,6 +690,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 * **Хранилище** (`web/js/portfolio-store.js`, зона `site`): `{version: 1, nextId, portfolios: [{id, name, created, benchmark, target: {SECID: доля}, rebalance, band, last_rebalance}], transactions: [{id, portfolio_id, date, type, secid, qty, price, amount, fee, note}]}`; методы как у Python `Ledger`: `portfolios()`, `createPortfolio(name, {benchmark})`, `updatePortfolio(id, fields)`, `deletePortfolio(id)`, `transactions(pid)`, `addTx(pid, tx)`, `deleteTx(id)`, `importCsv(pid, text) -> n`, `exportJson()`, `importJson(text)`, `subscribe(fn)`. Название портфеля уникально.
 * **Расчёты (чистые функции, зона `api`)** — портируют `core/portfolio/ledger.py`, `core/portfolio/rebalance.py` и `core/data/quotes.py` **точно** (те же формулы, тот же порядок операций; Python остаётся эталоном для паритетных тестов):
   * `web/lib/ledger.js`: `TX_TYPES` (BUY/SELL/DIVIDEND/COUPON/DEPOSIT/WITHDRAW/FEE/TAX → русские подписи), `cashFlow(tx) -> number[]` (по каждой операции), `externalFlows(tx) -> [{date, amount}]` (по датам, отсортировано), `positions(tx) -> {positions: [{secid, qty, avgCost, invested, realized, income}], cash}`, `valuation(tx, quotes) -> {rows, cash}` (строки как столбцы Python-таблицы: `{secid, name, qty, avgCost, price, value, invested, unrealized, realized, income, share, ret}`; `value`/`price` = null, если нет цены), `valueHistory(tx, prices) -> {dates, value, twr, missingPrices}` (`prices` — Frame из `web/lib/data.js`: `{dates, cols}`), `parseCsv(text) -> tx[]` (столбцы `date,type,secid,qty,price,amount,fee,note`; валидация, понятные ошибки с номером строки), `toCsv(tx) -> string` (строковые поля, начинающиеся с `= + - @ \t \r`, получают префикс `'`; числа не трогаются), `portfolioSummary(valuationRows, cash, flows, today?) -> {total, netIn, gain, gainPct, xirrFlows, alloc}` (`gainPct` = null при netIn = 0; `xirrFlows` = отрицательные внешние потоки + `{date: today, amount: total}` — прямо в `backtest.xirr`; `alloc` = `[{label, value, share}]` по возрастанию стоимости, бумаги и «Деньги»), `twrPercent(twr) -> number[]` (× 100), `validateTx(tx) -> string[]`.
+  * `web/lib/ledger.js`: `applySplits(tx, splits = {}) -> tx[]` (`apply_splits` в Python; `splits` — `{SECID: [{date, before, after}]}` из `symbol.fetchSplits`): у операций раньше даты дробления `qty × after/before`, `price × before/after`, суммы не меняются; исходный массив не меняется. Вызывается перед `valuation`/`valueHistory` (цены ISS скорректированы на дробления задним числом).
   * `web/lib/rebalance.js`: `schedule(rule, startIso, n = 8) -> ISO[]` (правила — те же ключи, что `REBAL_LABELS` в `web/lib/backtest.js`), `driftReport(current, target, band) -> rows`, `rebalanceOrders(values, target, prices, lots, cash, commission) -> rows`, `toIcs(dates, portfolio, description) -> string` (экранирование RFC 5545: `\ , ;` и переводы строк → `\n`, CR убирается, имя портфеля без CR/LF; Python `to_ics` так же), `normalizeTarget(map) -> {SECID: доля}` (сумма 1; отрицательные/нечисловые → 0; сумма ≤ 0 → `{}`), `equalTarget(secids) -> {SECID: 1/n}`, `factShares(rows [{secid, value}], cash = 0) -> {SECID: доля}` (знаменатель Σ value + cash), `ordersTotals(orders) -> {buy, sell, fees}`.
   * `web/lib/quotes.js`: `getQuotes(secids, {fetchImpl}) -> {SECID: {price, name, lot, board, market, currency}}` (цена в рублях за 1 бумагу; облигации — с НКД; валютные — по курсу ЦБ из `CBR_BASE`, при недоступности курса `price = null`), `priceHistoryRub(secids, startIso, endIso, {fetchImpl}) -> Frame`. ISS — через `ISS_BASE` и `getCached`.
 * **Страницы (зона `site`)**:
@@ -1116,6 +1119,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
   этого дня), **скорректированная на вложения (+amount) и изъятия (−amount) после неё**; до первой оценки — вложенное нетто.
   SELL: доля = amount / стоимость перед изъятием (≤ 1), вложенное × доля списывается, реализованный = amount − fee −
   списанное. Для рыночных бумаг поведение прежнее (паритет с Python).
+* **loadMarket** отдаёт также `splits: {SECID: [{date, before, after}]}` (`market.splits`, дробления по сегодняшнюю дату; применяются через `ledger.applySplits`).
 * **loadMarket** дополнительно отдаёт `today`, `start`, `bonds: {SECID: {amortizations, offers, matDate, offerDate}}`;
   `coupons[SECID]` — `[{date, value, rate}]` (bondization); `quotes[SECID]` ещё `change` (₽ за бумагу с прошлого закрытия,
   в неторговый день 0; у облигаций — по чистой цене), `changePct`, `market`, `lot`; `meta` — `{class, sector, issuer, name, isin,

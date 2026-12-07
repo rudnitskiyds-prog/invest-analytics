@@ -1,6 +1,6 @@
 // Скринеры #/screener/stocks|funds|bonds: данные собирает сборщик, web/lib/screener.js их загружает,
 // фильтрует и сортирует; здесь только элементы управления и вывод таблицы (web/CONTRACT.md, «Скринеры»).
-// Состояние фильтров — в query внутри hash (#/screener/stocks?sector=it&sort=cagr), ссылкой можно поделиться.
+// Поиск, сортировка и страница — в query внутри hash (ссылкой можно поделиться); фильтры колонок — в памяти.
 
 import { DATA_BASE } from "./config.js";
 import { downloadCsv, h, notice, put, tableWrap } from "./dom.js";
@@ -31,38 +31,10 @@ const TERM_ALIAS = {
   eff_simple: "effective_rate", eff_apy: "effective_rate_apy", income: "deposit_income",
 };
 
-/**
- * Фильтры по видам. keys — возможные имена колонки (берётся первая, что есть в columns);
- * type: select — равенство, range — от–до, max — «до», year — дата не позже конца года.
- * Для pct-колонок пользователь вводит проценты, в фильтр уходят доли.
- */
-const FILTERS = {
-  stocks: [
-    { id: "sector", type: "select", keys: ["sector"], label: "Сектор" },
-    { id: "cagr", type: "range", keys: ["cagr"], label: "CAGR, %" },
-    { id: "dd", type: "range", keys: ["max_drawdown"], label: "Макс. просадка, %" },
-    { id: "pe", type: "range", keys: ["pe"], label: "P/E" },
-    { id: "dy", type: "range", keys: ["div_yield", "dividend_yield"], label: "Див. доходность, %" },
-  ],
-  funds: [
-    { id: "cls", type: "select", keys: ["asset_class"], label: "Класс активов" },
-    { id: "ftype", type: "select", keys: ["fund_type"], label: "Тип фонда" },
-    { id: "strat", type: "select", keys: ["strategy"], label: "Стратегия" },
-    { id: "uk", type: "select", keys: ["issuer", "management_company"], label: "УК" },
-    { id: "fee", type: "max", keys: ["fee", "commission", "commission_pct"], label: "Комиссия до, %" },
-  ],
-  bonds: [
-    { id: "type", type: "select", keys: ["type"], label: "Тип" },
-    { id: "ytm", type: "range", keys: ["yield"], label: "Доходность, %" },
-    { id: "dur", type: "range", keys: ["duration_days"], label: "Дюрация, дн." },
-    { id: "mat", type: "year", keys: ["maturity_date"], label: "Погашение до (год)" },
-    { id: "lvl", type: "select", keys: ["listing_level"], label: "Уровень листинга" },
-  ],
-};
-
 const cache = new Map(); // kind → Promise<data>
 let root = null;
-let st = null;           // {kind, data, cols, filters, query, els}
+let st = null;           // {kind, data, cols, query, els, cf}
+const colFilters = {};   // фильтры колонок по виду скринера: переживают уход со страницы и «Назад»
 let seq = 0;
 
 // ---------------------------------------------------------------- общие помощники (их же использует page-portfolios.js)
@@ -177,10 +149,8 @@ async function render(kind) {
     return;
   }
   const { query } = parseHash();
-  const has = new Set(data.columns.map((c) => c.key));
-  const filters = []; // фильтры — в шапке колонок (как в Excel), см. openColFilter
   if (kind === "funds") registerFundUk(data.rows.map((r) => [r.secid, r.issuer])); // логотип УК у всех её фондов
-  st = { kind, data, filters, query, cols: loadCols(kind, data.columns), els: {}, cf: {} };
+  st = { kind, data, query, cols: loadCols(kind, data.columns), els: {}, cf: (colFilters[kind] ||= {}) };
   put(body,
     h("p", { class: "scr-meta muted" },
       `Данные на ${fmtDateTime(data.updated)} · источник: ${data.source || "—"}`),
@@ -206,38 +176,13 @@ function setQ(obj, { keepPage = false } = {}) {
 }
 
 function controls() {
-  const { data, filters } = st;
-  const colType = Object.fromEntries(data.columns.map((c) => [c.key, c.type]));
-  const fields = [
-    h("label", { class: "field scr-search" }, h("span", {}, "Поиск"),
-      h("input", {
-        type: "search", value: q("q"), placeholder: "Тикер или название", autocomplete: "off",
-        oninput: (e) => setQ({ q: e.target.value.trim() }),
-      })),
-  ];
-  for (const f of filters) {
-    if (f.type === "select") {
-      const values = [...new Set(data.rows.map((r) => r[f.key]).filter((v) => v != null && v !== ""))]
-        .sort((a, b) => String(a).localeCompare(String(b), "ru"));
-      const sel = h("select", { onchange: (e) => setQ({ [f.id]: e.target.value }) },
-        h("option", { value: "" }, "Все"),
-        values.map((v) => h("option", { value: String(v) }, String(v))));
-      sel.value = q(f.id);
-      fields.push(h("label", { class: "field" }, h("span", {}, f.label), sel));
-    } else {
-      const num = (id, ph) => h("input", {
-        type: "text", inputmode: "decimal", value: q(id), placeholder: ph, "aria-label": `${f.label} ${ph}`,
-        onchange: (e) => setQ({ [id]: e.target.value.trim() }),
-      });
-      const box = f.type === "range"
-        ? h("span", { class: "scr-range" }, num(`${f.id}_min`, "от"), "–", num(`${f.id}_max`, "до"))
-        : num(`${f.id}_max`, f.type === "year" ? "год" : "до");
-      fields.push(h("div", { class: "field" }, h("span", {}, f.label), box));
-    }
-    f.pct = colType[f.key] === "pct";
-  }
   return h("form", { class: "scr-controls card", onsubmit: (e) => e.preventDefault() },
-    h("div", { class: "scr-fields" }, fields),
+    h("div", { class: "scr-fields" },
+      h("label", { class: "field scr-search" }, h("span", {}, "Поиск"),
+        h("input", {
+          type: "search", value: q("q"), placeholder: "Тикер или название", autocomplete: "off",
+          oninput: (e) => setQ({ q: e.target.value.trim() }),
+        }))),
     h("div", { class: "scr-actions" },
       columnPicker(),
       h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: resetAll }, "Сбросить фильтры"),
@@ -245,7 +190,7 @@ function controls() {
 }
 
 function resetAll() {
-  st.cf = {};
+  st.cf = colFilters[st.kind] = {};
   const keep = ["sort", "dir"];
   const drop = [...st.query.keys()].filter((k) => !keep.includes(k));
   setQ(Object.fromEntries(drop.map((k) => [k, null])));
@@ -253,6 +198,17 @@ function resetAll() {
 }
 
 // ---------------------------------------------------------------- выбор колонок (localStorage)
+
+// меню «Колонки» (<details>) закрывается по нажатию мимо и по Esc
+document.addEventListener("pointerdown", (e) => {
+  for (const d of document.querySelectorAll(".scr-cols[open]")) if (!d.contains(e.target)) d.open = false;
+});
+document.addEventListener("keydown", (e) => {
+  const d = e.key === "Escape" && document.querySelector(".scr-cols[open]");
+  if (!d) return;
+  d.open = false;
+  d.querySelector("summary").focus();
+});
 
 const colsKey = (kind) => `fs-screener-cols-${kind}`;
 
@@ -296,27 +252,6 @@ function columnPicker() {
 
 // ---------------------------------------------------------------- фильтр, сортировка, таблица
 
-/** Фильтры для filterRows: {q, key: значение | {min, max}}; проценты из полей — в доли, год погашения — в «YYYY-12-31». */
-function currentFilters() {
-  const out = { q: q("q") };
-  const val = (f, id) => {
-    const x = parseNum(q(id));
-    return Number.isFinite(x) ? (f.pct ? x / 100 : x) : null;
-  };
-  for (const f of st.filters) {
-    if (f.type === "select") {
-      const v = q(f.id);
-      if (v) out[f.key] = f.key === "listing_level" ? [Number(v)] : v;
-    } else if (f.type === "year") {
-      const y = parseNum(q(`${f.id}_max`));
-      if (Number.isInteger(y)) out[f.key] = { max: `${y}-12-31` };
-    } else {
-      out[f.key] = { min: f.type === "range" ? val(f, `${f.id}_min`) : null, max: val(f, `${f.id}_max`) };
-    }
-  }
-  return out;
-}
-
 function currentSort() {
   const key = q("sort");
   if (!key && st.kind === "funds") return { key: "aum_rub", dir: "desc" };   // фонды по умолчанию — от большего СЧА к меньшему
@@ -325,7 +260,7 @@ function currentSort() {
 
 function selectedRows() {
   const sort = currentSort();
-  const rows = applyColFilters(filterRows(st.data.rows, currentFilters()));
+  const rows = applyColFilters(filterRows(st.data.rows, { q: q("q") }));
   return { rows: sort.key ? sortRows(rows, sort.key, sort.dir) : rows, sort };
 }
 
@@ -338,11 +273,6 @@ function renderResults() {
   st.els.count.textContent = rows.length === st.data.rows.length
     ? `Бумаг: ${fmtNum(rows.length)}`
     : `Найдено: ${fmtNum(rows.length)} из ${fmtNum(st.data.rows.length)}`;
-  if (!rows.length) {
-    put(st.els.table, h("p", { class: "no-data muted" }, "Под фильтры не попала ни одна бумага — ослабьте условия или сбросьте фильтры."));
-    put(st.els.pager);
-    return;
-  }
   const onSort = (key, num) => {
     const n = nextSort(sort, key, num);
     setQ({ sort: n.key, dir: n.dir });
@@ -350,7 +280,8 @@ function renderResults() {
   put(st.els.table, tableWrap(h("table", { class: "scr-table" },
     h("caption", { class: "sr-only" }, `${KINDS[st.kind]}: скринер`),
     sortableHead(cols, sort, onSort, colFilterBtn),
-    h("tbody", {}, part.map((r) => h("tr", {
+    h("tbody", {}, rows.length ? null : h("tr", {}, h("td", { colspan: cols.length, class: "no-data muted scr-empty" },
+      "Под фильтры не попала ни одна бумага — ослабьте условия или сбросьте фильтры.")), part.map((r) => h("tr", {
       class: "row-link",
       onclick: (e) => { if ((!r.no_quotes || r.isin) && !e.target.closest("a, button")) location.hash = symbolHref(r.no_quotes ? r.isin : r.secid); },
     }, cols.map((c, i) => (i === 0
@@ -380,7 +311,7 @@ function renderResults() {
 const blank = (v) => v == null || v === "";
 const isPctCol = (c) => /^pct/.test(c.type);
 
-/** Применить фильтры колонок: текст — выбранные значения, числа — «от/до»; пустые — по флажку «(Пусто)». */
+/** Применить фильтры колонок: текст — выбранные значения, числа и даты (ISO-строки) — «от/до»; пустые — по флажку «(Пусто)». */
 function applyColFilters(rows) {
   const fs = Object.entries(st.cf);
   if (!fs.length) return rows;
@@ -388,8 +319,8 @@ function applyColFilters(rows) {
     const v = r[k];
     if (blank(v)) return f.blanks;
     if (f.vals) return f.vals.has(String(v));
-    if (isNum(f.min) && !(v >= f.min)) return false;
-    if (isNum(f.max) && !(v <= f.max)) return false;
+    if (f.min != null && !(v >= f.min)) return false;
+    if (f.max != null && !(v <= f.max)) return false;
     return true;
   }));
 }
@@ -397,7 +328,7 @@ function applyColFilters(rows) {
 function colFilterBtn(c) {
   const on = !!st.cf[c.key];
   const btnEl = h("button", {
-    type: "button", class: `cf-btn${on ? " is-on" : ""}`, "aria-haspopup": "dialog",
+    type: "button", class: `cf-btn${on ? " is-on" : ""}`, "aria-haspopup": "dialog", "data-cf": c.key,
     "aria-label": `Фильтр: ${c.label}${on ? " (включён)" : ""}`, title: on ? "Фильтр включён" : "Фильтр",
     onclick: (e) => { e.stopPropagation(); openColFilter(c, e.currentTarget); },
   });
@@ -407,6 +338,8 @@ function colFilterBtn(c) {
 }
 
 let pop = null;
+/** Таблица перерисована — фокус на новую кнопку фильтра той же колонки. */
+const focusCol = (key) => st.els.table.querySelector(`.cf-btn[data-cf="${key}"]`)?.focus();
 function closePop() {
   if (!pop) return;
   pop.remove();
@@ -416,7 +349,12 @@ function closePop() {
 }
 window.addEventListener("hashchange", () => closePop());   // окно фильтра не остаётся на другой странице
 const outside = (e) => { if (pop && !pop.contains(e.target) && !e.target.closest(".cf-btn")) closePop(); };
-const onEsc = (e) => { if (e.key === "Escape") closePop(); };
+const onEsc = (e) => {
+  if (e.key !== "Escape" || !pop) return;
+  const key = pop.dataset.cf;
+  closePop();
+  focusCol(key);
+};
 
 function openColFilter(c, btn) {
   closePop();
@@ -425,8 +363,8 @@ function openColFilter(c, btn) {
   const all = st.data.rows.map((r) => r[c.key]);
   const hasBlank = all.some(blank);
   const sortBtns = h("div", { class: "cf-sort" },
-    h("button", { type: "button", class: "btn btn-sm", onclick: () => { closePop(); setQ({ sort: c.key, dir: "asc" }); } }, num ? "По возрастанию" : "А → Я"),
-    h("button", { type: "button", class: "btn btn-sm", onclick: () => { closePop(); setQ({ sort: c.key, dir: "desc" }); } }, num ? "По убыванию" : "Я → А"));
+    h("button", { type: "button", class: "btn btn-sm", onclick: () => { closePop(); setQ({ sort: c.key, dir: "asc" }); focusCol(c.key); } }, num ? "По возрастанию" : "А → Я"),
+    h("button", { type: "button", class: "btn btn-sm", onclick: () => { closePop(); setQ({ sort: c.key, dir: "desc" }); focusCol(c.key); } }, num ? "По убыванию" : "Я → А"));
   let body;
   let read;
   if (!num) {
@@ -451,19 +389,26 @@ function openColFilter(c, btn) {
     body = [search, list];
     read = () => (checked.size === values.length && (blanks || !hasBlank) ? null : { vals: new Set(checked), blanks });
   } else {
+    const date = c.type === "date";
     const pct = isPctCol(c);
     const k = pct ? 100 : 1;
-    const inp = (v, ph) => h("input", { type: "text", inputmode: "decimal", value: isNum(v) ? String(+(v * k).toFixed(4)).replace(".", ",") : "", placeholder: ph, "aria-label": `${c.label} ${ph}` });
+    const inp = (v, ph) => h("input", date
+      ? { type: "date", value: v || "", "aria-label": `${c.label} ${ph}` }
+      : { type: "text", inputmode: "decimal", value: isNum(v) ? String(+(v * k).toFixed(4)).replace(".", ",") : "", placeholder: ph, "aria-label": `${c.label} ${ph}` });
+    const bound = (el) => {
+      if (date) return el.value || null;
+      const x = parseNum(el.value);
+      return Number.isFinite(x) ? x / k : null;
+    };
     const lo = inp(cur?.min, "от");
     const hi = inp(cur?.max, "до");
     const bl = h("input", { type: "checkbox", checked: cur ? cur.blanks : true });
-    body = [h("div", { class: "cf-range" }, lo, h("span", { "aria-hidden": "true" }, "–"), hi, pct ? h("span", { class: "muted" }, "%") : null),
+    body = [h("div", { class: date ? "cf-range cf-dates" : "cf-range" },
+      date ? [h("span", {}, "от"), lo, h("span", {}, "до"), hi] : [lo, h("span", { "aria-hidden": "true" }, "–"), hi, pct ? h("span", { class: "muted" }, "%") : null]),
       hasBlank ? h("label", { class: "cf-item" }, bl, h("span", {}, "(Пусто) — показывать строки без значения")) : null];
     read = () => {
-      const a = parseNum(lo.value);
-      const b = parseNum(hi.value);
-      const min = Number.isFinite(a) ? a / k : null;
-      const max = Number.isFinite(b) ? b / k : null;
+      const min = bound(lo);
+      const max = bound(hi);
       const blanks = hasBlank ? bl.checked : true;
       return min === null && max === null && blanks ? null : { min, max, blanks };
     };
@@ -474,13 +419,14 @@ function openColFilter(c, btn) {
     else delete st.cf[c.key];
     closePop();
     setQ({});
+    focusCol(c.key);
   };
-  pop = h("div", { class: "cf-pop card", role: "dialog", "aria-label": `Фильтр: ${c.label}` },
+  pop = h("div", { class: "cf-pop card", role: "dialog", "aria-label": `Фильтр: ${c.label}`, "data-cf": c.key },
     h("p", { class: "cf-title" }, c.label),
     sortBtns, body,
     h("div", { class: "cf-actions" },
       h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: apply }, "Применить"),
-      h("button", { type: "button", class: "btn btn-sm", onclick: () => { delete st.cf[c.key]; closePop(); setQ({}); } }, "Очистить")));
+      h("button", { type: "button", class: "btn btn-sm", onclick: () => { delete st.cf[c.key]; closePop(); setQ({}); focusCol(c.key); } }, "Очистить")));
   document.body.append(pop);
   const r = btn.getBoundingClientRect();
   const w = Math.min(320, window.innerWidth - 24);

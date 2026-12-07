@@ -40,10 +40,9 @@ export function loadEngine() {
 
 export function requireEngine() {
   if (!engine.ok) {
+    console.warn("модули web/lib не загрузились", engine.error);
     throw new UserError(
-      "Модули расчёта (web/lib) не загрузились — расчёты недоступны. " +
-        "Обновите страницу; если ошибка повторяется, сообщите разработчикам." +
-        (engine.error ? ` Подробности: ${engine.error.message}` : ""),
+      "Модули расчёта не загрузились — расчёты недоступны. Обновите страницу; если ошибка повторяется, сообщите разработчикам.",
     );
   }
   return engine;
@@ -61,10 +60,8 @@ export class UserError extends Error {
 export function requireSymbol() {
   const E = requireEngine();
   if (!E.symbol) {
-    throw new UserError(
-      "Модуль данных страницы бумаги (web/lib/symbol.js) не загрузился." +
-        (engine.symbolError ? ` Подробности: ${engine.symbolError.message}` : ""),
-    );
+    console.warn("не загрузился web/lib/symbol.js", engine.symbolError);
+    throw new UserError("Данные страницы бумаги сейчас недоступны. Обновите страницу.");
   }
   return E;
 }
@@ -74,7 +71,8 @@ export function libFn(mod, name) {
   const m = engine[mod];
   const fn = m?.[name];
   if (typeof fn !== "function") {
-    throw new UserError(`Расчёт пока недоступен: в web/lib/${mod}.js нет функции ${name}().`);
+    console.warn(`в web/lib/${mod}.js нет функции ${name}()`);
+    throw new UserError("Этот расчёт пока недоступен. Обновите страницу.");
   }
   return fn;
 }

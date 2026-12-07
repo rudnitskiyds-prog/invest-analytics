@@ -1,6 +1,7 @@
 """СЧА биржевых фондов из ISS Мосбиржи -> public/data/fund_aum.json.
 
 Источник — история расчётной цены пая (iNAV) на рынке index, борд INAV: поле CAPITALIZATION = СЧА фонда, ₽.
+CAPITALIZATION приходит в валюте iNAV (CURRENCYID) — пересчитывается в рубли по курсу ЦБ на ту же дату.
 secid iNAV — обычно <тикер>A, иначе ищем бумагу «iNAV <тикер>» (EQMXE, ESGEG...).
 Список фондов — биржевые из rusetfs_funds.json (сформированные) и tinvest_etfs.json.
 Запуск: python -m scripts.collect_fund_aum (нужна сеть; ISS_CA_BUNDLE — как у остальных сборщиков).
@@ -13,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from core.data import iss
+from core.data import cbr, iss
 
 DATA = Path(__file__).resolve().parent.parent / "public" / "data"
 
@@ -29,7 +30,7 @@ def tickers() -> list[str]:
 
 
 def aum(tk: str, start: str):
-    """-> (СЧА ₽, дата 'YYYY-MM-DD', secid iNAV) или None."""
+    """-> (СЧА ₽, дата 'YYYY-MM-DD', secid iNAV, валюта iNAV) или None (нет значения > 0 или курса)."""
     cands = [tk + "A"]
     try:
         cands += [r.secid for r in iss.search(tk).itertuples()
@@ -38,12 +39,16 @@ def aum(tk: str, start: str):
         pass
     for sid in dict.fromkeys(cands):
         try:
-            s = iss.index_history(sid, start, field="CAPITALIZATION")
-        except Exception:
+            h = iss.history(sid, start, engine="stock", market="index")
+            h = h[h["CAPITALIZATION"].astype(float) > 0] if len(h) else h
+            if not len(h):
+                continue
+            day, cur = h.index[-1].strftime("%Y-%m-%d"), cbr.normalize_currency(h["CURRENCYID"].iloc[-1])
+            value = float(h["CAPITALIZATION"].iloc[-1]) * cbr.currency_rate_on(cur, day)
+        except Exception as e:  # нет курса/ISS: лучше без СЧА, чем в чужой валюте
+            print(f"  {sid}: {type(e).__name__}: {str(e)[:120]}", file=sys.stderr)
             continue
-        s = s[s > 0]
-        if len(s):
-            return float(s.iloc[-1]), s.index[-1].strftime("%Y-%m-%d"), sid
+        return value, day, sid, cur
     return None
 
 
@@ -53,7 +58,7 @@ def main() -> int:
     for tk in tickers():
         r = aum(tk, start)
         if r:
-            funds[tk] = {"aum_rub": round(r[0], 2), "date": r[1], "inav": r[2]}
+            funds[tk] = {"aum_rub": round(r[0], 2), "date": r[1], "inav": r[2], "currency": r[3]}
         else:
             miss.append(tk)
     out = DATA / "fund_aum.json"

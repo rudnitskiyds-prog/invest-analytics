@@ -42,6 +42,7 @@ class NoData extends Error {}
 
 let gen = 0;
 let route = null;
+let refocus = null;    // id поля, которому вернуть фокус после перерисовки панели
 const memo = new Map();
 // факты для ассистента: блоки кладут сюда уже выведенные значения (сбрасываются в render())
 let facts = [];
@@ -222,7 +223,13 @@ export function init() {}
 
 export function onShow(r) {
   route = { ticker: r.params.ticker, query: r.query };
+  refocus = null;
   render();
+}
+
+/** Ушли со страницы: поздние ответы не должны менять заголовок другой страницы. */
+export function onHide() {
+  gen++;
 }
 
 export function onGlobalChange() {
@@ -255,7 +262,6 @@ async function renderCbrFund(root, isin, my) {
   if (!cbr) return false;
   const [nav, st] = await Promise.all([libFn("symbol", "loadUkNav")(isin, { base: DATA_BASE }), libFn("symbol", "loadFundStructure")(isin, { base: DATA_BASE })]);
   if (my !== gen) return true;
-  const bm = libFn("symbol", "fundBenchmark")({ indexText: cbr.index, name: cbr.name });
   $("#sym-title").textContent = cbr.name || isin;
   $("#sym-lead").textContent = [cbr.uk, cbr.type ? `${cbr.type} фонд` : null, cbr.rules_no ? `ПДУ ${cbr.rules_no}` : null].filter(Boolean).join(" · ");
   document.title = `${cbr.name || isin} — FinServ`;
@@ -274,7 +280,7 @@ async function renderCbrFund(root, isin, my) {
     nav?.nav?.length > 2 ? h("section", { class: "card sym-block" }, h("h3", { class: "card-title" }, "Стоимость пая"),
       h("p", { class: "card-sub" }, `Источник: сайт управляющей компании, данные на ${fmtDate(nav.nav_date)}.`), h("div", { class: "chart-box" }, canvas)) : null,
     st && (st.by_class || st.by_sector || st.top) ? (() => { const body = h("div", { class: "blk-body" }); const sub = h("p", { class: "card-sub" }); const sec = h("section", { class: "card sym-block" }, h("h3", { class: "card-title" }, "Структура портфеля"), sub, body); renderStructure(body, (t) => { sub.textContent = t; }, st); return sec; })() : null,
-    h("p", { class: "muted" }, `Для сравнения выбран бенчмарк: ${bm.key}. Справочный расчёт, не инвестиционная рекомендация.`));
+    h("p", { class: "muted" }, "Справочный расчёт, не инвестиционная рекомендация."));
   if (nav?.nav?.length > 2) lineChart(canvas, { series: [{ name: "Стоимость пая", dates: nav.nav.map((r) => r[0]), values: nav.nav.map((r) => r[1]) }], yTitle: "₽", yFormat: "price" });
   return true;
 }
@@ -293,7 +299,7 @@ function render() {
   if (S.isDemo()) {
     put(root, h("div", { class: "notice notice-info", role: "status" },
       h("p", {}, h("strong", {}, "Страница бумаги работает только на живых данных ISS Мосбиржи. "),
-        "Ей нужны дневные свечи, текущие котировки и справочник бумаги, а в демо-режиме есть только месячные ряды индексов из эталонных фикстур."),
+        "Ей нужны дневные свечи, текущие котировки и справочник бумаги, а в демо-режиме есть только месячные ряды индексов."),
       h("p", {}, h("a", { href: S.liveHref(), class: "notice-link" }, `Открыть ${t} на живых данных`), " · ",
         h("a", { href: href("/tools/metrics"), class: "notice-link" }, "Коэффициенты индексов в демо"))));
     return;
@@ -303,11 +309,17 @@ function render() {
     return;
   }
   if (/^RU[0-9A-Z]{10}$/.test(t) && engine.ok) {
-    // ПИФ без биржевых торгов (ISIN из витрины ЦБ) — отдельная карточка без ISS
+    // ПИФ без биржевых торгов (ISIN из витрины ЦБ) — отдельная карточка без ISS; тикер вида ISIN есть и у облигаций
     put(root, skeleton(4));
-    renderCbrFund(root, t, my).then((ok) => { if (!ok && my === gen) put(root, notice("warn", `${t}: фонд не найден в витрине ПИФ Банка России, на Мосбирже страницы тоже нет.`)); }).catch((e) => { if (my === gen) put(root, notice("warn", humanize(e))); });
+    renderCbrFund(root, t, my).then((ok) => { if (!ok && my === gen) renderIss(root, t, my); })
+      .catch((e) => { if (my === gen) put(root, notice("warn", humanize(e))); });
     return;
   }
+  renderIss(root, t, my);
+}
+
+/** Обычная карточка бумаги по данным ISS (в том числе облигации с тикером-ISIN). */
+function renderIss(root, t, my) {
   if (!engine.ok && !engine.error) {
     // модули lib ещё грузятся — main.js вызовет onShow повторно, когда они будут готовы
     put(root, skeleton(4));
@@ -391,6 +403,7 @@ function renderToolbar(box, t, benchKey, cmp) {
   sel.addEventListener("change", () => {
     setQuery({ b: sel.value });
     route.query.set("b", sel.value);
+    refocus = sel.id;
     render();
   });
   const cmpInput = h("input", { id: "sym-cmp", type: "text", value: cmp, placeholder: "Тикер, например GAZP" });
@@ -400,6 +413,7 @@ function renderToolbar(box, t, benchKey, cmp) {
     setQuery({ cmp: x });
     if (x) route.query.set("cmp", x);
     else route.query.delete("cmp");
+    refocus = "sym-cmp";
     render();
   };
   const field = h("div", { class: "field" }, h("label", { for: "sym-cmp" }, "Сравнить с бумагой"), cmpInput);
@@ -410,6 +424,8 @@ function renderToolbar(box, t, benchKey, cmp) {
     h("p", { class: "hint" }, "Коэффициенты — по дневным доходностям; безрисковая ставка — доходность коротких ОФЗ на те же даты."),
   );
   attachSearch(cmpInput, { onPick: apply });
+  if (refocus) $(`#${refocus}`)?.focus();
+  refocus = null;
 }
 
 // ---------------------------------------------------------------- блоки
@@ -636,7 +652,10 @@ function buildBlocks(root, ctx) {
   block(root, { id: "rating", title: "Рейтинг риск/доходность" }, async (body, live, setSub) => {
     const stats = await statsOf();
     if (!live()) return;
-    if (!stats || !stats.items) throw new NoData("Рейтинг появится после ночного пересчёта (public/data/symbol_stats.json).");
+    if (!stats || !stats.items) {
+      console.warn("нет данных symbol_stats.json");
+      throw new NoData("Рейтинг появится после ночного пересчёта.");
+    }
     const it = stats.items[t];
     const n = it ? stats.classes?.[it.class]?.n : null;
     const src = `Источник: ${stats.source || "ISS MOEX (расчёт FinServ)"}, обновлено ${fmtDate(String(stats.updated || "").slice(0, 10))}.`;

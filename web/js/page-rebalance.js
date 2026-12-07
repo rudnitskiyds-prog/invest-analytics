@@ -2,7 +2,7 @@
 // Расчёты — web/lib/rebalance.js (schedule, driftReport, rebalanceOrders, toIcs) и ledger.js/quotes.js.
 
 import { fact, registerFacts } from "./assistant.js";
-import { baseOptions, colorOf, renderChart, themeColors } from "./charts.js";
+import { baseOptions, distinctColors, renderChart, themeColors } from "./charts.js";
 import { $, downloadBlob, errorNotice, h, notice, put, tableWrap } from "./dom.js";
 import { engine, requireEngine, UserError } from "./engine.js";
 import { fmtDate, fmtNum, fmtPct, fmtRub, parseNum } from "./format.js";
@@ -74,7 +74,10 @@ function draw() {
     return;
   }
   try { requireEngine(); } catch (e) { return put(rest, errorNotice(e)); }
-  if (!engine.rebalance) return put(rest, errorNotice(new UserError("Модуль web/lib/rebalance.js не загрузился — расчёты недоступны.")));
+  if (!engine.rebalance) {
+    console.warn("не загрузился web/lib/rebalance.js", engine.rebalanceError);
+    return put(rest, errorNotice(new UserError("Расчёт ребалансировки сейчас недоступен. Обновите страницу.")));
+  }
   put(rest, scheduleCard(pf));
   if (!held.length) {
     put(rest, scheduleCard(pf), notice("info", "В портфеле пока нет бумаг — отклонения и заявки появятся после покупок."), doneButton(pf));
@@ -166,6 +169,7 @@ function analysis(pf, tx, v) {
   const excluded = [...new Set([...noVal, ...noPx])].sort();
   const names = missingText(excluded, quotes);
   const out = [];
+  if (!v.splitsOk) out.push(notice("warn", "Список дроблений Мосбиржи не загрузился — после дробления бумаги стоимость и заявки могут быть неверными."));
   if (excluded.length) out.push(notice("warn", `Нет цены для: ${names}. Бумаги исключены из расчёта отклонений; заявки не рассчитаны.`));
   const values = {};
   for (const [s, x] of Object.entries(val)) if (!excluded.includes(s)) values[s] = Number.isFinite(x) ? x : 0;
@@ -236,6 +240,7 @@ function analysis(pf, tx, v) {
 
 function drawDrift(canvas, dr) {
   if (!window.Chart) return;
+  const [target, fact] = distinctColors([{ name: "Цель" }, { name: "Факт" }]);
   renderChart(canvas, () => {
     const t = themeColors();
     const opts = baseOptions({ legend: true });
@@ -246,8 +251,8 @@ function drawDrift(canvas, dr) {
       y: { beginAtZero: true, grid: { color: t.grid }, border: { display: false }, ticks: { color: t.muted, callback: (x) => `${fmtNum(x * 100, 0)} %` }, title: { display: true, text: "Доля в портфеле, %", color: t.muted } },
     };
     return { type: "bar", data: { labels: dr.map((r) => r.secid), datasets: [
-      { label: "Цель", data: dr.map((r) => r.target), backgroundColor: colorOf("Цель"), borderRadius: 4, maxBarThickness: 32 },
-      { label: "Факт", data: dr.map((r) => r.current), backgroundColor: colorOf("Факт"), borderRadius: 4, maxBarThickness: 32 },
+      { label: "Цель", data: dr.map((r) => r.target), backgroundColor: target, borderRadius: 4, maxBarThickness: 32 },
+      { label: "Факт", data: dr.map((r) => r.current), backgroundColor: fact, borderRadius: 4, maxBarThickness: 32 },
     ] }, options: opts };
   });
 }

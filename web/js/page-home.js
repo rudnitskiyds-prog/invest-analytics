@@ -396,7 +396,7 @@ async function showPortfolios() {
     data = await r.json();
   } catch {
     pfShown = false;
-    put(strip, notice("warn", "Готовые портфели сейчас недоступны (файл portfolios.json не загрузился)."));
+    put(strip, notice("warn", "Готовые портфели сейчас недоступны. Обновите страницу позже."));
     for (const id of ["#home-corr"]) put($(id), h("span", { class: "muted" }, "Нет данных."));
     rails["home-portfolios"]();
     return;
@@ -485,7 +485,7 @@ function showCorr(data) {
     h("div", { class: "hm-scroll" }, h("table", { class: "heatmap" }, h("thead", {}, head), h("tbody", {}, ...body))),
     h("figcaption", { class: "hm-legend" },
       h("span", {}, "−1"), h("i", { class: "hm-scale" }), h("span", {}, "+1"),
-      h("span", { class: "muted" }, ` Месячные доходности с ${span} г. Источник: portfolios.json`)));
+      h("span", { class: "muted" }, ` Месячные доходности с ${span} г. Расчёт FinServ по готовым портфелям.`)));
   pairs.sort((x, y) => y.c - x.c);
   const hi = pairs[0];
   const lo = pairs[pairs.length - 1];

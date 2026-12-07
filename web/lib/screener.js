@@ -80,6 +80,7 @@ const num = (v) => {
   return Number.isFinite(x) ? x : null;
 };
 const pct = (v) => { const x = num(v); return x === null ? null : x / 100; };
+const positive = (v) => { const x = num(v); return x > 0 ? x : null; }; // СЧА и комиссия: ноль и меньше — нет данных
 const baseDir = (base) => { const b = base || DEFAULT_DATA_BASE; return b.endsWith('/') ? b : b + '/'; };
 const up = (s) => String(s || '').toUpperCase();
 
@@ -154,7 +155,7 @@ function cbrCategory(c) {
   if (!c || !c.strategy) return null;
   if (c.strategy !== 'пассивная') return 'Активный';
   const ix = c.index || '';
-  if (/RUSFAR|RUONIA|GLDRUB|золот|денежн|портфел|всепогод/i.test(ix)) return 'Пассивный';
+  if (/RUSFAR|RUONIA|Overnight|Funding\s+(Average\s+)?Rate|GLDRUB|золот|денежн|портфел|всепогод/i.test(ix)) return 'Пассивный';
   if (/мосбирж/i.test(ix) && !/доходъ|атон|мкб|cbonds/i.test(ix)) return 'Индексный';
   return 'Квазииндексный';
 }
@@ -203,8 +204,11 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
     const b = bm.get(secid);
     const isin = (t && t.isin) || r.isin || (/^RU[0-9A-Z]{10}$/.test(secid) ? secid : null);
     const c = cb.get(isin);
-    const p1 = ((tr.get(secid) || {}).periods || {})['1Y'] || {};
-    const fee = num(r.commission_pct) !== null ? r.commission_pct : t && t.fixed_commission;
+    // тот же порядок источников в scripts/collect_fund_tracking.py (platform_commissions)
+    const fee = positive(r.commission_pct) ?? positive(t && t.fixed_commission) ?? positive(c && c.fee_total_pct);
+    // TD/TE — только индексным фондам; расхождение |TD| с комиссией больше 5 п.п. — признак негодного сопоставления
+    let p1 = (b && b.category === 'index' && ((tr.get(secid) || {}).periods || {})['1Y']) || {};
+    if (Math.abs(num(p1.td_ann) ?? 0) - (fee ?? 0) / 100 > 0.05) p1 = {};
     return {
       // название фонда — как в витрине ЦБ (если фонд там есть), иначе из T-Invest / RusETFs
       secid, name: (c && c.name) || (t && t.name) || r.name || (st.get(secid) || {}).name || secid, ...logo(t),
@@ -216,7 +220,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
           // фонды денежного рынка следуют за индикатором (RUSFAR и т. п.) — пассивные, но не индексные
           : /репо|денежн|ликвидност/i.test(`${r.asset_class || ''} ${r.asset_subclass || ''} ${r.name || ''}`) ? 'Пассивный'
             : MANUAL[secid] || (MANUAL_RE.test((t && t.name) || r.name || (st.get(secid) || {}).name || '') ? 'Активный' : null)),
-      commission: pct(num(fee) !== null ? fee : c && c.fee_max_pct), aum_rub: num((aum[secid] || {}).aum_rub) ?? num(r.aum_rub) ?? num((un[isin] || {}).aum_rub),
+      commission: pct(fee), aum_rub: positive((aum[secid] || {}).aum_rub) ?? positive(r.aum_rub) ?? positive((un[isin] || {}).aum_rub),
       td_1y: num(p1.td_ann), te_1y: num(p1.te_ann),
       ...risk(st.get(secid)),
     };
@@ -228,7 +232,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
     rows.push({
       secid: c.isin || `ПДУ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true, bench_doc: benchText(c),
       issuer: normUk(c.uk), asset_class: c.category || null, special: special(c), fund_type: c.type, strategy: cbrCategory(c),
-      commission: pct(c.fee_max_pct), aum_rub: num((un[c.isin] || {}).aum_rub), td_1y: null, te_1y: null,
+      commission: pct(c.fee_total_pct), aum_rub: positive((un[c.isin] || {}).aum_rub), td_1y: null, te_1y: null,
       ret_1m: num(c.ret_1m), ret_3m: num(c.ret_3m), ret_6m_cbr: num(c.ret_6m), ret_12m: num(c.ret_12m),
       // торгуемые на бирже ПИФ без рейтинга: коэффициенты по ценам ISS от 12 мес. (zpif_stats.json), без score
       ...risk(zp[c.isin] || un[c.isin]),

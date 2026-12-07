@@ -672,6 +672,21 @@ def write_bond_quotes(data: list, updated: str) -> None:
     _write("bond_quotes", {"updated": updated, "source": SCREENER_BONDS_SOURCE, "items": items})
 
 
+YIELD_BOUNDS = (-0.10, 1.00)   # доходность вне этих границ — артефакт расчёта по случайной цене, не показываем
+MIN_TRADED_FOR_VOLUME_RULE = 1 / 3
+
+
+def clean_bond_yields(rows: list) -> list:
+    """yield = None вне YIELD_BOUNDS и у выпусков без оборота за день. Правило оборота не применяется, пока
+    сделки есть меньше чем у трети выпусков: это начало торгового дня, а не неликвидность."""
+    by_volume = sum(bool(r["volume_rub"]) for r in rows) >= len(rows) * MIN_TRADED_FOR_VOLUME_RULE
+    for r in rows:
+        y = r["yield"]
+        if y is not None and (not YIELD_BOUNDS[0] <= y <= YIELD_BOUNDS[1] or (by_volume and not r["volume_rub"])):
+            r["yield"] = None
+    return rows
+
+
 def screener_bonds(spec: dict) -> tuple:
     """Облигации режимов TQOB и TQCB для скринера (одна витрина ISS на режим через core.data.iss.bonds).
     В файл попадают все непогашенные выпуски с ценой (LAST, иначе PREVPRICE), без отсечения по обороту:
@@ -680,7 +695,7 @@ def screener_bonds(spec: dict) -> tuple:
     nkd — в валюте расчётов (в TQOB/TQCB — рубли); volume_rub — VALTODAY_RUR на момент сбора;
     facevalue — FACEVALUE ISS (текущий номинал, у амортизируемых/индексируемых ≠ 1000);
     yield — EFFECTIVEYIELD (marketdata_yields), иначе YIELD; к погашению или к оферте, как считает биржа;
-    0 у доходности и дюрации — нет данных (null). coupon_freq — round(365 / COUPONPERIOD)."""
+    0 у доходности и дюрации — нет данных (null); доходность чистится clean_bond_yields. coupon_freq — round(365 / COUPONPERIOD)."""
     from core.data import iss
     today = dt.date.today().isoformat()
     rows, extra = [], {}
@@ -715,7 +730,7 @@ def screener_bonds(spec: dict) -> tuple:
         extra[board] = n
         _check(f"облигаций {board}", n, spec["min_rows"][board])
     rows.sort(key=lambda r: (r["board"], r["secid"]))
-    return rows, len(rows), extra
+    return clean_bond_yields(rows), len(rows), extra
 
 
 def collect_screener_bonds(name: str, spec: dict) -> dict:

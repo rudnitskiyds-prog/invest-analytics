@@ -4,7 +4,7 @@
 ещё нет в symbol_stats.json. Бумага ищется в ISS по ISIN (iss/securities?q=ISIN), торгуемая
 (is_traded = 1) — берутся месячные свечи основного режима за 10 лет. Коэффициенты — те же функции,
 что у рейтинга (core/analytics/ranking.symbol_metrics), но от 12 месяцев истории (у рейтинга — от 36),
-поэтому в рейтинг (score) эти фонды не входят.
+поэтому в рейтинг (score) эти фонды не входят. Фонды с неликвидным рядом (см. illiquid) отбрасываются.
 Запуск: python -m scripts.collect_zpif_stats (нужна сеть; ISS_CA_BUNDLE — как у остальных сборщиков).
 """
 from __future__ import annotations
@@ -24,6 +24,9 @@ from core.data import iss
 DATA = Path(__file__).resolve().parent.parent / "public" / "data"
 MIN_MONTHS = 12
 YEARS = 10
+MIN_TRADED_SHARE = 0.9   # доля месяцев со сделками от первой свечи до конца окна
+MAX_JUMP = 0.5           # изменение цены месяц к месяцу
+MAX_CBR_GAP = 0.25       # |доходность цены за 12 мес. − доходность пая по ЦБ|, доли
 
 
 def _load(name):
@@ -49,13 +52,29 @@ def find(isin: str):
     return r["secid"], r["primary_boardid"]
 
 
+def illiquid(s: pd.Series, till, cbr_ret_12m=None, cbr_date=None) -> str | None:
+    """Причина, по которой биржевые цены нельзя считать ценой пая, или None. s — месячные закрытия."""
+    months = pd.period_range(s.index[0], till, freq="M")
+    if len(s) / len(months) < MIN_TRADED_SHARE:
+        return "мало месяцев со сделками"
+    if (s.pct_change().abs() > MAX_JUMP).any():
+        return "скачок цены больше 50 % за месяц"
+    if cbr_ret_12m is not None and cbr_date:
+        m = s.set_axis(s.index.to_period("M"))
+        end = pd.Period(cbr_date, "M")
+        if end in m.index and end - 12 in m.index and abs(m[end] / m[end - 12] - 1 - cbr_ret_12m) > MAX_CBR_GAP:
+            return "расхождение с доходностью пая по ЦБ больше 25 п.п."
+    return None
+
+
 def main() -> int:
     stats = (_load("symbol_stats").get("items") or {})
-    cbr = _load("cbr_funds").get("funds") or []
+    showcase = _load("cbr_funds")
+    cbr = showcase.get("funds") or []
     rf_rate = _rf_series()
     till = dt.date.today().replace(day=1) - dt.timedelta(days=1)
     start = (pd.Timestamp(till) - pd.DateOffset(years=YEARS)).date().isoformat()
-    out, n_seen = {}, 0
+    out, n_seen, dropped = {}, 0, {}
     for c in cbr:
         isin = c.get("isin")
         if not isin or c.get("type") == "Биржевой" or c.get("status") != "Сформирован" or isin in stats:
@@ -74,11 +93,15 @@ def main() -> int:
             continue
         if len(s) - 1 < MIN_MONTHS:
             continue
+        why = illiquid(s, till, c.get("ret_12m"), showcase.get("as_of"))
+        if why:
+            dropped[why] = dropped.get(why, 0) + 1
+            continue
         rf = ranking.mean_rate(rf_rate, s.index[0], s.index[-1]) if len(rf_rate) else float("nan")
         rf = rf if math.isfinite(rf) else 0.0
         met = ranking.symbol_metrics(s, rf)
         out[isin] = {"secid": secid, "board": board, "rf": round(rf, 6),
-                     **{k: (round(v, 6) if isinstance(v, float) and math.isfinite(v) else None)
+                     **{k: (round(v, 6) if isinstance(v, (int, float)) and math.isfinite(v) else None)
                         for k, v in met.items() if k in ("cagr", "volatility", "max_drawdown", "sharpe", "sortino", "months")}}
     if not out:
         print("ОШИБКА: не найдено ни одного торгуемого ПИФ — файл не меняем", file=sys.stderr)
@@ -89,7 +112,7 @@ def main() -> int:
                                "min_months": MIN_MONTHS, "items": out}, ensure_ascii=False, separators=(",", ":")),
                    encoding="utf-8")
     os.replace(tmp, DATA / "zpif_stats.json")
-    print(f"ПИФ без рейтинга: проверено {n_seen}, с торгами и историей ≥ {MIN_MONTHS} мес.: {len(out)}")
+    print(f"ПИФ без рейтинга: проверено {n_seen}, с торгами и историей ≥ {MIN_MONTHS} мес.: {len(out)}; отброшены: {dropped}")
     return 0
 
 

@@ -56,6 +56,19 @@ function ordered(tx) {
   }).map((x) => x[0]);
 }
 
+/**
+ * Операции в нынешнем количестве бумаг (apply_splits в Python): цены ISS скорректированы на сплиты задним числом,
+ * поэтому у операций раньше даты сплита qty × after/before, price × before/after; суммы не меняются.
+ * splits — {SECID: [{date, before, after}]} (symbol.fetchSplits). Исходный массив не меняется.
+ */
+export function applySplits(tx, splits = {}) {
+  return tx.map((t) => {
+    const k = (splits[t.secid] || []).reduce((a, s) => (day(t.date) < s.date ? a * (s.after / s.before) : a), 1);
+    if (k === 1) return t;
+    return { ...t, qty: isBlank(t.qty) ? t.qty : Number(t.qty) * k, price: isBlank(t.price) ? t.price : Number(t.price) / k };
+  });
+}
+
 /** Изменение денежного остатка по каждой операции (в порядке tx). */
 export function cashFlow(tx) {
   return tx.map((r) => SIGN[typeOf(r)] * Math.abs(amountOf(r)) - fee(r));

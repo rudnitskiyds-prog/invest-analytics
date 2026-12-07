@@ -38,6 +38,18 @@ function activePage() {
   return PAGES[active?.page] || home;
 }
 
+function closeMenu() {
+  $("#nav-toggle").setAttribute("aria-expanded", "false");
+  $("#site-nav").classList.remove("open");
+}
+
+// risk_free.json грузим, только когда панель параметров впервые видна и модули расчёта уже загружены
+function noteRf() {
+  if (rfNoted || !active?.paramsScope || !(engine.ok || engine.error)) return;
+  rfNoted = true;
+  rfHeaderNote().then((t) => { $("#g-rf-hint").textContent = t; });
+}
+
 function show(route) {
   if (route.redirect) {   // совместимые старые адреса (#/indices → #/screener/indices)
     history.replaceState(null, "", `${location.pathname}${location.search}#${route.redirect}`);
@@ -45,6 +57,7 @@ function show(route) {
   }
   if (active && active.page !== route.page) activePage().onHide?.();   // остановить таймеры ушедшей страницы
   active = route;
+  closeMenu();
   for (const p of $$(".panel")) p.hidden = p.id !== `panel-${route.panel}`;
   for (const a of $$("[data-nav]")) {
     if (a.dataset.nav === route.nav) a.setAttribute("aria-current", "page");
@@ -55,12 +68,11 @@ function show(route) {
     else a.removeAttribute("aria-current");
   }
   $("#tool-nav").hidden = !route.tool;
-  const scr = { stocks: "Акции", funds: "Фонды", bonds: "Облигации", deposits: "Вклады", indices: "Индексы" }[location.hash.split("/")[2]];
+  const scr = { stocks: "Акции", funds: "Фонды", bonds: "Облигации" }[route.params?.kind];
   if (scr) $("#scr-crumb").textContent = scr;
   // общие параметры: на инструментах — все, на странице бумаги — только безрисковая ставка
   $("#params-bar").hidden = !route.paramsScope;
-  // risk_free.json грузим, только когда панель параметров впервые видна (на главной не нужен)
-  if (route.paramsScope && !rfNoted) { rfNoted = true; rfHeaderNote().then((t) => { $("#g-rf-hint").textContent = t; }); }
+  noteRf();
   for (const el of $$("[data-param-scope='tools']")) el.hidden = route.paramsScope !== "all";
   document.title = `${route.title} — FinServ`;
   if (S.isDemo()) $("#live-link").href = S.liveHref();
@@ -123,8 +135,17 @@ function setupChrome() {
   const subBtns = [...document.querySelectorAll(".nav-sub-btn")];
   const setSub = (btn) => { for (const b of subBtns) b.setAttribute("aria-expanded", b === btn ? "true" : "false"); };
   for (const b of subBtns) b.addEventListener("click", () => setSub(b.getAttribute("aria-expanded") === "true" ? null : b));
-  document.addEventListener("click", (e) => { if (!e.target.closest(".has-sub")) setSub(null); });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".has-sub")) setSub(null);
+    if (!e.target.closest("#site-nav, #nav-toggle")) closeMenu();
+  });
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("#site-nav").classList.contains("open")) {
+      closeMenu();
+      setSub(null);
+      toggle.focus();
+      return;
+    }
     const open = subBtns.find((b) => b.getAttribute("aria-expanded") === "true");
     if (e.key === "Escape" && open) {
       setSub(null);
@@ -133,8 +154,7 @@ function setupChrome() {
   });
   $("#site-nav").addEventListener("click", (e) => {
     if (e.target.closest("a")) {
-      toggle.setAttribute("aria-expanded", "false");
-      $("#site-nav").classList.remove("open");
+      closeMenu();
       setSub(null);
     }
   });
@@ -156,15 +176,17 @@ async function start() {
   }
   const banner = $("#engine-banner");
   if (!applyChartDefaults()) {
-    banner.append(notice("error", "Библиотека графиков не загрузилась (web/vendor/chart.umd.min.js). Таблицы будут доступны, графики — нет. Обновите страницу."));
+    console.warn("не загрузился web/vendor/chart.umd.min.js");
+    banner.append(notice("error", "Библиотека графиков не загрузилась. Таблицы будут доступны, графики — нет. Обновите страницу."));
   }
 
   await loadEngine();
+  noteRf();
   if (!engine.ok) {
+    console.warn(engine.error);
     banner.append(notice("error",
       "Модули расчёта не загрузились — бэктест, граница и коэффициенты сейчас недоступны. " +
-      "Обновите страницу; если ошибка повторяется, сообщите разработчикам. " +
-      `Подробности: ${engine.error?.message || engine.error}`));
+      "Обновите страницу; если ошибка повторяется, сообщите разработчикам."));
   } else {
     registerEntities([...Object.keys(engine.strategies.STRATEGIES), backtest.PF_NAME]);
     $("#catalog-list").replaceChildren(...catalogList().map((a) => h("option", { value: a.key }, a.name)));

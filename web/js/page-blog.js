@@ -194,7 +194,7 @@ export function onShow(route) {
     if (had) (focus || box.querySelector("h1"))?.focus({ preventScroll: true });
   }).catch(() => {
     if (mine !== seq) return;
-    box.querySelector(".blog-list, .post")?.append(notice("warn", "Блог сейчас недоступен: файл blog.json не загрузился. Обновите страницу позже."),
+    box.querySelector(".blog-list, .post")?.append(notice("warn", "Блог сейчас недоступен. Обновите страницу позже."),
       h("p", {}, h("a", { href: href("/") }, "На главную")));
   });
 }

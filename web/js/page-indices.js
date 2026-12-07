@@ -118,7 +118,7 @@ export async function onShow() {
   const data = await loadIndices();
   if (!data) {
     put(root, h("div", { class: "panel-head" }, h("h2", {}, "Индексы"), screenerTabs("indices")),
-      notice("info", "Данных по индексам пока нет: файл indices.json собирается ночью из выгрузок Мосбиржи и ЦБ. Загляните завтра."));
+      notice("info", "Данных по индексам пока нет: они собираются ночью из выгрузок Мосбиржи и ЦБ. Загляните завтра."));
     return;
   }
   if (drawn === data && root.querySelector(".idx-body")) return;

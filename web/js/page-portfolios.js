@@ -1,7 +1,7 @@
 // Портфели #/portfolios/lazy (листинг) и #/portfolio/{slug} — перенос pages/8_Портфели.py.
 // Все числа — готовые из public/data/portfolios.json (сборщик); здесь только отбор и форматирование.
 
-import { colorOf, heatStyle, lineChart, renderChart, themeColors } from "./charts.js";
+import { distinctColors, heatStyle, lineChart, renderChart, themeColors } from "./charts.js";
 import { DATA_BASE } from "./config.js";
 import { downloadCsv, h, notice, put, tableWrap } from "./dom.js";
 import { fmtDate, fmtDateTime, fmtNum, fmtPct, fmtRub } from "./format.js";
@@ -82,7 +82,7 @@ export async function onShow(route) {
     if (my !== seq) return;
     console.warn(e);
     put(root, h("div", { class: "panel-head" }, h("h2", {}, "Портфели")),
-      notice("error", "Не удалось загрузить данные портфелей (portfolios.json). Обновите страницу чуть позже."));
+      notice("error", "Не удалось загрузить данные портфелей. Обновите страницу чуть позже."));
     return;
   }
   if (my !== seq) return;
@@ -166,14 +166,15 @@ function renderRiskReturn(box, d, state, rows, seg, update) {
       : h("p", { class: "no-data muted" }, "Для этого периода не хватает истории."));
   if (!pts.length || !window.Chart) return;
   const groups = [...new Set(pts.map((p) => p.group))].sort();
+  const colors = distinctColors(groups.map((name) => ({ name })));
   renderChart(canvas, () => {
     const t = themeColors();
     const axis = (text) => ({ title: { display: true, text, color: t.muted }, grid: { color: t.grid }, ticks: { color: t.muted, callback: (v) => `${fmtNum(v * 100, 0)} %` } });
     return {
       type: "scatter",
       data: {
-        datasets: groups.map((g) => ({
-          label: g, backgroundColor: colorOf(g), borderColor: "#fff", borderWidth: 1.5, pointRadius: 7, pointHoverRadius: 9,
+        datasets: groups.map((g, i) => ({
+          label: g, backgroundColor: colors[i], borderColor: "#fff", borderWidth: 1.5, pointRadius: 7, pointHoverRadius: 9,
           data: pts.filter((p) => p.group === g).map((p) => ({ x: p.volatility, y: p.ret, name: p.name })),
         })),
       },

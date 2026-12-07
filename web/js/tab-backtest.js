@@ -379,11 +379,12 @@ function render() {
 
   // показатели — одни и те же для карточек, «Если коротко» и таблицы
   const reports = {};
-  for (const n of names) reports[n] = E.metrics.computeAll(results[n].equity, bench, g.rf, g.freq);
+  // коэффициенты, просадки и годовые доходности — по TWR: пополнения не считаются доходностью
+  for (const n of names) reports[n] = E.metrics.computeAll(results[n].twr, bench, g.rf, g.freq);
   if (bench) reports[benchName] = E.metrics.computeAll(bench, bench, g.rf, g.freq);
 
-  // Годовой процент — только при фактическом сроке ≥ 1 года; при пополнениях CAGR стоимости включает взносы,
-  // поэтому показываем денежно-взвешенную доходность (xirr). kind: "cagr" | "xirr" | "total" | null.
+  // Годовой процент — только при фактическом сроке ≥ 1 года; при пополнениях вместо CAGR (TWR) в сводке
+  // показываем денежно-взвешенную доходность (xirr). kind: "cagr" | "xirr" | "total" | null.
   const growth = (n, s, withContrib) => {
     const long = yearsOf(s) >= 1;
     if (withContrib) {
@@ -481,25 +482,25 @@ function render() {
       h("label", { class: "switch" }, logBox, h("span", {}, "Логарифмическая шкала"))),
     h("div", { class: "chart-box" }, eqCanvas),
     p.contrib > 0
-      ? h("p", { class: "hint" }, "При пополнениях CAGR по стоимости завышен: в стоимость входят внесённые средства.")
+      ? h("p", { class: "hint" }, "График показывает стоимость вместе со взносами. Коэффициенты, просадки и доходность по годам считаются без учёта взносов (TWR).")
       : null));
   drawEq();
 
-  // --- просадки
+  // --- просадки и годовые доходности — по TWR
+  const perfSeries = lineSeries.map((s) => (results[s.name] && !s.bench ? { ...s, ...results[s.name].twr } : s));
   const ddCanvas = h("canvas", { role: "img", "aria-label": "График просадок" });
   out.append(h("section", { class: "card" },
     h("h3", { class: "card-title" }, "Просадки", hint("max_drawdown")),
     h("p", { class: "card-sub" }, "Снижение стоимости от предыдущего максимума"),
     h("div", { class: "chart-box short" }, ddCanvas)));
   lineChart(ddCanvas, {
-    series: lineSeries.map((s) => ({ ...E.metrics.drawdownSeries({ dates: s.dates, values: s.values }), name: s.name, bench: s.bench })),
+    series: perfSeries.map((s) => ({ ...E.metrics.drawdownSeries({ dates: s.dates, values: s.values }), name: s.name, bench: s.bench })),
     yTitle: "Просадка, %", yFormat: "pct",
   });
 
   // --- показатели эффективности
   const cols = Object.keys(reports);
-  const metricsTable = buildMetricsTable(cols, reports, (c) => colorOf(c, { bench: c === benchName && !!bench }),
-    { contrib: p.contrib > 0 });
+  const metricsTable = buildMetricsTable(cols, reports, (c) => colorOf(c, { bench: c === benchName && !!bench }));
   const costs = names.map((n) => {
     const r = results[n];
     return `${n}: оборот ${fmtNum(r.turnover, 1)}×, комиссии ${fmtRub(r.costs)}, налог ${fmtRub(r.taxes)}`;
@@ -520,7 +521,7 @@ function render() {
   out.append(h("section", { class: "card" },
     h("h3", { class: "card-title" }, "Доходность по годам"),
     h("p", { class: "card-sub" }, "Первый и последний годы — неполные, от даты начала / до даты конца"),
-    tableWrap(heatmap(lineSeries))));
+    tableWrap(heatmap(perfSeries))));
 
   // --- журнал сделок
   const sel = h("select", { id: "bt-trades-sel" }, ...names.map((n) => h("option", { value: n }, n)));
@@ -543,16 +544,13 @@ function render() {
   drawTrades();
 }
 
-// contrib: при пополнениях CAGR и накопленная доходность считаются по стоимости ряда, то есть включают взносы
-export function buildMetricsTable(cols, reports, colorFor, { contrib = false } = {}) {
-  const GROWTH = new Set(["cagr", "total_return"]);
+export function buildMetricsTable(cols, reports, colorFor) {
   const { LABELS_RU, PERCENT_FIELDS } = engine.metrics;
   const pf = toSet(PERCENT_FIELDS);
   const head = h("tr", {}, h("th", { scope: "col" }, "Показатель"),
     ...cols.map((c) => h("th", { scope: "col", class: "num" },
       h("span", { class: "swatch", style: { background: colorFor(c) }, "aria-hidden": "true" }), c)));
-  const rows = entries(LABELS_RU).map(([key, base]) => {
-    const label = contrib && GROWTH.has(key) ? `${base} (по стоимости, включая взносы)` : base;
+  const rows = entries(LABELS_RU).map(([key, label]) => {
     // aria-label на th — чтобы кнопка «?» не попадала в имя заголовка строки
     return h("tr", {},
       h("th", { scope: "row", "aria-label": label }, h("span", {}, label), hint(key)),

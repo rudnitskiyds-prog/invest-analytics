@@ -816,9 +816,6 @@ def _metrics(page, out="#bt-out") -> dict[str, dict[str, str]]:
     }}""")
 
 
-CONTRIB = " (по стоимости, включая взносы)"
-
-
 def test_summary_matches_metrics_table(demo):
     """«в среднем X % в год» и «ниже максимума на Y %» в сводке — те же CAGR и макс. просадка, что в таблице."""
     demo.goto("?demo=1", "#/tools/backtest")
@@ -838,9 +835,10 @@ def test_summary_matches_metrics_table(demo):
     demo.check_clean()
 
 
-def _xirr_reference(cap: float, contrib: float) -> dict[str, float]:
-    """XIRR по потокам Python-бэктеста (core) на той же месячной фикстуре, что и демо: −invested[0], −взносы, +итог."""
+def _contrib_reference(cap: float, contrib: float) -> dict[str, tuple[float, float]]:
+    """{портфель: (XIRR потоков, CAGR по TWR)} Python-бэктеста (core) на той же месячной фикстуре, что и демо."""
     from core.analytics.backtest import BacktestConfig, run_backtest, xirr
+    from core.analytics.metrics import cagr
     from core.analytics.strategies import STRATEGIES
     from tests.web.fixture_loader import load_fixture
 
@@ -853,27 +851,23 @@ def _xirr_reference(cap: float, contrib: float) -> dict[str, float]:
         # первая дата — конец месяца, поэтому пополнение уже в ней: invested[0] = cap + contrib
         flows = [(inv.index[0], -float(inv.iloc[0]))] + [(d, -float(v)) for d, v in inv.diff().iloc[1:].items() if v > 0]
         flows.append((r.equity.index[-1], float(r.equity.iloc[-1])))
-        out[name] = xirr(flows)
+        out[name] = xirr(flows), cagr(r.twr)
     return out
 
 
 def test_summary_with_contributions_shows_xirr(demo):
-    """С пополнениями показывается денежно-взвешенная доходность (XIRR потоков), а не CAGR ряда стоимости;
-    строки CAGR и накопленной доходности видны и подписаны «(по стоимости, включая взносы)»."""
+    """С пополнениями в сводке — денежно-взвешенная доходность (XIRR потоков); CAGR в таблице считается
+    по TWR (взносы не доходность) и подписан без пометок."""
     demo.goto("?demo=1", "#/tools/backtest")
     page = demo.page
     page.wait_for_selector("#bt-out table.metrics-table", timeout=TIMEOUT)
     page.fill("#bt-contrib", "50000")
     _rerun(page, "Посчитать", "#bt-out")
     summ, table = _summary(page), _metrics(page)
-    for label in ("CAGR (среднегод.)", "Накопленная доходность"):
-        assert label not in table, f"«{label}» без пометки о взносах"
-        row = page.locator("#bt-out table.metrics-table tbody tr", has=page.locator(f"th[aria-label='{label}{CONTRIB}']"))
-        assert row.count() == 1 and row.is_visible(), f"«{label}{CONTRIB}» не видна"
-        assert f"{label}{CONTRIB}" in row.locator("th").inner_text()
+    assert "без учёта взносов (TWR)" in page.locator("#bt-out").inner_text()
     kpis = page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#bt-out .kpi:not(.bench)')]"
                          ".map((k) => [k.querySelector('.kpi-name').textContent, k.querySelector('.kpi-sub').textContent" + _NBSP_JS + "]))")
-    ref = _xirr_reference(1_000_000, 50_000)
+    ref = _contrib_reference(1_000_000, 50_000)
     assert summ and set(summ) <= set(ref), (summ.keys(), ref.keys())
     for name, text in summ.items():
         assert "с учётом пополнений" in text, f"{name}: {text}"
@@ -883,9 +877,10 @@ def test_summary_with_contributions_shows_xirr(demo):
         assert m, text
         shown = _pct(m.group(1))
         assert _pct(kpis[name].split("с учётом пополнений", 1)[1]) == shown, (kpis[name], text)
-        assert abs(shown - ref[name] * 100) <= 0.05 + 1e-6, f"{name}: показано {shown} %, XIRR {ref[name] * 100:.3f} %"
-        # CAGR ряда стоимости включает взносы и поэтому заметно выше
-        assert shown < _pct(table["CAGR (среднегод.)" + CONTRIB][name]) - 1, (name, shown)
+        xirr_ref, twr_ref = ref[name]
+        assert abs(shown - xirr_ref * 100) <= 0.05 + 1e-6, f"{name}: показано {shown} %, XIRR {xirr_ref * 100:.3f} %"
+        in_table = _pct(table["CAGR (среднегод.)"][name])
+        assert abs(in_table - twr_ref * 100) <= 0.05 + 1e-6, f"{name}: в таблице {in_table} %, CAGR TWR {twr_ref * 100:.3f} %"
     demo.check_clean()
 
 

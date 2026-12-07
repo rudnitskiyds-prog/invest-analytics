@@ -1,7 +1,7 @@
 // «Мой портфель»: общие элементы вкладок (карточки-итоги, кольца целей, графики, таблицы с сортировкой).
 // Здесь нет расчётов — только вывод чисел, которые вернул web/lib/portfolio-analytics.js.
 
-import { baseOptions, colorOf, heatStyle, renderChart, themeColors } from "./charts.js";
+import { baseOptions, distinctColors, heatStyle, renderChart, themeColors } from "./charts.js";
 import { downloadCsv, errorNotice, h, notice, tableWrap } from "./dom.js";
 import { engine } from "./engine.js";
 import { fmtDate, fmtNum, fmtPct, fmtRub } from "./format.js";
@@ -205,7 +205,7 @@ export function donut(canvas, items, { center = null } = {}) {
     opts.plugins.tooltip.callbacks = { label: (it) => ` ${items[it.dataIndex].label}: ${fmtPct(items[it.dataIndex].share, 1)} · ${fmtRub(items[it.dataIndex].value)}` };
     return {
       type: "doughnut",
-      data: { labels: items.map((x) => x.label), datasets: [{ data: items.map((x) => x.value), backgroundColor: items.map((x) => colorOf(x.label)), borderColor: themeColors().surface, borderWidth: 2 }] },
+      data: { labels: items.map((x) => x.label), datasets: [{ data: items.map((x) => x.value), backgroundColor: distinctColors(items.map((x) => ({ name: x.label }))), borderColor: themeColors().surface, borderWidth: 2 }] },
       options: opts,
       plugins: center ? [{ id: "center", afterDraw(c) {
         const { ctx, chartArea: a } = c;
@@ -226,8 +226,9 @@ export function donut(canvas, items, { center = null } = {}) {
 
 /** Легенда для кольца: список «цвет · название · доля». */
 export function shareLegend(items, { money = true } = {}) {
-  return h("ul", { class: "my-legend" }, items.map((x) => h("li", {},
-    h("span", { class: "my-dot", style: { background: colorOf(x.label) }, "aria-hidden": "true" }),
+  const colors = distinctColors(items.map((x) => ({ name: x.label })));
+  return h("ul", { class: "my-legend" }, items.map((x, i) => h("li", {},
+    h("span", { class: "my-dot", style: { background: colors[i] }, "aria-hidden": "true" }),
     h("span", { class: "my-legend-name" }, x.label, x.count ? h("span", { class: "muted" }, ` · ${fmtNum(x.count)}`) : null),
     h("span", { class: "my-legend-val" }, fmtPct(x.share, 1), money ? h("span", { class: "muted" }, ` ${fmtRub(x.value)}`) : null))));
 }
@@ -259,8 +260,9 @@ export function stackBars(canvas, labels, stacks, { goal = null, yTitle = "Вы�
   renderChart(canvas, () => {
     const t = themeColors();
     const narrow = window.innerWidth < 600;
-    const datasets = stacks.map((s) => {
-      const c = colorOf(s.name);
+    const colors = distinctColors(stacks);
+    const datasets = stacks.map((s, i) => {
+      const c = colors[i];
       return { type: "bar", label: s.name, data: s.values, stack: "x", backgroundColor: s.values.map((_, i) => (mutedSet.has(i) ? `${c}99` : c)), borderWidth: 0, maxBarThickness: 34 };
     });
     if (isNum(goal) && goal > 0) {

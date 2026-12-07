@@ -88,8 +88,8 @@
     "isin": "RU000A0JR290",
     "name": "ВИМ - Индекс МосБиржи",
     "issuer": "ВИМ Инвестиции",
-    "index_code": "MCFTR",
-    "index_name": "Индекс МосБиржи полной доходности \"брутто\"",
+    "index_code": "MCF2TR",
+    "index_name": "Индекс МосБиржи полной доходности 2",
     "strategy": "passive",
     "commission_pct": 1.29,
     "pdu_limit_pct": 3.0,
@@ -151,7 +151,6 @@
     "pdu_limit_pct": 5.0,
     "aum_rub": 549998400.27,
     "asset_type": "облигации",
-    "mapping_note": "индекс еврооблигаций, возможно в валюте, фонд в рублях",
     "category": "index"
   },
   {
@@ -194,7 +193,7 @@
     "pdu_limit_pct": null,
     "aum_rub": 417440899.0,
     "asset_type": "облигации",
-    "mapping_note": "активный фонд, iNAV нет, индекс валютный",
+    "mapping_note": "активный фонд",
     "category": "active"
   },
   {
@@ -216,8 +215,8 @@
     "isin": "RU000A10A0N6",
     "name": "Акции компаний России в индексе МосБиржи",
     "issuer": "БКС",
-    "index_code": "MCFTR",
-    "index_name": "Индекс МосБиржи полной доходности \"брутто\"",
+    "index_code": "MCF2TR",
+    "index_name": "Индекс МосБиржи полной доходности 2",
     "strategy": "passive",
     "commission_pct": 0.98,
     "pdu_limit_pct": 10.0,
@@ -237,7 +236,6 @@
     "pdu_limit_pct": null,
     "aum_rub": null,
     "asset_type": "мультирынок",
-    "mapping_note": "сопоставление требует сверки с ПДУ",
     "category": "passive_other"
   },
   {
@@ -294,7 +292,6 @@
     "pdu_limit_pct": 10.0,
     "aum_rub": 119465393.14,
     "asset_type": "акции",
-    "mapping_note": "сильное отставание от индекса, индекс требует проверки по ПДУ",
     "category": "index"
   },
   {
@@ -316,14 +313,13 @@
     "isin": "RU000A10B6F8",
     "name": "Высоколиквидные акции России",
     "issuer": "Альфа-Капитал",
-    "index_code": "MOEXBC",
-    "index_name": "Индекс МосБиржи голубых фишек",
+    "index_code": "MEBCTR",
+    "index_name": "Индекс МосБиржи голубых фишек полной доходности «брутто»",
     "strategy": "passive",
     "commission_pct": 1.34,
     "pdu_limit_pct": 10.0,
     "aum_rub": 95156053.46,
     "asset_type": "акции",
-    "mapping_note": "индекс ценовой (без дивидендов), для TD нужен индекс полной доходности — сверить с ПДУ",
     "category": "index"
   },
   {
@@ -359,14 +355,13 @@
     "isin": "RU000A101R66",
     "name": "Акции компаний РФ с устойчивым развитием корпоративной и социальной культуры",
     "issuer": "РСХБ Управление Активами",
-    "index_code": "MRSV",
-    "index_name": "Индекс МосБиржи - РСПП Вектор устойчивого развития",
+    "index_code": "MRSVT",
+    "index_name": "Индекс МосБиржи - РСПП Вектор устойчивого развития, полной доходности брутто",
     "strategy": "passive",
     "commission_pct": 1.55,
     "pdu_limit_pct": 15.0,
     "aum_rub": 57810770.77,
     "asset_type": "акции",
-    "mapping_note": "индекс ценовой (без дивидендов), для TD нужен индекс полной доходности — сверить с ПДУ",
     "category": "index"
   },
   {
@@ -381,7 +376,6 @@
     "pdu_limit_pct": 10.0,
     "aum_rub": 47275342.32,
     "asset_type": "облигации",
-    "mapping_note": "индекс еврооблигаций, возможно в валюте, фонд в рублях",
     "category": "index"
   },
   {

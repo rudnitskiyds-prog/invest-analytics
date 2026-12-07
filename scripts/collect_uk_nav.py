@@ -6,6 +6,7 @@
 на месяц (последняя в месяце) плюс последняя дата. Коэффициенты — core/analytics/ranking.symbol_metrics
 по месячным ценам завершённых месяцев, от MIN_MONTHS месяцев; безрисковая ставка — как в
 scripts/collect_zpif_stats.py (risk_free.json, ranking.mean_rate).
+У фондов с выплатой дохода коэффициенты не считаются (null): пай падает на сумму выплаты.
 Сбой одной УК не роняет остальные; если не получено ни одного фонда — файл не меняется.
 Запуск: python -m scripts.collect_uk_nav (нужна сеть).
 """
@@ -25,6 +26,11 @@ from scripts.collect_zpif_stats import DATA, MIN_MONTHS, _load, _rf_series
 
 YEARS = 3
 METRICS = ("cagr", "volatility", "max_drawdown", "sharpe", "sortino", "months")
+RETURN_METRICS = METRICS[:-1]  # считаются по паю без выплат — для фондов с выплатой дохода искажены
+
+
+def pays_income(fund: dict) -> bool:
+    return bool(fund.get("income_payout")) or "с выплат" in str(fund.get("name") or "").lower()
 
 
 def thin(nav: dict, years: int = YEARS) -> list[list]:
@@ -73,6 +79,8 @@ def main() -> int:
                 out[isin] = {"uk": uk, "source_url": r["source_url"], "nav_date": rows[-1][0],
                              "aum_rub": round(r["aum_rub"], 2) if r.get("aum_rub") else None,
                              "nav": rows, **metrics(rows, rf_rate)}
+                if pays_income(next((f for f in funds if f["isin"] == isin), {})):
+                    out[isin].update(dict.fromkeys(RETURN_METRICS))
         except Exception as e:  # сайт УК: одна УК не роняет сборку
             failed[uk] = f"{type(e).__name__}: {str(e)[:160]}"
             print(f"  {uk}: {failed[uk]}", file=sys.stderr)

@@ -31,10 +31,34 @@ def _num(v):
         return None
 
 
-def _first_pct(text):
-    """Первое число с «%» из текста ПДУ («1,5% от среднегодовой СЧА» -> 1.5); иначе None."""
-    m = re.search(r"(\d+(?:[.,]\d+)?)\s*%", str(text or ""))
-    return float(m.group(1).replace(",", ".")) if m else None
+def fee_uk_pct(text):
+    """Вознаграждение УК, % от СЧА в год, из текста графы витрины; None, если ставка не однозначна.
+
+    Однозначно: ровно один процент «от … СЧА» и нет сумм в рублях (минимум/потолок меняет фактическую
+    ставку). Ступени («•», «;»): берётся последняя, только если она «после …» или «с <даты>» без конца срока.
+    """
+    steps = [x for x in re.split(r"[•;]", str(text or "")) if x.strip()]
+    if not steps or re.search(r"руб", str(text), re.I):
+        return None
+    last = steps[-1]
+    # ponytail: дата начала последней ступени не сравнивается с датой витрины; будущих ставок в файле нет
+    if len(steps) > 1 and (not re.search(r"после|\bс\s+\d", last) or re.search(r"\bпо\s+\d|\bдо\s+\d", last)):
+        return None
+    pcts = re.findall(r"(\d+(?:[.,]\d+)?)\s*%", last)
+    if len(pcts) != 1 or not re.search(r"СЧА|чистых активов", last):
+        return None
+    return float(pcts[0].replace(",", "."))
+
+
+def fee_total_pct(uk, infra, other):
+    """Вознаграждение УК + инфраструктуры + прочие расходы, % СЧА в год (для «не более» — верхняя граница).
+    None, если хотя бы одна из трёх ставок не однозначна; «не предусмотрено» — 0.
+    Лимит прочих расходов выше 3 % СЧА («10 % от СЧА», «90 % от СЧА») — формальный потолок, а не расход:
+    тогда берутся только вознаграждения УК и инфраструктуры."""
+    parts = [0.0 if str(t or "").strip().lower() == "не предусмотрено" else fee_uk_pct(t) for t in (uk, infra, other)]
+    if None in parts[:2] or not parts[0] or parts[2] is None:
+        return None
+    return round(parts[0] + parts[1] + (parts[2] if parts[2] <= 3 else 0.0), 4)
 
 
 def _txt(v):
@@ -57,7 +81,8 @@ def parse(wb) -> dict:
             "uk": _txt(r[6]), "site": _txt(r[8]),
             "strategy": (_txt(r[10]) or "").lower() or None, "index": _txt(r[11]), "deviation": _txt(r[12]),
             "fee_uk": _txt(r[13]), "fee_success": _txt(r[14]), "fee_max": _txt(r[16]),
-            "fee_max_pct": _first_pct(r[16]) or _first_pct(r[13]),
+            "fee_uk_pct": fee_uk_pct(r[13]), "fee_total_pct": fee_total_pct(r[13], r[15], r[16]),
+            "income_payout": (_txt(r[17]) or "").lower() == "предусмотрено",
             "ret_1m": _num(r[21]), "ret_3m": _num(r[22]), "ret_6m": _num(r[23]), "ret_12m": _num(r[24]),
         })
     as_of = dt.datetime.strptime(asof.group(1), "%d.%m.%Y").date().isoformat() if asof else None

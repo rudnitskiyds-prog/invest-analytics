@@ -143,3 +143,7 @@ details.card > summary { cursor: pointer; }
 .str-bar { display: block; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .str-bar i { display: block; height: 100%; background: var(--brand-strong); border-radius: 99px; }
 .str-pct { text-align: right; font-weight: 600; }
+
+/* фильтр по датам: «от» и «до» на отдельных строках */
+.cf-range.cf-dates { grid-template-columns: auto 1fr; }
+.cf-dates input { min-width: 0; width: 100%; }

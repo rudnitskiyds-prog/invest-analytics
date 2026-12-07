@@ -192,4 +192,5 @@ def test_committed_bond_quotes_consistent():
     q = json.loads((ROOT / "public" / "data" / "bond_quotes.json").read_text())["items"]
     assert 40 <= len(q) and all(set(v) == {"price_pct", "price_rub", "facevalue", "yield", "maturity_date"} for v in q.values())
     assert all(abs(v["price_rub"] - v["price_pct"] * v["facevalue"] / 100) < 0.006 for v in q.values())
-    assert q["SU26238RMFS4"]["price_rub"] == pytest.approx(508.43, abs=0.5)
+    # цена ОФЗ меняется каждый день (файл обновляет сборщик) — проверяем только разумный диапазон цены в % номинала
+    assert 20 < q["SU26238RMFS4"]["price_pct"] < 150 and q["SU26238RMFS4"]["facevalue"] == 1000
