@@ -56,7 +56,7 @@ function kpiRow(ov, np = 0) {
     kpi("Стоимость", fmtRub(ov.value), np ? incompleteNote(np) : h("span", {}, h("b", { class: signCls(ov.dayChange) }, signRub(ov.dayChange)), " ", h("span", { class: signCls(ov.dayChangePct) }, signPct(ov.dayChangePct, 2)), " за день"), { cls: np ? "my-incomplete" : "" }),
     kpi("Прибыль", signRub(ov.profit), np ? incompleteNote(np) : `${signPct(ov.profitPct, 1)} за всё время`, { cls: np ? "my-incomplete" : signCls(ov.profit) }),
     kpi("Доходность XIRR", fmtPct(ov.xirr, 1), "годовых с учётом пополнений и выводов", { tip: hint("xirr") }),
-    kpi("Пассивный доход", isNum(ov.passiveYield) ? `${fmtPct(ov.passiveYield, 1)} годовых` : "—", `${fmtRub(ov.passiveMonthAvg)} в месяц в среднем`, { tip: hint("passive_yield") }),
+    kpi("Пассивный доход", isNum(ov.passiveYield) ? `${fmtPct(ov.passiveYield, 1)} годовых` : "—", `${fmtRub(ov.passiveMonthAvg)} в месяц — получено за 12 мес.`, { tip: hint("passive_yield") }),
     h("div", { class: "kpi my-goals" }, h("div", { class: "kpi-name" }, "Цели"),
       h("div", { class: "my-rings" },
         ring(g.income?.share, "Доход", isNum(incTarget) ? `${fmtRub(incTarget)}/мес` : "не задана"),
@@ -136,7 +136,7 @@ function structureMini(ctx) {
   const ov = ctx.overview;
   const canvas = h("canvas", { role: "img", "aria-label": `Структура по классам: ${items.map((c) => `${c.label} ${fmtPct(c.share, 1)}`).join(", ")}` });
   whenIn(canvas, () => donut(canvas, items, { center: [fmtRub(ov?.value), ov?.counts ? `${fmtNum(ov.counts.assets)} поз.` : ""] }));
-  return card("Структура по классам", h("div", { class: "my-donut-wrap" }, h("div", { class: "my-donut" }, canvas), shareLegend(items, { money: false })),
+  return card("Структура по классам", h("div", { class: "my-donut-wrap" }, h("div", { class: "my-donut" }, canvas), shareLegend(items.map((x) => ({ ...x, count: 0 })), { money: false })),
     { extra: h("button", { type: "button", class: "btn-link", onclick: () => ctx.goTab("structure") }, "Подробнее →") });
 }
 
@@ -232,7 +232,7 @@ function profitCard(ctx) {
       h("span", {}, name),
       h("span", { class: "my-split-bar", "aria-hidden": "true" }, h("span", { class: (v || 0) < 0 ? "neg-fill" : "pos-fill", style: { width: `${Math.round((Math.abs(v || 0) / scale) * 100)}%` } })),
       h("b", { class: signCls(v) }, signRub(v))))),
-    h("p", { class: "hint" }, "Учтены и проданные бумаги. Комиссии и налоги — по вашим операциям."),
+    h("p", { class: "hint" }, "Учтены и проданные бумаги. Комиссии сделок уже входят в переоценку и закрытые сделки, здесь — прочие комиссии и налоги."),
   ]);
 }
 

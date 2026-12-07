@@ -262,3 +262,8 @@ input[type="file"] { font: inherit; font-size: 13px; max-width: 100%; }
 
 /* строки событий одной высоты (с суммой и без) — даты в соседних колонках на одном уровне */
 .my-events li { min-height: 56px; box-sizing: border-box; }
+
+/* узкая карточка структуры: кольцо поменьше, чтобы названия классов не обрезались */
+.my-col .my-donut-wrap { grid-template-columns: 130px minmax(0, 1fr); gap: 12px; }
+.my-col .my-donut { height: 130px; }
+@media (max-width: 700px) { .my-col .my-donut-wrap { grid-template-columns: minmax(0, 1fr); } }

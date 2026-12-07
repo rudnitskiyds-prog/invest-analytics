@@ -670,7 +670,7 @@ function forecastCalc(c, market, months) {
         am.forEach((a, i) => {
           if (!inWin(a.date) || a.value == null) return;
           const final = i === am.length - 1;
-          upcoming.push({ date: a.date, key: r.key, name: r.name, type: 'principal', amount: a.value * r.qty, status: 'declared' });
+          upcoming.push({ date: a.date, key: r.key, name: r.name, type: 'principal', final, amount: a.value * r.qty, status: 'declared' });
           pushEv(r, a.date, final ? 'maturity' : 'principal');
         });
         for (const o of bz.offers || []) pushEv(r, o.date, 'offer');
