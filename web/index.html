@@ -63,7 +63,7 @@
             <li><a href="#/screener/funds">Фонды</a></li>
             <li><a href="#/screener/bonds">Облигации</a></li>
             <li><a href="#/screener/deposits">Вклады</a></li>
-            <li><a href="#/screener/indices">Индексы</a></li>
+            <li><a href="#/screener/indices">Индексы и индикаторы</a></li>
             <li><a href="#/npf">НПФ</a></li>
           </ul>
         </li>
@@ -167,7 +167,7 @@
       <li><b>20+ лет</b><span>истории рынка в расчётах</span></li>
       <li><b id="fact-count">—</b><span>бумаг и фондов с коэффициентами</span></li>
       <li><b id="fact-npf">33</b><span>негосударственных пенсионных фонда</span></li>
-      <li><b id="fact-idx">—</b><span>индексов рынка в одном месте</span></li>
+      <li><b id="fact-idx">—</b><span>индексов и индикаторов в одном месте</span></li>
     </ul>
   </div>
 
@@ -195,7 +195,7 @@
         <li><a class="cv" href="#/screener/stocks">
           <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-screeners.jpg" srcset="img/promo/nx-screeners-800.jpg 800w, img/promo/nx-screeners.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
           <span class="cv-t"><b>Скринеры</b><i class="cv-arr" aria-hidden="true">↗</i></span>
-          <span class="cv-d">Акции, облигации, фонды, индексы и НПФ — с фильтрами, логотипами и рейтингами.</span>
+          <span class="cv-d">Акции, облигации, фонды, индексы, индикаторы и НПФ — с фильтрами, логотипами и рейтингами.</span>
         </a></li>
         <li><a class="cv" href="#/my">
           <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-my.jpg" srcset="img/promo/nx-my-800.jpg 800w, img/promo/nx-my.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
@@ -262,10 +262,10 @@
 
   <section class="home-block" id="home-idx" aria-labelledby="h-home-idx" hidden>
     <div class="block-head">
-      <h2 id="h-home-idx" class="block-title">Индексы <span class="hl">рынка</span></h2>
-      <div class="block-tools"><div class="rail-arrows" data-rail="home-indices"></div><a class="more" href="#/screener/indices">Все индексы →</a></div>
+      <h2 id="h-home-idx" class="block-title">Индексы и индикаторы <span class="hl">рынка</span></h2>
+      <div class="block-tools"><div class="rail-arrows" data-rail="home-indices"></div><a class="more" href="#/screener/indices">Все индексы и индикаторы →</a></div>
     </div>
-    <div class="rail" role="region" aria-label="Индексы рынка: прокручиваемая лента"><ul class="rail-track" id="home-indices" tabindex="0"></ul></div>
+    <div class="rail" role="region" aria-label="Индексы и индикаторы рынка: прокручиваемая лента"><ul class="rail-track" id="home-indices" tabindex="0"></ul></div>
   </section>
 
 </section>
@@ -403,7 +403,7 @@
   </div>
   <form id="fr-form" class="card form-card" novalidate>
     <fieldset class="group">
-      <legend>Базовые активы (индексы-аналоги ПИФов)</legend>
+      <legend>Базовые активы (индексы и индикаторы — аналоги ПИФов)</legend>
       <div id="fr-assets" class="chip-list"><p class="muted">Загрузка каталога…</p></div>
       <p class="hint" id="fr-ruonia-hint"><strong>Почему RUONIA лучше не включать:</strong> денежный рынок почти
         безрисков, поэтому граница вырождается в «всё в RUONIA»; его роль играет линия CML от безрисковой ставки.</p>
@@ -504,6 +504,10 @@
       <math><mi>n</mi></math> — число периодов в году (252 / 52 / 12),
       <math><msub><mi>V</mi><mi>t</mi></msub></math> — стоимость портфеля в момент <math><mi>t</mi></math>.</p>
   </div>
+
+  <h3 class="section-title" id="method-indicators">Индексы и индикаторы</h3>
+  <p>Индекс — расчётный показатель по корзине бумаг (акций или облигаций) с постоянной методикой пересчёта: он показывает, как ведёт себя сегмент рынка.</p>
+  <p>Индикатор — ставка или цена на конкретный момент, определённая по установленным правилам (ставки RUONIA и RUSFAR, цены драгоценных металлов): ценных бумаг в нём нет, поэтому повторить его покупкой корзины нельзя — фонды следуют за ним операциями на денежном рынке или покупкой металла.</p>
 
   <h3 class="section-title">Коэффициенты</h3>
   <div class="formula-list" id="formula-list">
@@ -698,7 +702,7 @@
     <ul>
       <li>Начальный капитал 1&nbsp;000&nbsp;000&nbsp;₽, без довнесений (опционально — пополнения).</li>
       <li>Ребалансировка раз в год в последний торговый день декабря (опционально — месяц / квартал / полгода, коридор).</li>
-      <li>Индексы-аналоги ПИФов вместо котировок фондов: комиссии УК, спред слежения и налоги не учитываются
+      <li>Индексы и индикаторы-аналоги ПИФов вместо котировок фондов: комиссии УК, спред слежения и налоги не учитываются
         (опционально — комиссия сделки и НДФЛ на реализованную прибыль).</li>
       <li>Безрисковая ставка — доходность коротких ОФЗ по датам периода (раздел «Безрисковая ставка» выше);
         бенчмарк — из параметров расчёта (по умолчанию MCFTR).</li>
@@ -734,7 +738,7 @@
     <div class="footer-col">
       <h2 class="footer-h">Источники данных</h2>
       <ul>
-        <li><a href="https://iss.moex.com/iss/reference/" rel="noopener">ISS Московской биржи</a> — котировки и индексы</li>
+        <li><a href="https://iss.moex.com/iss/reference/" rel="noopener">ISS Московской биржи</a> — котировки, индексы и индикаторы</li>
         <li><a href="https://www.cbr.ru/" rel="noopener">Банк России</a> — ставки и учётная цена золота</li>
         <li>T-Invest API — дивиденды, мультипликаторы, логотипы</li>
         <li><a href="https://rusetfs.com/" rel="noopener">RusETFs</a> — комиссии, УК и СЧА фондов</li>

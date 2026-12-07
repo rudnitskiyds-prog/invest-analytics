@@ -528,7 +528,12 @@ export async function loadFundInfo(secid, { base, fetchImpl } = {}) {
   } catch {
     return { info: null, market: empty };
   }
-  const rows = Array.isArray(json && json.data) ? json.data.filter((r) => r && typeof r === 'object' && r.ticker) : [];
+  let cats = {};
+  try {
+    cats = (await getCached(`${baseDir(base)}fund_categories.json`, fetchImpl, 'json', 2)).funds || {};
+  } catch { /* без файла остаётся класс RusETFs */ }
+  const rows = (Array.isArray(json && json.data) ? json.data.filter((r) => r && typeof r === 'object' && r.ticker) : [])
+    .map((r) => (cats[r.isin] ? { ...r, asset_class: cats[r.isin] } : r));
   const id = String(secid || '').toUpperCase();
   const info = rows.find((r) => String(r.ticker).toUpperCase() === id) || null;
   const traded = rows.filter((r) => (r.trade_status == null || r.trade_status === 'Торгуется') && (num(r.commission_pct) || 0) > 0);

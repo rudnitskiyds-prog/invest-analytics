@@ -68,7 +68,7 @@ def test_deposits_page_opens_with_table_and_tab(demo):
     assert demo.visible_panel() == ["panel-deposits"]
     assert page.locator("#deposits-root h2").inner_text() == "Вклады"
     assert _tabs(page) == [["Акции", None], ["Фонды", None], ["Облигации", None], ["Вклады", "page"],
-                           ["Индексы", None], ["НПФ", None]]
+                           ["Индексы и индикаторы", None], ["НПФ", None]]
     assert "Вклады" in page.locator("#nav-screeners a").all_inner_texts()
     assert page.locator(f"{TABLE} tbody tr").count() > 0
     assert page.locator("#deposits-root .notice-error, #deposits-root [role=alert]").count() == 0

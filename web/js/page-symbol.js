@@ -7,6 +7,7 @@ import { fact, registerFacts } from "./assistant.js";
 import { assetBadge } from "./logo.js";
 import { barChart, colorOf, destroyChart, heatStyle, lineChart, priceDigits } from "./charts.js";
 import { DATA_BASE } from "./config.js";
+import { INDICATORS } from "../lib/data.js";
 import { $, h, notice, put, tableWrap } from "./dom.js";
 import { assetLabel, engine, libFn, requireSymbol, toSet, UserError } from "./engine.js";
 import { FREQ_LABELS } from "./fields.js";
@@ -291,6 +292,31 @@ async function renderCbrFund(root, isin, my) {
   return true;
 }
 
+/** RUONIA, учётная цена золота и склейка корпоративных облигаций — расчётные ряды, страницы ISS у них нет. */
+const SERIES_ONLY = new Set(["RUONIA", "GOLD_CBR", "CORP_CHAIN"]);
+
+async function renderSeries(root, t, my, comp) {
+  const s = await getSeries(t, "1990-01-01", today());
+  if (my !== gen) return;
+  const rows = libFn("metrics", "periodReturns")(s);
+  $("#sym-title").textContent = assetLabel(t);
+  $("#sym-badge").replaceChildren(assetBadge(t, 48, "index"));
+  const canvas = h("canvas", { "aria-label": `${t}: значение по датам` });
+  put(root,
+    h("div", { class: "notice notice-info", role: "status" },
+      `${INDICATORS.has(t) ? "Индикатор" : "Расчётный индекс"}: котировок и торгов у него нет, поэтому здесь динамика и доходность по периодам. Данные на ${fmtDate(s.dates[s.dates.length - 1])}.`),
+    h("section", { class: "card sym-block" }, h("h3", { class: "card-title" }, "Динамика"), h("div", { class: "chart-box" }, canvas)),
+    h("section", { class: "card sym-block" }, h("h3", { class: "card-title" }, "Доходность по периодам"),
+      tableWrap(h("table", { class: "periods-table" },
+        h("thead", {}, h("tr", {}, ["Период", "За период", "CAGR"].map((x, i) => h("th", { scope: "col", class: i ? "num" : null }, x)))),
+        h("tbody", {}, RETURN_PERIODS.map(([k, label]) => h("tr", {}, h("th", { scope: "row" }, label),
+          h("td", { class: `num ${signClass(rows[k]?.ret)}` }, isNum(rows[k]?.ret) ? fmtPct(rows[k].ret, 1) : "—"),
+          h("td", { class: "num" }, isNum(rows[k]?.cagr) ? fmtPct(rows[k].cagr, 1) : "—"))))))),
+    h("p", {}, h("a", { href: href("/tools/metrics") }, "Коэффициенты риска и доходности — в инструменте «Коэффициенты бумаги»")),
+    ...(comp ? [comp] : []));
+  lineChart(canvas, { series: [{ name: t, dates: s.dates, values: s.values }], yTitle: "Значение", yFormat: "price" });
+}
+
 function render() {
   const my = ++gen;
   facts = [];
@@ -321,6 +347,11 @@ function render() {
     put(root, skeleton(4));
     renderCbrFund(root, t, my).then((ok) => { if (!ok && my === gen) renderIss(root, t, my, null); })
       .catch((e) => { if (my === gen) put(root, notice("warn", humanize(e))); });
+    return;
+  }
+  if (SERIES_ONLY.has(t) && engine.ok) {
+    put(root, skeleton(4));
+    renderSeries(root, t, my, comp).catch((e) => { if (my === gen) put(root, notice("warn", humanize(e))); });
     return;
   }
   renderIss(root, t, my, comp);
@@ -391,7 +422,7 @@ function renderHead(head, t, info) {
   $("#sym-lead").textContent = `${t}${info.shortName && info.shortName !== info.name ? ` · ${info.shortName}` : ""}`;
   document.title = `${info.shortName || t} (${t}) — FinServ`;
   const facts = [
-    ["Тип", info.typeLabel || classLabel(info.cls)],
+    ["Тип", INDICATORS.has(t) ? "Индикатор" : info.typeLabel || classLabel(info.cls)],
     ["ISIN", info.isin],
     [info.cls === "fund" ? "Управляющая компания" : "Эмитент", info.issuer],
     ["Начало торгов", info.firstTradeDate ? fmtDate(info.firstTradeDate) : null],
@@ -498,7 +529,7 @@ function buildBlocks(root, ctx) {
       fact(`${t}.turnover_day`, `${t}: оборот за день`, s.valueRub, "rub", fmtBigRub(s.valueRub), SRC),
       s.marketCap != null ? fact(`${t}.market_cap`, `${t}: капитализация`, s.marketCap, "rub", fmtBigRub(s.marketCap), SRC) : null);
     put(body, h("div", { class: "kpis" },
-      kpi("Цена", fmtPrice(s.last, unit), s.prevClose != null ? `закрытие накануне ${fmtPrice(s.prevClose, unit)}` : ""),
+      kpi("Цена", fmtPrice(s.last, unit), s.prevClose != null ? `цена накануне ${fmtPrice(s.prevClose, unit)}` : ""),
       kpi("Изменение за день", h("span", { class: signClass(s.changePct) }, signed(s.changePct, 2)),
         isNum(s.change) ? `${s.change > 0 ? "+" : ""}${fmtNum(s.change, Math.abs(s.change) < 0.01 ? 4 : priceDigits(s.last))} ${unit.startsWith("%") ? "п. п." : unit === "пунктов" ? "" : unit}` : ""),
       h("div", { class: "kpi" }, h("div", { class: "kpi-name", title: "Минимум и максимум внутридневных цен (свечи ISS) за 52 недели" }, "Диапазон 52 недель"),
@@ -590,7 +621,7 @@ function buildBlocks(root, ctx) {
       }
     }
     if (!live()) return;
-    setSub(`${withDivsNote(p)} Для периодов больше года — также CAGR (среднегодовая доходность).`);
+    setSub(`${withDivsNote(p)} Для периодов больше года — также CAGR (среднегодовая доходность). «1 день» — по ценам закрытия из истории торгов, поэтому может отличаться от «Изменения за день» вверху (там текущая цена против цены накануне).`);
     const SRC = "расчёт FinServ по данным ISS MOEX";
     for (const [key, rows] of [[t, mine], [benchKey, bm]]) {
       if (!rows) continue;

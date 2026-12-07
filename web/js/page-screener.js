@@ -11,7 +11,7 @@ import { href, parseHash, setQuery, symbolHref } from "./router.js";
 import { filterRows, loadScreener, sortRows } from "../lib/screener.js";
 
 const KINDS = { stocks: "Акции", funds: "Фонды", bonds: "Облигации" };
-const TABS = { ...KINDS, deposits: "Вклады", indices: "Индексы", npf: "НПФ" };
+const TABS = { ...KINDS, deposits: "Вклады", indices: "Индексы и индикаторы", npf: "НПФ" };
 
 /** Переключатель вкладок скринеров (общий для таблиц и страницы индексов). */
 export const screenerTabs = (kind) => h("nav", { class: "scr-tabs", "aria-label": "Вид бумаг" }, Object.entries(TABS).map(([k, label]) =>

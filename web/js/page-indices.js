@@ -7,6 +7,7 @@ import { HAS_COMPOSITION } from "./index-composition.js";
 import { assetBadge, IDX_SLUG } from "./logo.js";
 import { screenerTabs } from "./page-screener.js";
 import { symbolHref } from "./router.js";
+import { INDICATORS } from "../lib/data.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const CLASSES = Object.keys(IDX_SLUG);   // порядок групп
@@ -47,7 +48,7 @@ export const signedPct = (x, digits = 1) => (Number.isFinite(x)
   : h("span", { class: "muted" }, "—"));
 
 const slug = (it) => IDX_SLUG[it.class] || "eq";
-const kindLabel = (it) => (it.kind === "total_return" ? "полной доходности" : it.kind === "price" ? "ценовой" : "");
+const kindLabel = (it) => (INDICATORS.has(it.key) ? "индикатор" : it.kind === "total_return" ? "полной доходности" : it.kind === "price" ? "ценовой" : "");
 
 function card(it) {
   const funds = (it.etf || []).filter((f) => f?.secid).slice(0, 3);
@@ -106,9 +107,11 @@ function render(root, data) {
   fillBody(body, data.items);
   put(root,
     h("div", { class: "panel-head" },
-      h("h2", {}, "Индексы"),
+      h("h2", {}, "Индексы и индикаторы"),
       screenerTabs("indices"),
-      h("p", { class: "lead" }, "Индекс — это корзина бумаг, а не одна бумага: он показывает, как ведёт себя рынок целиком. Купить индекс напрямую нельзя, но похожие на него фонды (БПИФ) есть."),
+      h("p", { class: "lead" }, "Индекс — расчётный показатель по корзине бумаг (акций или облигаций) с постоянной методикой пересчёта: он показывает, как ведёт себя сегмент рынка."),
+      h("p", { class: "lead" }, "Индикатор — ставка или цена на конкретный момент, определённая по установленным правилам (ставки RUONIA и RUSFAR, цены драгоценных металлов): ценных бумаг в нём нет, поэтому повторить его покупкой корзины нельзя — фонды следуют за ним операциями на денежном рынке или покупкой металла."),
+      h("p", { class: "lead" }, "Купить индекс или индикатор напрямую нельзя, но похожие фонды (БПИФ) есть."),
       h("p", { class: "idx-meta muted" }, `Данные на ${fmtDate(data.as_of)} · источник: ${data.source || "—"}`)),
     h("div", { class: "idx-sort", role: "group", "aria-label": "Сортировка" }, btns), body);
 }
@@ -116,11 +119,11 @@ function render(root, data) {
 export function init() {}
 export async function onShow() {
   const root = $("#indices-root");
-  if (!root.children.length) put(root, h("div", { class: "panel-head" }, h("h2", {}, "Индексы"), screenerTabs("indices")), h("p", { class: "muted", role: "status" }, "Загружаем индексы…"));
+  if (!root.children.length) put(root, h("div", { class: "panel-head" }, h("h2", {}, "Индексы и индикаторы"), screenerTabs("indices")), h("p", { class: "muted", role: "status" }, "Загружаем индексы и индикаторы…"));
   const data = await loadIndices();
   if (!data) {
-    put(root, h("div", { class: "panel-head" }, h("h2", {}, "Индексы"), screenerTabs("indices")),
-      notice("info", "Данных по индексам пока нет: они собираются ночью из выгрузок Мосбиржи и ЦБ. Загляните завтра."));
+    put(root, h("div", { class: "panel-head" }, h("h2", {}, "Индексы и индикаторы"), screenerTabs("indices")),
+      notice("info", "Данных по индексам и индикаторам пока нет: они собираются ночью из выгрузок Мосбиржи и ЦБ. Загляните завтра."));
     return;
   }
   if (drawn === data && root.querySelector(".idx-body")) return;

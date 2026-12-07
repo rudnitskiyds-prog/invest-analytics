@@ -130,6 +130,7 @@ export const reconFlag = (diff, threshold = RECON_THRESHOLD) => (fin(diff) ? { d
 const push = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(v); };
 /** Индексы по (фонд, вид, месяц/дата). Дальше все функции принимают ix первым аргументом. */
 export function buildIndex(db) {
+  if (db.names) db.names = db.names.map((n) => String(n).replace(/^(\d{5})RMFS\d?$/, 'ОФЗ $1')); // госрегномер ОФЗ вместо названия
   const compBy = new Map(), structBy = new Map(), compM = new Map(), structM = new Map();
   db.comp.forEach((c) => { push(compBy, c.f + '|' + c.k, c); compM.set(c.f + '|' + c.k + '|' + c.d.slice(0, 7), c); });
   const struct = db.struct.map((s) => {

@@ -101,6 +101,6 @@ export function catalogName(key) {
 }
 
 export const assetLabel = (key) => {
-  const n = catalogName(key) || (key === "RUSFARIND" ? "Индекс денежного рынка (накопленная ставка RUSFAR)" : null);
+  const n = catalogName(key) || (key === "RUSFARIND" ? "Индикатор денежного рынка (накопленная ставка RUSFAR)" : null);
   return n ? `${key} — ${n}` : key;
 };
