@@ -50,13 +50,16 @@ export function fmtBigRub(x) {
   return `${fmtNum(x, 0)} ₽`;
 }
 
+const KEY_DIGITS = { score: 0, price_pct: 2 };
+
 /** Значение ячейки по типу колонки контракта: pct | pct2 | num | rub | text | date. */
-export function fmtCell(type, v) {
+export function fmtCell(type, v, key) {
   if (v == null || v === "") return "—";
   if (type === "pct") return fmtPct(v, 1);
   if (type === "pct2") return fmtPct(v, 2);
   if (type === "rub") return fmtBigRub(v);
   if (type === "date") return fmtDate(String(v));
+  if (key in KEY_DIGITS && isNum(v)) return fmtNum(v, KEY_DIGITS[key]);
   if (type === "num") return isNum(v) ? fmtNum(v, Number.isInteger(v) ? 0 : Math.abs(v) >= 50 ? 1 : 2) : String(v);
   return String(v);
 }
@@ -298,7 +301,7 @@ function renderResults() {
           ? h("span", { class: `badge ${{ Индексный: "badge-brand", Активный: "badge-sand" }[r.strategy] || ""}`.trim(), title: STRATEGY_HINT[r.strategy] || null }, r.strategy)
           : c.key === "issuer" && r.issuer
           ? h("span", { class: "scr-issuer" }, assetBadge(r.secid, 20, "fund"), h("span", {}, r.issuer))   // логотип УК — бренд ETF
-          : fmtCell(c.type, r[c.key]))))))))));
+          : fmtCell(c.type, r[c.key], c.key))))))))));
   put(st.els.pager, pages > 1 ? [
     h("button", { type: "button", class: "btn btn-sm", disabled: page <= 1, onclick: () => setQ({ page: page - 1 }, { keepPage: true }) }, "← Назад"),
     h("span", { class: "muted" }, `Страница ${page} из ${pages}`),

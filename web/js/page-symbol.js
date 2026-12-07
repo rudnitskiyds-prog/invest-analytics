@@ -500,7 +500,7 @@ function buildBlocks(root, ctx) {
     put(body, h("div", { class: "kpis" },
       kpi("Цена", fmtPrice(s.last, unit), s.prevClose != null ? `закрытие накануне ${fmtPrice(s.prevClose, unit)}` : ""),
       kpi("Изменение за день", h("span", { class: signClass(s.changePct) }, signed(s.changePct, 2)),
-        isNum(s.change) ? `${s.change > 0 ? "+" : ""}${fmtPrice(s.change, unit)}` : ""),
+        isNum(s.change) ? `${s.change > 0 ? "+" : ""}${fmtNum(s.change, Math.abs(s.change) < 0.01 ? 4 : priceDigits(s.last))} ${unit.startsWith("%") ? "п. п." : unit === "пунктов" ? "" : unit}` : ""),
       h("div", { class: "kpi" }, h("div", { class: "kpi-name", title: "Минимум и максимум внутридневных цен (свечи ISS) за 52 недели" }, "Диапазон 52 недель"),
         h("div", { class: "kpi-value kpi-range" }, `${fmtPrice(s.low52, unit)} — ${fmtPrice(s.high52, unit)}`), range),
       kpi("Оборот за день", fmtBigRub(s.valueRub)),

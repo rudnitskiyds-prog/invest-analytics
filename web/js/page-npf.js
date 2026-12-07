@@ -319,6 +319,13 @@ function scales(t, xs, ys, stacked) {
     y: { stacked, grid: { color: t.grid }, border: { display: false }, ticks: { color: t.muted, maxTicksLimit: 7 }, ...ys },
   };
 }
+/** Границы оси долей: суммы положительных и отрицательных частей столбца, до десятков. */
+function pctRange(used, vals) {
+  const sums = vals.map((v) => used.map((k) => v?.[k] || 0));
+  const hi = Math.max(100, ...sums.map((a) => a.reduce((s, x) => s + Math.max(x, 0), 0)));
+  const lo = Math.min(0, ...sums.map((a) => a.reduce((s, x) => s + Math.min(x, 0), 0)));
+  return { min: Math.floor(lo / 10) * 10, max: Math.ceil((hi - 0.5) / 10) * 10 };   // −0,5: округление долей не добавляет лишний десяток
+}
 /** Столбцы с накоплением по классам/секторам; vals[i] — {индекс: значение} или null. */
 function stackChart(canvas, { labels, tips, cats, used, vals, pct, unit, sel, onPick }) {
   mount(canvas, () => {
@@ -327,7 +334,7 @@ function stackChart(canvas, { labels, tips, cats, used, vals, pct, unit, sel, on
     o.plugins.tooltip.itemSort = (a, b) => b.parsed.y - a.parsed.y;
     o.plugins.tooltip.filter = (it) => Number.isFinite(it.parsed.y) && Math.abs(it.parsed.y) > 1e-9;
     o.plugins.tooltip.callbacks = { title: (it) => tips?.[it[0].dataIndex] ?? it[0].label, label: (it) => ` ${it.dataset.label}: ${f1(it.parsed.y, pct ? 1 : 2)} ${pct ? "%" : unit}` };
-    o.scales = scales(t, {}, { title: { display: true, text: pct ? "Доля, %" : unit, color: t.muted }, ...(pct ? { suggestedMax: 100 } : {}), ticks: { color: t.muted, maxTicksLimit: 7, callback: (v) => f1(v, pct || Math.abs(v) >= 10 ? 0 : 1) } }, true);
+    o.scales = scales(t, {}, { title: { display: true, text: pct ? "Доля, %" : unit, color: t.muted }, ...(pct ? pctRange(used, vals) : {}), ticks: { color: t.muted, maxTicksLimit: 7, callback: (v) => f1(v, pct || Math.abs(v) >= 10 ? 0 : 1) } }, true);
     o.onClick = pointer(onPick);
     return { type: "bar", data: { labels, datasets: used.map((k) => ({ label: cats[k].s || cats[k].n, data: vals.map((v) => v?.[k] ?? null), backgroundColor: cats[k].c, stack: "s", barPercentage: 0.95, categoryPercentage: 1,
       borderColor: (c) => (c.dataIndex === sel ? INK : "transparent"), borderWidth: (c) => (c.dataIndex === sel ? 1.5 : 0) })) }, options: o };
@@ -548,7 +555,7 @@ function sRanking() {
   const wrap = all.length ? tableWrap(table, { maxHeight: "720px" }) : null;
   if (wrap) { wrap.setAttribute("role", "region"); wrap.setAttribute("aria-label", `Таблица рейтинга за ${s.year} год, прокручивается`); }
   return [filters, oldNote(), kpis, h("div", { class: "npf-grid2" }, topCard, dyn),
-    h("section", { class: "card npf-card" }, cardHead(`Рейтинг за ${s.year} год`, `${mname} · ${kname} · ${thr}. Нажмите на заголовок для сортировки.${all.length ? ` Показаны все ${all.length} фондов, таблица прокручивается.` : ""}`, csvBtn("npf-r-csv", csv)),
+    h("section", { class: "card npf-card" }, cardHead(`Рейтинг за ${s.year} год`, `${mname} · ${kname} · ${thr}. Нажмите на заголовок для сортировки.${all.length ? ` Показаны все фонды (${all.length}), таблица прокручивается.` : ""}`, csvBtn("npf-r-csv", csv)),
       oldNote(),
       wrap || empty(`Нет данных за ${s.year} год для выбранной метрики и вида средств${s.metric === "yield_calc" || s.metric === "yield_accounts" ? " (эта метрика есть только за 2024–2025 годы; расчётная ставка — только для резервов, счета застрахованных лиц — только для накоплений)" : ""}.`)),
     h("section", { class: "card npf-card" }, h("h3", { class: "card-title" }, "Методика и оговорки"),

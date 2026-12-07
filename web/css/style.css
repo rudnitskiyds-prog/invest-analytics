@@ -615,6 +615,7 @@ code, .mono { font-family: var(--font); font-variant-numeric: tabular-nums; font
   * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 .stub-nav { padding: 0 0 14px; }
+.stub-actions { margin-top: 16px; }
 
 /* ---------- Подсказки «?» (web/js/glossary.js) */
 .gl { display: inline-block; margin-left: 4px; vertical-align: middle; }
