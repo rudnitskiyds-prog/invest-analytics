@@ -24,6 +24,12 @@ from core.data import iss
 DATA = Path(__file__).resolve().parent.parent / "public" / "data"
 MIN_MONTHS = 12
 YEARS = 10
+METRICS = ("cagr", "volatility", "max_drawdown", "sharpe", "sortino", "months")
+RETURN_METRICS = METRICS[:-1]  # считаются по паю без выплат — для фондов с выплатой дохода искажены
+
+
+def pays_income(fund: dict) -> bool:
+    return bool(fund.get("income_payout")) or "с выплат" in str(fund.get("name") or "").lower()
 MIN_TRADED_SHARE = 0.9   # доля месяцев со сделками от первой свечи до конца окна
 MAX_JUMP = 0.5           # изменение цены месяц к месяцу
 MAX_CBR_GAP = 0.25       # |доходность цены за 12 мес. − доходность пая по ЦБ|, доли
@@ -102,7 +108,9 @@ def main() -> int:
         met = ranking.symbol_metrics(s, rf)
         out[isin] = {"secid": secid, "board": board, "rf": round(rf, 6),
                      **{k: (round(v, 6) if isinstance(v, (int, float)) and math.isfinite(v) else None)
-                        for k, v in met.items() if k in ("cagr", "volatility", "max_drawdown", "sharpe", "sortino", "months")}}
+                        for k, v in met.items() if k in METRICS}}
+        if pays_income(c):  # сумм выплат по этим ПИФ нет, а по одной цене показатели занижены
+            out[isin].update(dict.fromkeys(RETURN_METRICS), pays_income=True)
     if not out:
         print("ОШИБКА: не найдено ни одного торгуемого ПИФ — файл не меняем", file=sys.stderr)
         return 1

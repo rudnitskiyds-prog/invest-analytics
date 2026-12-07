@@ -3,6 +3,7 @@
 import { DATA_BASE } from "./config.js";
 import { $, h, notice, put } from "./dom.js";
 import { fmtDate, fmtPct } from "./format.js";
+import { HAS_COMPOSITION } from "./index-composition.js";
 import { assetBadge, IDX_SLUG } from "./logo.js";
 import { screenerTabs } from "./page-screener.js";
 import { symbolHref } from "./router.js";
@@ -67,6 +68,7 @@ function card(it) {
       h("div", {}, h("dt", { title: "Рассчитано по месячным данным" }, "Макс. просадка", h("small", {}, " (по мес. данным)")), h("dd", {}, Number.isFinite(it.max_drawdown) ? fmtPct(it.max_drawdown, 1) : "—")),
       h("div", {}, h("dt", { title: "Рассчитано по месячным данным" }, "Волатильность", h("small", {}, " (по мес. данным)")), h("dd", {}, Number.isFinite(it.volatility_1y) ? fmtPct(it.volatility_1y, 1) : "—"))),
     it.description ? h("p", { class: "idx-desc" }, it.description) : null,
+    HAS_COMPOSITION.has(it.key) ? h("a", { href: `${symbolHref(it.key)}?s=comp`, class: "btn idx-comp", "aria-label": `Состав индекса ${it.key}` }, "Состав") : null,
     funds.length ? h("div", { class: "idx-repeat" },
       h("span", { class: "idx-repeat-lbl" }, "Похожие БПИФ"),
       h("ul", {}, funds.map((f) => h("li", {},

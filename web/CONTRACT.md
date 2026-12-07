@@ -1180,3 +1180,29 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 * **transactionsView(book, {types, period, keys, market})** — `market` необязателен (названия бумаг); `totals.principal` —
   продажи с «погаш»/«амортиз» в примечании (входят и в `sold`); `fees` — FEE + комиссии всех операций.
 * **EXAMPLE_STATE** живёт в `web/lib/portfolio-example.js` (заморожен; реэкспорт из `portfolio-analytics.js`).
+
+## Состав индексов: `public/data/index_composition.json` (api; `python -m scripts.collect_index_composition`)
+
+```
+{"updated": ISO, "source": "ISS Мосбиржи (расчёт FinServ)", "aliases": {код на сайте: код состава},
+ "indices": {код: {"kind": "equity"|"bond", "name", "as_of": "YYYY-MM-DD",
+   "members": [{secid, name, weight, ff, w, cap_index}],      // по убыванию веса; у облигаций ff, w, cap_index = null
+   "periods": {"1D"|"1W"|"1M"|"3M"|"6M"|"YTD"|"1Y": {from, to, index_ret, other,
+       "rows": [{secid, name, ret, contrib, days, in_index_now}]}},
+   "changes": [{date, "added": [{secid, name, weight}], "removed": [{secid, name}],
+       "factors": [{secid, name, ff_from, ff_to, w_from, w_to}]}]   // от новых к старым, 2 года
+ }}}
+```
+
+* Все веса, доходности и вклады — доли. Индексы: IMOEX, MOEXBC, MOEXEU (акции); RGBITR, RUGBITR1Y, RUGBITR5+,
+  RUGBITR10Y, RUCBTRNS (облигации). `aliases`: MCFTR→IMOEX, MEBCTR→MOEXBC, MEEUTR→MOEXEU, CORP_CHAIN→RUCBTRNS.
+* Акции: `contrib` — вклад в изменение ценового индекса за (from, to] по фактическим весам каждого дня
+  (`core/analytics/index_composition.py`); `other = index_ret − Σ contrib`. `rows` — по убыванию `contrib`.
+  `days` — торговых дней в индексе за период; `ret` — изменение цены за весь период (null — нет цены).
+* Цены акций до 28.09.2026 — основной сессии (свеча × LEGALCLOSEPRICE/CLOSE): индексы тогда не учитывали вечернюю;
+  с этой даты — дневные свечи. Так `ret` и `contrib` согласованы с индексом.
+* Облигации: `contrib`, `other` = null; `ret` — изменение чистой цены, `index_ret` — изменение самого индекса
+  (полной доходности), поэтому они не сопоставимы напрямую. `rows` — по убыванию `ret`. У RUCBTRNS `periods = {}`.
+* `date` изменения — первый торговый день с новым составом или коэффициентами; `factors` у облигаций пуст.
+* `web/lib/index-composition.js`: `loadIndexComposition(key, {base, fetchImpl} = {})` →
+  `{code, alias, data: indices[code], updated, source}` или `null` (нет состава или файла).

@@ -1,0 +1,43 @@
+/* Состав индекса (web/js/index-composition.js) и ссылка «Состав» в карточках раздела «Индексы». */
+.ic, .ic * { min-width: 0; }
+.ic-periods .seg-btn, .ic-sort, .ic-all, .ic-change summary, .idx-comp { min-height: 44px; }
+.ic-periods { border: 0; border-radius: 0; gap: 6px; overflow: visible; }
+.ic-periods .seg-btn { border: 1px solid var(--border-strong); border-radius: 999px; padding: 5px 16px; }
+.ic-total { margin: 12px 0 0; font-size: 16px; }
+.ic-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px 28px; }
+.ic-side-title { margin: 6px 0; font-size: 13.5px; }
+.ic-side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ic-side li { display: grid; grid-template-columns: minmax(0, 7.5em) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.ic-side li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.ic-side b { white-space: nowrap; }
+.ic-bar { height: 12px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.ic-bar i { display: block; height: 100%; }
+.ic-up .ic-bar i { background: var(--c); }
+/* падение — штриховка: различимо и без цвета */
+.ic-down .ic-bar i { background: repeating-linear-gradient(45deg, var(--c) 0 3px, transparent 3px 5px); }
+.ic-other { margin: 10px 0 0; font-size: 13px; }
+.ic-terms { display: grid; gap: 4px; margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.ic-terms dt, .ic-terms dd { display: inline; margin: 0; }
+.ic-terms dt { font-weight: 700; color: var(--text); }
+.ic-terms dt::after { content: " — "; }
+.ic-table th[scope="row"] { position: sticky; left: 0; background: var(--surface); white-space: nowrap; }
+.ic-table thead th:first-child { left: 0; z-index: 2; }
+.ic-table thead th { padding-top: 0; padding-bottom: 0; }
+.ic-sort { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.ic-sec { display: inline-flex; align-items: center; gap: 8px; }
+.ic-table td.ic-name { min-width: 180px; }
+.ic-name .badge { margin-left: 8px; }
+.ic-all { margin-top: 10px; }
+.ic-change { border-bottom: 1px solid var(--border); font-size: 13.5px; overflow-wrap: anywhere; }
+.ic-change summary { cursor: pointer; padding: 12px 0; font-weight: 700; }
+.ic-change summary span { font-weight: 500; }
+.ic-change p, .ic-change ul { margin: 0 0 10px; }
+
+@media (max-width: 600px) {
+  .ic-table th, .ic-table td { padding-left: 8px; padding-right: 8px; }
+  .ic-table td.ic-name { min-width: 0; font-size: 12px; }
+  .ic-name > div { width: 112px; overflow-wrap: anywhere; }
+  .ic-name .badge { margin-left: 0; }
+}
+
+.idx-comp { align-self: flex-start; position: relative; z-index: 1; }   /* поверх ссылки на всю карточку */

@@ -1,7 +1,5 @@
 """Загрузка месячной эталонной фикстуры (tests/fixtures: индексы ISS MOEX и ряды Банка России на конец месяца)
-в один DataFrame — вход генератора эталонов tests/web/make_reference.py (и loadDemoFrame в web/lib/data.js).
-
-Раньше жила в scripts/reproduce_nir.py (удалён вместе со сверкой с табл. 4 НИР)."""
+в один DataFrame — вход генератора эталонов tests/web/make_reference.py (и loadDemoFrame в web/lib/data.js)."""
 from __future__ import annotations
 
 from pathlib import Path

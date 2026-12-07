@@ -1,4 +1,4 @@
-"""Главная (web/js/page-home.js, web/css/home.css): герой с фото и окном-слайдшоу экранов, плитки-обложки «От идеи до портфеля»,
+"""Главная (web/js/page-home.js, web/css/home.css): герой с фото и окном-слайдшоу скриншотов, плитки-обложки «От идеи до портфеля»,
 маршруты-заглушки, прокручиваемые ленты, одинаковые плашки, отсутствие переполнения текста. Демо-режим, сети нет.
 Картинки web/img/promo/*.jpg необязательны: 404 на них harness не считает ошибкой (tests/test_web_smoke.py, Session)."""
 from __future__ import annotations
@@ -16,7 +16,17 @@ INDICES = json.loads((DATA / "indices.json").read_text(encoding="utf-8"))["items
 RET_INDICES = [i for i in INDICES if isinstance(i.get("ret_1y"), (int, float))]
 
 HERO_IDX = """() => [...document.querySelectorAll('#hero-seg button')].findIndex((b) => b.getAttribute('aria-current') === 'true')"""
-SLIDES = ["Блог", "Симулятор инвестиций", "Бэктест", "Скринеры", "Мой портфель", "Учёт расходов"]   # экраны слайдшоу героя по порядку
+# слайдшоу героя — готовые скриншоты web/img/screens по порядку: (файл, подпись, адрес в шапке окна)
+SHOTS = [("bt-chart", "Бэктест: стоимость портфелей", "/tools/backtest"),
+         ("frontier", "Граница эффективности Марковица", "/tools/frontier"),
+         ("my-cmp", "Мой портфель: сравнение со стратегиями", "/my"),
+         ("screener", "Скринер акций", "/screener/stocks"),
+         ("bt-metrics", "Бэктест: показатели эффективности", "/tools/backtest"),
+         ("my-pos", "Мой портфель: позиции", "/my"),
+         ("blog", "Блог", "/blog")]
+SLIDES = [name for _, name, _ in SHOTS]
+N = len(SHOTS)
+LOADED = "() => [...document.querySelectorAll('#hero-fit img, .phone img')].every((i) => i.complete && i.naturalWidth > 0)"
 
 
 def _open(s: Session):
@@ -39,17 +49,19 @@ def test_hero_photo_and_window(demo):
                 bleed: document.querySelector('#home-hero').getBoundingClientRect().left}; }""")
     assert ph["ok"] and ph["fit"] == "cover", ph
     assert abs(ph["bleed"]) < 1 and ph["hw"] >= 1270, ph   # полоса на всю ширину окна (viewport 1280)
-    # затемнение — как в tabs.html владельца: linear-gradient(100deg, .94 0% → .7 34% → .12 72% → 0 100%) цвета 50,63,72, без радиального слоя
+    # затемнение слева направо цветом 38,50,64: плотное под текстом, справа фото открыто
     bg = page.evaluate("() => getComputedStyle(document.querySelector('#home-hero'), '::before').backgroundImage").replace(" ", "")
-    assert bg.startswith("linear-gradient(100deg") and "rgba(50,63,72,0.94)0%" in bg and "rgba(50,63,72,0.7)34%" in bg and "rgba(50,63,72,0.12)72%" in bg and "rgba(50,63,72,0)100%" in bg, bg
+    assert bg.startswith("linear-gradient(90deg") and "rgba(38,50,64,0.95)0%" in bg and "rgba(38,50,64,0.45)48%" in bg and "rgba(38,50,64,0)100%" in bg, bg
     assert "radial" not in bg
-    # окно героя — слайдшоу: шесть экранов разделов по порядку, первый — Блог; плиток-обзора и курсора нет
+    # окно героя — слайдшоу скриншотов разделов по порядку; плиток-обзора и курсора нет
     assert page.locator("#hero-side").count() == 0 and page.locator("#hero-scr .ov, #hero-scr .ov-t, #hero-scr .ov-cur").count() == 0
     assert page.locator("#hero-fit > div").evaluate_all("(es) => es.map((e) => e.getAttribute('aria-label'))") == SLIDES
     assert page.locator("#hero-fit > div.on").count() == 1 and page.locator("#hero-fit > div").first.get_attribute("class").split().count("on") == 1
-    assert page.locator("#hero-fit > div").first.locator(".kb-f").count() == 1, "первый экран — Блог"
-    assert page.locator("#hero-seg button").count() == 6 and page.evaluate(HERO_IDX) == 0
-    assert page.locator("#hero-url").inner_text() == "finserv/blog"
+    page.wait_for_function(LOADED, timeout=TIMEOUT)
+    srcs = page.locator("#hero-fit img").evaluate_all("(es) => es.map((e) => e.getAttribute('src'))")
+    assert srcs == [f"img/screens/{f}.jpg" for f, _, _ in SHOTS], srcs
+    assert page.locator("#hero-seg button").count() == N and page.evaluate(HERO_IDX) == 0
+    assert page.locator("#hero-url").inner_text() == "finserv/tools/backtest"
     assert page.locator("#home-search").is_visible()
     # три точки macOS слева в шапке окна (красная, жёлтая, зелёная), «пример» в шапке
     dots = page.evaluate("""() => [...document.querySelectorAll('#hero-show .win .wbar .dots i')].map((e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect();
@@ -57,11 +69,6 @@ def test_hero_photo_and_window(demo):
     assert [d[0] for d in dots] == ["rgb(255, 95, 87)", "rgb(254, 188, 46)", "rgb(40, 200, 64)"], dots
     assert page.locator("#hero-show .win .wbar .dots").get_attribute("aria-hidden") == "true"
     assert page.evaluate("() => document.querySelector('#hero-show .wbar .dots').getBoundingClientRect().left - document.querySelector('#hero-show .win').getBoundingClientRect().left") < 20
-    # число на экране «Бэктест» — из portfolios.json (60/40), а не из макета
-    row = json.loads((DATA / "portfolios.json").read_text(encoding="utf-8"))["items"]["60-40"]["row"]
-    page.wait_for_function("() => document.querySelector('#hero-fit > div:nth-child(3) .live')?.textContent.includes('обновлено')", timeout=TIMEOUT)
-    cagr = page.locator("#hero-fit > div:nth-child(3) .tb-m tbody tr").first.locator("b").text_content().replace("\xa0", " ").replace(",", ".")
-    assert abs(float(cagr.replace("+", "").replace("%", "").strip()) - row["cagr_all"] * 100) < 0.06, cagr
     demo.check_clean()
 
 
@@ -91,52 +98,42 @@ def test_hero_has_no_captions_and_compact_pause_button(demo):
     assert tg.inner_text().strip() == "" and tg.get_attribute("aria-label") == "Автосмена экранов" and tg.get_attribute("aria-pressed") == "false"
     assert tg.evaluate("(e) => !!e.closest('.wbar')")
     assert page.locator("#hero-show .win .wbar .ex-badge").inner_text().lower() == "пример"
-    assert page.locator("#hero-show .sr-only").count() >= 1, "описание для скринридера сохранено"
+    alts = page.locator("#hero-fit img").evaluate_all("(es) => es.map((e) => e.alt)")
+    assert alts == SLIDES, "у каждого скриншота есть описание для скринридера"
     demo.check_clean()
 
 
-def test_hero_slideshow_six_screens_and_switching(demo):
-    """Слайдшоу героя: шесть экранов (первый — Блог), переключаются сами и вручную; на странице нет ни старого журнала шагов, ни «Куда дальше»."""
+def test_hero_slideshow_screens_and_switching(demo):
+    """Слайдшоу героя: скриншоты разделов переключаются сами и вручную; на странице нет ни старого журнала шагов, ни «Куда дальше»."""
     page = _open(demo)
     assert page.evaluate(HERO_IDX) == 0
     _fast(page, "#home-hero", 350)
-    page.wait_for_function(f"() => ({HERO_IDX})() === 1", timeout=5000)   # сам перешёл на «Симулятор»
-    assert page.locator("#hero-fit > div.on").get_attribute("aria-label") == "Симулятор инвестиций" and page.locator("#hero-url").inner_text() == "finserv/simulator"
+    page.wait_for_function(f"() => ({HERO_IDX})() === 1", timeout=5000)   # сам перешёл на второй экран
+    assert page.locator("#hero-fit > div.on").get_attribute("aria-label") == SLIDES[1] and page.locator("#hero-url").inner_text() == f"finserv{SHOTS[1][2]}"
     seen = {0, 1}
     for _ in range(5):
         seen.add(page.evaluate(HERO_IDX))
         page.wait_for_timeout(450)
     assert seen >= {0, 1, 2, 3}, seen
-    # ручной выбор третьей метки сегмента: экран «Скринеры» (index 3), автосмена остановлена
+    # ручной выбор четвёртой метки сегмента: экран «Скринер акций», автосмена остановлена
     page.locator("#hero-seg button").nth(3).click()
     page.mouse.move(5, 5)
-    assert page.evaluate(HERO_IDX) == 3 and page.locator("#hero-fit > div.on").get_attribute("aria-label") == "Скринеры"
+    assert page.evaluate(HERO_IDX) == 3 and page.locator("#hero-fit > div.on").get_attribute("aria-label") == "Скринер акций"
     assert page.locator("#hero-url").inner_text() == "finserv/screener/stocks"
     assert page.evaluate("() => document.querySelector('#home-hero').dataset.cycle") == "stopped"
     hid = page.evaluate("() => [...document.querySelectorAll('#hero-fit > div')].map((p) => p.getAttribute('aria-hidden'))")
-    assert hid == ["true", "true", "true", "false", "true", "true"], hid
-    assert page.locator("#hero-seg button").nth(3).get_attribute("aria-label").endswith("Скринеры")
-    # смена экранов не объявляется скринридером; описание окна — sr-only/aria-label
+    assert hid == ["false" if i == 3 else "true" for i in range(N)], hid
+    assert page.locator("#hero-seg button").nth(3).get_attribute("aria-label").endswith("Скринер акций")
+    # смена экранов не объявляется скринридером; описание окна — aria-label
     assert page.locator("#hero-show [aria-live]").count() == 0
-    assert "Примеры экранов платформы" in page.locator("#hero-show .win").get_attribute("aria-label")
+    assert page.locator("#hero-show .win").get_attribute("aria-label").startswith("Экраны платформы")
     # старый блок шагов и «Куда дальше» удалены целиком
     for sel in ("#jr-stage", "#jr-toggle", "#jr-url", "#home-steps", "#home-next", ".jwin", ".nx", ".nx-grid", ".jgrid"):
         assert page.locator(sel).count() == 0, sel
     src = (ROOT / "web" / "js" / "page-home.js").read_text(encoding="utf-8") + (ROOT / "web" / "css" / "home.css").read_text(encoding="utf-8")
     for old in ("buildJourney", "jrCycle", "#jr-", ".nx-", "ov-cur"):
         assert old not in src, old
-    assert "Куда дальше" not in page.locator("#panel-home").inner_text() and "JOURNEY" in (ROOT / "web" / "js" / "home-screens.js").read_text(encoding="utf-8")
-    demo.check_clean()
-
-
-def test_mockups_have_no_icons(demo):
-    """В KPI-плашках и подписях мокапов нет значков: только подпись и значение."""
-    page = _open(demo)
-    n = page.evaluate("""() => document.querySelectorAll('#hero-scr .kpi svg, #hero-scr .kh svg, #hero-scr .ki, #hero-scr .lcv svg, #hero-scr .find svg').length""")
-    assert n == 0, n
-    assert page.locator("#hero-scr .kpi").count() >= 6 and page.locator("#hero-scr .kh").count() >= 6
-    assert page.locator("#hero-scr .kh").evaluate_all("(es) => es.every((e) => !e.querySelector('svg'))")
-    assert page.locator(".phone .ph-nav svg").count() == 0
+    assert "Куда дальше" not in page.locator("#panel-home").inner_text()
     demo.check_clean()
 
 
@@ -145,7 +142,7 @@ def test_hero_autocycle_pause_and_click(demo):
     ivl = page.evaluate("() => Number(document.querySelector('#home-hero').dataset.interval)")
     assert 5000 <= ivl <= 6000, ivl   # штатный интервал смены экрана ~5–6 с (data-interval из разметки)
     _fast(page, "#home-hero", 400)
-    assert page.evaluate(HERO_IDX) in range(6)
+    assert page.evaluate(HERO_IDX) in range(N)
     page.wait_for_function(f"(i) => ({HERO_IDX})() !== i", arg=page.evaluate(HERO_IDX), timeout=5000)   # экран сменился сам
     page.wait_for_function("() => document.querySelector('#home-hero').dataset.cycle === 'on'", timeout=5000)
     # наведение останавливает смену и красит root как paused
@@ -155,20 +152,20 @@ def test_hero_autocycle_pause_and_click(demo):
     page.wait_for_timeout(1500)
     assert page.evaluate(HERO_IDX) == i0, "при наведении смена не должна идти"
     # клик по метке сегмента показывает экран; автосмена после ручного выбора останавливается
-    page.locator("#hero-seg button").nth(4).click()
-    assert page.evaluate(HERO_IDX) == 4 and page.locator("#hero-url").inner_text().endswith("/my")
+    page.locator("#hero-seg button").nth(5).click()
+    assert page.evaluate(HERO_IDX) == 5 and page.locator("#hero-url").inner_text().endswith("/my")
     assert page.locator("#hero-seg button[aria-current=true]").count() == 1
     page.mouse.move(5, 5)
     assert page.evaluate("() => document.querySelector('#home-hero').dataset.cycle") == "stopped"
     page.wait_for_timeout(1500)
-    assert page.evaluate(HERO_IDX) == 4, "после ручного выбора автосмена не возобновляется сама"
+    assert page.evaluate(HERO_IDX) == 5, "после ручного выбора автосмена не возобновляется сама"
     # кнопка автосмены: постоянный aria-label, нажата (aria-pressed) = на паузе; повторное нажатие возобновляет смену
     tg = page.locator("#hero-toggle")
     assert tg.is_visible() and tg.get_attribute("aria-pressed") == "true" and tg.get_attribute("aria-label") == "Автосмена экранов"
     tg.click()
     assert tg.get_attribute("aria-pressed") == "false" and tg.get_attribute("aria-label") == "Автосмена экранов"
     page.mouse.move(5, 5)   # пока курсор над окном, действует пауза по наведению
-    page.wait_for_function(f"(i) => ({HERO_IDX})() !== i", arg=4, timeout=5000)
+    page.wait_for_function(f"(i) => ({HERO_IDX})() !== i", arg=5, timeout=5000)
     tg.click()   # ручная пауза
     page.mouse.move(5, 5)
     i1 = page.evaluate(HERO_IDX)
@@ -659,154 +656,30 @@ def _pane(page, i):
     return "#hero-fit > div.on"
 
 
-BT = json.loads((DATA / "portfolios.json").read_text(encoding="utf-8"))
-BT_ITEM = BT["items"]["60-40"]
-BT_SERIES = BT["series"]["60-40"]
-BT_BENCH = BT["series_benchmark"]["60-40"]
-digits = lambda t: "".join(ch for ch in t if ch.isdigit())  # noqa: E731
-
-
-@pytest.mark.parametrize("width", [1440, 375])
-def test_backtest_screen_colored_line_and_coral_drawdown(browser, server, width):  # noqa: F811
-    s = Session(browser, server, live=False, width=width)
-    try:
-        page = _open(s)
-        page.wait_for_function("() => document.querySelector('#hero-fit > div:nth-child(3) .live')?.textContent.includes('обновлено')", timeout=TIMEOUT)
-        pane = _pane(page, 2)
-        page.wait_for_function(f"() => getComputedStyle(document.querySelector('{pane} .bt-main')).strokeDashoffset.startsWith('0')", timeout=5000)
-        st = page.evaluate(f"""() => {{ const q = (s) => document.querySelector('{pane} ' + s); const c = (e, p) => getComputedStyle(e)[p];
-            return {{main: c(q('.bt-main'), 'stroke'), w: c(q('.bt-main'), 'strokeWidth'), dd: c(q('.bt-dd'), 'fill'), ddo: c(q('.bt-dd'), 'fillOpacity'),
-                     ddl: c(q('.bt-dd-line'), 'stroke'), area: q('.bt-area').getAttribute('fill'), tip: q('.tip').textContent, tipc: c(q('.tip'), 'color'),
-                     ends: [...document.querySelectorAll('{pane} .end')].map((e) => e.textContent),
-                     yrs: document.querySelectorAll('{pane} .yrs span').length,
-                     rows: [...document.querySelectorAll('{pane} .tb-m tbody tr')].map((r) => [...r.children].map((c) => c.textContent)),
-                     live: q('.live').textContent, pos: c(q('.tb-m b.pos'), 'color')}}; }}""")
-        to_rgb = lambda t: [float(x) for x in __import__("re").findall(r"[\d.]+", t)[:3]]  # noqa: E731
-        assert to_rgb(st["main"]) == [66, 113, 148], st            # #427194, не серо-чёрный
-        assert float(st["w"].replace("px", "")) >= 2.4
-        assert to_rgb(st["dd"]) == [227, 154, 146] and abs(float(st["ddo"]) - 0.55) < 0.01, st   # коралловая область просадки
-        assert to_rgb(st["ddl"]) == [227, 154, 146]
-        assert st["area"].startswith("url(#"), st
-        assert to_rgb(st["pos"]) != to_rgb(st["tipc"]), st
-        # числа — из данных: таблица метрик за весь период (CAGR, волатильность, просадка, Шарп)
-        rep = BT_ITEM["report"]
-        dd = rep["drawdowns"]["top"][0]
-        dd_txt = f"{dd['depth'] * 100:.1f}".replace(".", ",").replace("-", "−")
-        # единственное упоминание просадки на экране — красная метка на кривой графика (в KPI и таблице её нет)
-        assert st["tip"].replace("\xa0", " ") == f"Макс. просадка {dd_txt} % · {dd['trough'][:4]}", st["tip"]
-        assert to_rgb(st["tipc"])[0] > to_rgb(st["tipc"])[1] + 40, st["tipc"]
-        txt = page.evaluate(f"() => document.querySelector('{pane}').textContent.toLowerCase()")
-        assert txt.count("просадка") == 1 and page.locator(f"{pane} .kpi, {pane} .dd-cap").count() == 0, txt.count("просадка")
-        names = [r[0] for r in st["rows"]]
-        assert names == ["CAGR", "Волатильность", "Шарп"], names
-        val = {r[0]: r[1].replace("\xa0", " ") for r in st["rows"]}
-        assert val["Шарп"] == f"{rep['metrics']['MAX']['sharpe']:.2f}".replace(".", ",")
-        assert val["Волатильность"] == f"{rep['metrics']['MAX']['volatility'] * 100:.1f}".replace(".", ",") + " %"
-        assert abs(float(val["CAGR"].replace("+", "").replace("%", "").replace(",", ".")) - BT_ITEM["row"]["cagr_all"] * 100) < 0.06
-        r1000 = lambda v: str(round(v / 1000) * 1000)  # noqa: E731
-        assert [digits(e) for e in st["ends"]] == [r1000(BT_SERIES[-1][1]), r1000(BT_BENCH[-1][1])], st["ends"]   # не sampleGeom
-        assert st["live"].startswith("обновлено") and BT["updated"][8:10] in st["live"] and st["yrs"] >= 2
-        # слева панель параметров, справа результат
-        sides = page.evaluate(f"() => {{ const a = document.querySelector('{pane} .params').getBoundingClientRect(), b = document.querySelector('{pane} .res').getBoundingClientRect(); return [a.left, b.left, a.top, b.top]; }}")
-        if width > 700:
-            assert sides[0] < sides[1] and abs(sides[2] - sides[3]) < 4, sides
-        # маркер лежит на кривой просадки (±3 px), подсказка выше маркера
-        geo = page.evaluate(f"""() => {{ const root = document.querySelector('{pane}'); const svg = root.querySelector('.plot svg'); const r = svg.getBoundingClientRect();
-            const path = root.querySelector('.bt-dd-line'); const L = path.getTotalLength(); const pt = root.querySelector('.pt').getBoundingClientRect();
-            const cx = pt.left + pt.width / 2, cy = pt.top + pt.height / 2; let best = 1e9;
-            for (let i = 0; i <= 3000; i++) {{ const q = path.getPointAtLength(L * i / 3000); const x = r.left + q.x / 400 * r.width, y = r.top + q.y / 200 * r.height;
-              best = Math.min(best, Math.hypot(x - cx, y - cy)); }}
-            const tip = root.querySelector('.tip').getBoundingClientRect(); return {{best, tipBottom: tip.bottom, cy, plotH: root.querySelector('.plot').getBoundingClientRect().height, svgH: r.height}}; }}""")
-        assert geo["best"] <= 3 and geo["tipBottom"] <= geo["cy"], geo
-        assert abs(geo["plotH"] - geo["svgH"]) < 1, geo
-        s.check_clean()
-    finally:
-        s.close()
-
-
-def test_screener_rows_have_logos_and_colored_pills(demo):
-    page = _open(demo)
-    pane = _pane(page, 3)
-    rows = page.locator(f"{pane} tbody tr")
-    n = rows.count()
-    assert 3 <= n <= 5, n   # в демо — 3 бумаги из синтетического symbol_stats, иначе топ-5
-    for i in range(n):
-        assert rows.nth(i).locator(".asset-badge").count() == 1, i     # img логотипа или монограмма с буквами
-        assert rows.nth(i).locator(".pill.pos, .pill.neg").count() == 1
-        assert rows.nth(i).locator("td").count() == 5
-    assert "▼" in page.locator(f"{pane} th.sorted").inner_text()
-    assert page.locator(f"{pane} thead th").all_inner_texts() == ["Бумага", "CAGR ▼", "Шарп", "Волатильность", "Макс. просадка"]
-    assert page.locator(f"{pane} .filters .cb").count() >= 7 and page.locator(f"{pane} .filters .cb.on").count() >= 3
-    assert page.locator(f"{pane} .filters .tr").count() == 2
-    bgs = page.evaluate(f"() => [...document.querySelectorAll('{pane} .pill')].map((e) => getComputedStyle(e).backgroundColor)")
-    assert all("0, 0, 0" not in b for b in bgs)
-    demo.check_clean()
-
-
-def test_phone_screen_is_light_mobile_feed(demo):
-    """Экран телефона светлый, это мобильная лента плиток с нижней навигацией (не «Мой портфель» из блока шагов)."""
-    page = _open(demo)
-    bad = page.evaluate("""() => { const out = []; const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-        for (const e of document.querySelectorAll('.phone .screen *')) { const m = getComputedStyle(e).backgroundColor.match(/[\\d.]+/g);
-          if (!m) continue; const c = m.map(Number); const a = c.length > 3 ? c[3] : 1; if (a < 0.5) continue;
-          if (lum(c) < 90 || (Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) < 30 && lum(c) < 200 && lum(c) > 0)) out.push([e.tagName, e.className.baseVal ?? e.className, c.join()]); }
-        return out; }""")
-    assert not bad, bad
-    assert "linear-gradient" in page.evaluate("() => getComputedStyle(document.querySelector('.phone .screen')).backgroundImage")
-    assert page.locator(".phone .ph-nav span").all_inner_texts() == ["Обзор", "Разделы", "Ещё"] and page.locator(".phone .ph-nav .on").count() == 1
-    assert page.locator(".phone .ph-card").count() >= 4 and "Скоро" not in page.locator(".phone").inner_text() and "Блог" in page.locator(".phone").text_content() and page.locator(".phone .ph-ex").inner_text().lower() == "пример"
-    assert "Мой портфель" not in page.locator(".phone").inner_text() and page.locator(".phone .ph-badge, .phone b.v").count() == 0
-
-
-def test_portfolio_screen_journal(demo):
-    page = _open(demo)
-    pane = _pane(page, 4)
-    assert page.locator(f"{pane} .ops li").count() == 6 and page.locator(f"{pane} .ops .asset-badge").count() == 5
-    assert {t.strip() for t in page.locator(f"{pane} .ops .pill").all_inner_texts()} == {"Покупка", "Дивиденд", "Взнос", "Продажа"}
-    assert page.locator(f"{pane} .ops li").first.locator(".amt").inner_text().endswith("₽")
-    assert page.locator(f"{pane} .dyn .chart svg path").count() >= 3 and page.locator(f"{pane} .jrn").is_visible()
-    assert "Пример экрана" in page.locator(f"{pane} .sr-only").text_content()
-    demo.check_clean()
-
-
-def test_portfolio_counter_runs_and_respects_reduced_motion(browser, server):  # noqa: F811
-    s = Session(browser, server, live=False, width=1440)
-    try:
-        page = _open(s)
-        page.locator("#hero-seg button").nth(4).click()
-        page.wait_for_function("() => document.querySelector('#hero-fit > div.on [data-count]').textContent.replace(/\\D/g, '') === '1057000'", timeout=5000)
-        s.check_clean()
-    finally:
-        s.close()
-    s = Session(browser, server, live=False, width=1440)
-    try:
-        s.page.emulate_media(reduced_motion="reduce")
-        page = _open(s)
-        assert page.evaluate("() => document.querySelector('#hero-fit [data-count]').textContent.replace(/\\D/g, '')") == "1057000"
-        assert page.evaluate("() => getComputedStyle(document.querySelector('#hero-fit .bt-main')).strokeDashoffset") in ("0px", "0")
-        assert page.evaluate("() => ['.live i', '.pt'].map((q) => getComputedStyle(document.querySelector('#hero-fit ' + q)).animationName)") == ["none"] * 2
-    finally:
-        s.close()
-
-
-@pytest.mark.parametrize("idx,sel", [(1, ".sl .tr i"), (5, ".stack i")])
-def test_journey_soon_screens_are_colorful(demo, idx, sel):
-    page = _open(demo)
-    pane = _pane(page, idx)
-    assert page.locator(f"{pane} {sel}").count() >= 1
-    assert page.locator(f"{pane} .soon-flag").count() == int(idx == 1)
-    if idx == 5:
-        cols = page.evaluate(f"() => new Set([...document.querySelectorAll('{pane} .stack i')].map((e) => getComputedStyle(e).backgroundColor)).size")
-        assert cols == 5 and page.locator(f"{pane} .legend li").count() == 5
-        assert "142 300" in page.locator(f"{pane} .kp3").inner_text().replace("\xa0", " ") and "38 %" in page.locator(f"{pane} .kp3").inner_text()
-        assert "Откладывать 38 %" in page.locator(f"{pane} .chips").inner_text()
-    demo.check_clean()
+def test_phone_screen_shows_mobile_screenshots(browser, server):  # noqa: F811
+    """Телефон — декоративный (aria-hidden): четыре мобильных скриншота сменяются сами; при reduced-motion виден только первый."""
+    for reduced in (False, True):
+        s = Session(browser, server, live=False, width=1440)
+        try:
+            if reduced:
+                s.page.emulate_media(reduced_motion="reduce")
+            page = _open(s)
+            page.wait_for_function(LOADED, timeout=TIMEOUT)
+            assert page.locator(".phone").get_attribute("aria-hidden") == "true"
+            imgs = page.locator(".phone img").evaluate_all("(es) => es.map((e) => [e.getAttribute('src'), e.alt, getComputedStyle(e).animationName, getComputedStyle(e).opacity])")
+            assert [i[:2] for i in imgs] == [[f"img/screens/m-{k}.jpg", ""] for k in ("home", "bt", "blog", "my")], imgs
+            if reduced:
+                assert [i[2] for i in imgs] == ["none"] * 4 and [i[3] for i in imgs] == ["1", "0", "0", "0"], imgs
+            else:
+                assert all(i[2] != "none" for i in imgs), imgs
+            s.check_clean()
+        finally:
+            s.close()
 
 
 def test_screens_have_text_alternatives(demo):
     page = _open(demo)
-    n = page.evaluate("() => [...document.querySelectorAll('#hero-fit > div')].filter((p) => !p.querySelector('.sr-only')).length")
-    assert n == 0 and page.locator("#hero-scr .sr-only").count() == 6
+    assert page.locator("#hero-fit > div > img[alt]:not([alt=''])").count() == N
     bad = page.evaluate("() => [...document.querySelectorAll('#hero-scr svg, .phone svg')].filter((s) => s.getAttribute('aria-hidden') !== 'true' && !s.closest('[aria-hidden=true]')).length")
     assert bad == 0
 
@@ -825,8 +698,11 @@ def test_hero_photo_loads_only_on_home(demo):
     assert len(hero) == 1, reqs
     src = demo.page.evaluate("() => document.querySelector('#home-hero img.hx-photo').currentSrc")
     assert hero[0] == src and demo.page.evaluate("() => document.querySelector('#home-hero img.hx-photo').sizes") == "100vw"
-    for w, size in [(800, 90_000), (1400, 170_000)]:
-        assert (ROOT / "web" / "img" / "photos" / f"hero-{w}.jpg").stat().st_size <= size
+
+
+@pytest.mark.parametrize("w,limit", [(800, 90_000), (1400, 170_000)])
+def test_hero_photo_weight(w, limit):
+    assert (ROOT / "web" / "img" / "photos" / f"hero-{w}.jpg").stat().st_size <= limit
 
 
 def test_home_has_no_bad_text(demo):
@@ -927,35 +803,17 @@ def _hit(a, b):
 
 
 def test_blog_replaces_knowledge_base_on_home(demo):
-    """Первый экран слайдшоу — «Блог» (мини-каталог с тремя фото из blog.json), плитка «Блог» без «Скоро» ведёт на #/blog; «База знаний» нигде."""
+    """Плитка «Блог» без «Скоро» ведёт на #/blog; «База знаний» нигде."""
     page = _open(demo)
-    page.wait_for_function("() => document.querySelectorAll('#hero-fit > div')[0].querySelectorAll('img').length === 3", timeout=TIMEOUT)
-    posts = json.loads((DATA / "blog.json").read_text(encoding="utf-8"))["posts"][:3]
-    pane = page.locator("#hero-fit > div").nth(0)
-    assert pane.locator(".kb-f").count() == 1 and pane.locator(".kb-m").count() == 2 and pane.locator("img").count() == 3
-    assert pane.locator(".soon-flag").count() == 0 and "Блог" in pane.inner_text()
-    assert pane.locator(".kb-f b").inner_text() == posts[0]["title"]
-    srcs = pane.locator("img").evaluate_all("(es) => es.map((e) => e.getAttribute('src'))")
-    assert srcs == [p["cover"]["file"] for p in posts], srcs
-    page.wait_for_function("() => [...document.querySelectorAll('#hero-fit > div:first-child img')].every((i) => i.complete && i.naturalWidth > 0)", timeout=TIMEOUT)
     tile = page.locator("#home-covers a.cv").first
     assert tile.get_attribute("href") == "#/blog" and tile.locator("b").inner_text() == "Блог" and tile.locator(".badge-soon").count() == 0
     assert "База знаний" not in page.locator("#panel-home").inner_text() and "База знаний" not in page.locator("#panel-home").evaluate("(e) => e.innerHTML")
     demo.check_clean()
 
 
-def test_blog_mock_has_fallback_without_data(demo):
-    demo.page.route("**/public/data/blog.json", lambda r: r.fulfill(status=404, body=""))
+def test_cycle_starts_from_first_screen(demo):
     page = _open(demo)
-    pane = page.locator("#hero-fit > div").nth(0)
-    assert pane.locator(".kb-f").count() == 1 and pane.locator(".kb-m").count() == 2 and pane.locator("img").count() == 0
-    demo.check_clean(allow=(r"404.*blog",))
-
-
-def test_first_screen_is_blog_and_cycle_starts_from_it(demo):
-    """При входе показан экран «Блог»; пока герой вне экрана, смены нет; при возврате к герою отсчёт идёт с первого экрана."""
-    page = _open(demo)
-    assert page.evaluate(HERO_IDX) == 0 and page.locator("#hero-fit > div.on").count() == 1 and page.locator("#hero-url").inner_text() == "finserv/blog"
+    assert page.evaluate(HERO_IDX) == 0 and page.locator("#hero-fit > div.on").count() == 1 and page.locator("#hero-url").inner_text() == "finserv/tools/backtest"
     _fast(page, "#home-hero", 500)
     page.wait_for_function(f"() => ({HERO_IDX})() === 1", timeout=5000)
 
@@ -969,31 +827,28 @@ def test_journey_chips_are_removed(demo):
     demo.check_clean()
 
 
-HERO_BOX = """() => { const st = document.querySelector('#hero-scr').getBoundingClientRect(); const p = document.querySelector('#hero-fit > div.on'); let bottom = 0, right = 0, minf = 99, far = 0;
-    const k = st.width / 580;
+HERO_BOX = """() => { const st = document.querySelector('#hero-scr').getBoundingClientRect(); const p = document.querySelector('#hero-fit > div.on'); let bottom = 0, right = 0, far = 0;
     p.querySelectorAll('*').forEach((e) => { if (e.closest('.sr-only')) return; const r = e.getBoundingClientRect(); if (!r.width || !r.height) return;
       bottom = Math.max(bottom, r.bottom); right = Math.max(right, r.right);
-      if (r.right > st.right + 0.5 || r.bottom > st.bottom + 0.5 || r.left < st.left - 0.5 || r.top < st.top - 0.5) far++;
-      if ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) minf = Math.min(minf, parseFloat(getComputedStyle(e).fontSize) * k); });
-    return {bottom: bottom - st.bottom, right: right - st.right, far, minf, scroll: p.scrollHeight - p.clientHeight, stage: [st.width, st.height]}; }"""
+      if (r.right > st.right + 0.5 || r.bottom > st.bottom + 0.5 || r.left < st.left - 0.5 || r.top < st.top - 0.5) far++; });
+    return {bottom: bottom - st.bottom, right: right - st.right, far, scroll: p.scrollHeight - p.clientHeight, stage: [st.width, st.height]}; }"""
 
 
 @pytest.mark.parametrize("width", [1440, 1280])
 def test_hero_screens_fit_window_whole_and_end_on_one_level(browser, server, width):  # noqa: F811
-    """Окно героя — экран MacBook (16:10, ~540 px, три цветные точки слева, «пример»); ВСЕ шесть экранов целиком внутри окна (без обрезки и выхода за края),
-    содержимое кончается на одном уровне у низа (нет пустоты), текст ≥ 10,5 px при реальном размере окна."""
+    """Окно героя — экран MacBook (16:10, ~540 px, три цветные точки слева, «пример»); ВСЕ экраны целиком внутри окна (без обрезки и выхода за края),
+    содержимое кончается на одном уровне у низа (нет пустоты)."""
     s = Session(browser, server, live=False, width=width)
     try:
         page = _open(s)
         win = page.evaluate(_rect_js(), "#hero-show .win")[0]
         assert 500 <= win["w"] <= 560 and abs(win["w"] / win["h"] - 1.6) < 0.03, win
         bottoms = []
-        for i in range(6):
+        for i in range(N):
             _pane(page, i)
             page.wait_for_timeout(500)
             b = page.evaluate(HERO_BOX)
             assert b["far"] == 0 and b["scroll"] <= 1 and b["right"] <= 0.5, (i, b)   # ничто не вылезает за окно, текст не обрезан
-            assert b["minf"] >= 10.5, (i, b)
             assert -22 <= b["bottom"] <= 0.5, (i, b)   # последний блок упирается в низ окна (внутренний отступ ~8 px), пустого хвоста нет
             bottoms.append(b["bottom"])
         assert max(bottoms) - min(bottoms) <= 2, bottoms   # у всех экранов низ на одном уровне
@@ -1003,8 +858,8 @@ def test_hero_screens_fit_window_whole_and_end_on_one_level(browser, server, wid
 
 
 @pytest.mark.parametrize("width", [1440, 1280, 1920])
-def test_phone_overlaps_window_margin_but_not_content_and_holds_its_screen(browser, server, width):  # noqa: F811
-    """Телефон чуть заходит на поле окна, но не на содержимое; всё внутри экрана телефона (текст, карточки, нижняя навигация) — в его границах."""
+def test_phone_overlaps_only_window_edge(browser, server, width):  # noqa: F811
+    """Телефон заходит только на правый край окна (не дальше 20 px, как и на скриншот внутри); его экран и окно не выходят за герой и ширину страницы."""
     s = Session(browser, server, live=False, width=width)
     try:
         page = _open(s)
@@ -1015,23 +870,9 @@ def test_phone_overlaps_window_margin_but_not_content_and_holds_its_screen(brows
         oy = min(ph["b"], win["b"]) - max(ph["t"], win["t"])
         assert 0 < ox <= 20 and 40 <= oy <= 250, (ox, oy)   # чуть заходит на правый край окна, верх телефона заметно выше низа окна
         assert 0.3 <= (ph["t"] - win["t"]) / win["h"] <= 0.68, (ph, win)
-        for i in (0, 2, 3, 5):   # на любом экране слайдшоу телефон не закрывает содержимое (только внешнее поле окна)
-            _pane(page, i)
-            page.wait_for_timeout(450)
-            for r in page.evaluate("""() => [...document.querySelectorAll('#hero-fit > div.on *')].filter((e) => !e.closest('.sr-only')).map((e) => { const r = e.getBoundingClientRect();
-                return {l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height}; }).filter((r) => r.w && r.h)"""):
-                assert not _hit(ph, r), (i, ph, r)
         for sel in ("#hero-show .win", ".phone"):
             r = page.evaluate(js, sel)[0]
             assert r["l"] >= 0 and r["r"] <= width and r["b"] <= page.evaluate("() => document.querySelector('#home-hero').getBoundingClientRect().bottom"), (sel, r)
-        # бокс-тест экрана телефона: все дочерние элементы внутри его границ, ни текст, ни навигация, ни карточки не обрезаны и не переполняют
-        bad = page.evaluate("""() => { const sc = document.querySelector('.phone .screen').getBoundingClientRect(); const out = [];
-            document.querySelectorAll('.phone .screen *').forEach((e) => { const r = e.getBoundingClientRect(); if (!r.width || !r.height) return;
-              if (r.left < sc.left - 0.5 || r.right > sc.right + 0.5 || r.top < sc.top - 0.5 || r.bottom > sc.bottom + 0.5) out.push(['box', e.className.baseVal ?? e.className, r.right - sc.right, r.bottom - sc.bottom]);
-              if (getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1) out.push(['clip', e.className.baseVal ?? e.className, e.scrollWidth, e.clientWidth]); });
-            const nav = document.querySelector('.phone .ph-nav').getBoundingClientRect(); if (nav.bottom > sc.bottom + 0.5) out.push(['nav', nav.bottom - sc.bottom]);
-            return out; }""")
-        assert not bad, bad
         assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         s.check_clean()
     finally:
@@ -1114,28 +955,6 @@ def test_hero_has_no_empty_space_under_mockup(browser, server, width):  # noqa: 
             assert ph["b"] <= hero["b"] + 0.5, (ph, hero)
         assert hero["b"] - win["b"] <= 24.5, (win, hero)
         assert hero["b"] - low >= 8, (low, hero)   # окно/телефон не упираются в край героя
-        s.check_clean()
-    finally:
-        s.close()
-
-
-@pytest.mark.parametrize("width", [1440, 1280, 375])
-def test_hero_screens_text_not_broken(browser, server, width):  # noqa: F811
-    """Бэктест: «раз в год» в одну строку, заголовки таблицы в колонке; скринер: заголовки не рвутся посреди слова; симулятор: метка «итог» не касается бегунка."""
-    s = Session(browser, server, live=False, width=width)
-    try:
-        page = _open(s)
-        pane = _pane(page, 2)
-        fit = page.evaluate(f"""() => ({{dd: [...document.querySelectorAll('{pane} .prm-l dd')].map((e) => e.getClientRects().length === 1 && e.getBoundingClientRect().height < 20),
-            th: [...document.querySelectorAll('{pane} .tb-m th')].every((e) => e.scrollWidth <= e.clientWidth + 1)}})""")
-        assert all(fit["dd"]) and fit["th"], fit
-        pane = _pane(page, 3)
-        broken = page.evaluate(f"""() => [...document.querySelectorAll('{pane} .tb-sc th')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1
-            || [...e.childNodes].some((n) => n.nodeType === 3 && (() => {{ const r = document.createRange(); r.selectNodeContents(n); return r.getClientRects().length > n.textContent.trim().split(/\\s+/).length; }})())).map((e) => e.textContent)""")
-        assert not broken, broken
-        pane = _pane(page, 1)
-        gap = page.evaluate(f"() => document.querySelector('{pane} .end.e1').getBoundingClientRect().top - Math.max(...[...document.querySelectorAll('{pane} .sl .tr u')].map((e) => e.getBoundingClientRect().bottom))")
-        assert gap >= 4, gap
         s.check_clean()
     finally:
         s.close()

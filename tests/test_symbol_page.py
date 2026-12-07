@@ -1007,11 +1007,11 @@ def test_report_share_only_cancelled_or_foreign_divs_is_price_return():
     assert r["dividend_stats"]["ttm_value"] == 0.0
 
 
-def test_report_fund_ignores_dividends():
+def test_report_fund_payouts_in_total_return():
     divs = [{"ex_date": "2024-01-03", "value": 10.0, "currency": "RUB"}]
     r = sp.report(_data([100.0, 100.0, 100.0], cls="fund", divs=divs), None, 0.0)
-    assert r["total_return"] is False and r["dividend_stats"] is None
-    assert r["periods"]["security"]["ALL"]["ret"] == 0.0
+    assert r["total_return"] is True and r["dividend_stats"] is None
+    assert r["periods"]["security"]["ALL"]["ret"] == pytest.approx(0.1)
 
 
 def _walk(n, seed=1, p0=100.0):

@@ -22,17 +22,10 @@ import pandas as pd
 
 from core.analytics import ranking
 from core.data import uk_nav
-from scripts.collect_zpif_stats import DATA, MIN_MONTHS, _load, _rf_series
+from scripts.collect_zpif_stats import (DATA, METRICS, MIN_MONTHS, RETURN_METRICS, _load, _rf_series,
+                                        pays_income)
 
 YEARS = 3
-METRICS = ("cagr", "volatility", "max_drawdown", "sharpe", "sortino", "months")
-RETURN_METRICS = METRICS[:-1]  # считаются по паю без выплат — для фондов с выплатой дохода искажены
-
-
-def pays_income(fund: dict) -> bool:
-    return bool(fund.get("income_payout")) or "с выплат" in str(fund.get("name") or "").lower()
-
-
 def thin(nav: dict, years: int = YEARS) -> list[list]:
     """{date: цена} -> [[date, цена], ...]: последние years лет, последняя точка каждого месяца + последняя дата."""
     s = pd.Series({pd.Timestamp(d): float(v) for d, v in nav.items() if v and float(v) > 0}).sort_index()

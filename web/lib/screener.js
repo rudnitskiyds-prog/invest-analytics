@@ -180,7 +180,8 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
   const un = (uknav && uknav.funds) || {}; // стоимость пая и СЧА с сайтов УК: СЧА и коэффициенты для ПИФ без биржевых данных
   // особые фонды (заблокированные активы, бывшие ОПИФ/БПИФ с иностранными активами) — по номеру правил ДУ
   const flags = (flagsf && flagsf.by_rules) || {};
-  const special = (c) => (c && c.rules_no && flags[String(c.rules_no).slice(0, 4)] ? flags[String(c.rules_no).slice(0, 4)].label : null);
+  const special = (c) => [c && c.rules_no && flags[String(c.rules_no).slice(0, 4)] ? flags[String(c.rules_no).slice(0, 4)].label : null,
+    c && c.income_payout ? 'С выплатой дохода' : null].filter(Boolean).join('; ') || null;
   const aum = (aumf && aumf.funds) || {};
   const zp = (zpif && zpif.items) || {}; // СЧА биржевых фондов из ISS (iNAV CAPITALIZATION) — приоритетнее RusETFs
   const st = statsOf(stats, 'fund');
@@ -206,9 +207,9 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
     const c = cb.get(isin);
     // тот же порядок источников в scripts/collect_fund_tracking.py (platform_commissions)
     const fee = positive(r.commission_pct) ?? positive(t && t.fixed_commission) ?? positive(c && c.fee_total_pct);
-    // TD/TE — только индексным фондам; расхождение |TD| с комиссией больше 5 п.п. — признак негодного сопоставления
+    // TD/TE — только индексным фондам; |TD| далеко от комиссии И слабая связь с индексом (R² < 0,95) — чужой индекс
     let p1 = (b && b.category === 'index' && ((tr.get(secid) || {}).periods || {})['1Y']) || {};
-    if (Math.abs(num(p1.td_ann) ?? 0) - (fee ?? 0) / 100 > 0.05) p1 = {};
+    if (Math.abs(num(p1.td_ann) ?? 0) - (fee ?? 0) / 100 > 0.05 && !(num(p1.r2) >= 0.95)) p1 = {};
     return {
       // название фонда — как в витрине ЦБ (если фонд там есть), иначе из T-Invest / RusETFs
       secid, name: (c && c.name) || (t && t.name) || r.name || (st.get(secid) || {}).name || secid, ...logo(t),

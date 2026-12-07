@@ -445,7 +445,7 @@ def _div_rows(window_start: str, window_end: str) -> dict:
         # только отменённые и долларовые — как будто дивидендов нет
         "S002": [{"record_date": mid, "value": 50.0, "cancelled": True},
                  {"record_date": late, "value": 50.0, "currency": "USD"}],
-        "F01": [{"record_date": mid, "value": 10.0}],                       # у фондов дивиденды не учитываются
+        "F01": [{"record_date": mid, "value": 10.0}],                       # выплаты фонда учитываются так же
     }
 
 
@@ -460,14 +460,16 @@ def test_symbol_stats_shares_by_total_return(env):
     d = _read(out, "symbol_stats")
     assert d["total_return"] is True
     items = d["items"]
-    assert all(it["tr"] is (it["class"] == "share") for it in items.values())
+    assert all(it["tr"] is (it["class"] == "share" or k == "F01") for k, it in items.items())
     price = {k: ranking.symbol_metrics(loader.series(k, start, end), 0.1) for k in ("S001", "S002", "F01", "S003")}
     tr = ranking.symbol_metrics(m.total_return_series(loader.series("S001", start, end),
                                                       ranking.ex_dividends(divs["S001"])), 0.1)
+    tr_fund = ranking.symbol_metrics(m.total_return_series(loader.series("F01", start, end),
+                                                           ranking.ex_dividends(divs["F01"])), 0.1)
     for k in ranking.STAT_FIELDS:
         assert items["S001"][k] == tr[k], k
         assert items["S002"][k] == price["S002"][k], f"S002.{k}: отменённые и USD не учитываются"
-        assert items["F01"][k] == price["F01"][k], f"F01.{k}: фонды — по ценам"
+        assert items["F01"][k] == tr_fund[k], f"F01.{k}: фонд с выплатами — по полной доходности"
         assert items["S003"][k] == price["S003"][k], f"S003.{k}: нет выплат — как по ценам"
     assert items["S001"]["cagr"] > price["S001"]["cagr"], "дивиденды повышают CAGR"
     assert _read(out, "status")["symbol_stats"]["total_return"] is True
@@ -479,6 +481,15 @@ def test_symbol_stats_empty_dividends_file_is_price_only(env):
     assert cd.main(["--only", "symbol_stats"]) == 0
     d = _read(out, "symbol_stats")
     assert d["total_return"] is False and not any(it["tr"] for it in d["items"].values())
+
+
+def test_symbol_stats_payout_fund_without_payouts_is_excluded(env):
+    out, _ = env
+    (out / "rusetfs_funds.json").write_text(json.dumps(
+        {"data": [{"ticker": "F01", "dividend_policy": "Выплачивает"}]}), encoding="utf-8")
+    assert cd.main(["--only", "symbol_stats"]) == 0
+    items = _read(out, "symbol_stats")["items"]
+    assert "F01" not in items and "F02" in items
 
 
 def test_workflow_ratings_step_condition():

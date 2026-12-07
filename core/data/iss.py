@@ -101,7 +101,7 @@ def _paged(path: str, params: dict, name: str, ttl, page_param="start") -> pd.Da
             idx, total, size = cursor.iloc[0][["INDEX", "TOTAL", "PAGESIZE"]]
             if idx + size >= total:
                 break
-            start = idx + size
+            start = int(idx + size)     # int64 не сериализуется в ключ кэша
         else:
             # свечи отдаются страницами по 500 строк без cursor-блока
             if len(df) < 500:

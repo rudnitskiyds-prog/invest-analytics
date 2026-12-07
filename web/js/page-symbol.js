@@ -17,6 +17,7 @@ import { riskFree } from "./riskfree.js";
 import { getSeries } from "./source.js";
 import { hint } from "./glossary.js";
 import { renderTracking } from "./funds-td.js";
+import { compositionBlock } from "./index-composition.js";
 import * as S from "./state.js";
 import * as backtest from "./tab-backtest.js";
 
@@ -97,7 +98,7 @@ const priceOf = (id, cls) => once(`price:${id}`, async () => {
   let withDivs = false;
   let divs = [];
   let divNote = "";
-  if (cls === "share") {
+  if (cls === "share" || cls === "fund") {
     try {
       divs = ((await divsOf(id)) || []).filter((d) => !d.cancelled);
       // в полную доходность — только дивиденды в валюте цены (рубли)
@@ -105,7 +106,10 @@ const priceOf = (id, cls) => once(`price:${id}`, async () => {
       if (rub.length) {
         ret = libFn("metrics", "totalReturnSeries")(close, rub);
         withDivs = true;
-      } else divNote = "Дивидендов в базе нет — доходность рассчитана по цене.";
+      } else if (cls === "share") divNote = "Дивидендов в базе нет — доходность рассчитана по цене.";
+      else if (await libFn("symbol", "paysIncome")(id, { base: DATA_BASE })) {
+        divNote = "Внимание: фонд выплачивает доход, а сумм выплат в открытых данных нет. Доходность и коэффициенты посчитаны только по цене и занижены.";
+      }
     } catch (e) {
       divNote = `Доходность рассчитана по цене, без дивидендов: ${humanize(e)}.`;
     }
@@ -256,6 +260,8 @@ function renderStructure(body, setSub, st) {
 }
 
 /** Карточка ПИФ без биржевых торгов (ключ — ISIN): данные витрины ЦБ, сайта УК; страницы ISS у такого фонда нет. */
+const PAYOUT_NOTE = "предусмотрена. Доходность только по цене пая (в том числе в витрине ЦБ) не включает выплаты и занижает результат фонда.";
+
 async function renderCbrFund(root, isin, my) {
   const cbr = await libFn("symbol", "loadCbrFund")(isin, { base: DATA_BASE });
   if (my !== gen) return true;
@@ -268,7 +274,7 @@ async function renderCbrFund(root, isin, my) {
   const clean = (v) => (v ? String(v).replace(/[•\n]+/g, " ").replace(/\s+/g, " ").trim() : null);
   const facts = [["Тип фонда", cbr.type], ["Стратегия", cbr.strategy], ["Бенчмарк", clean(cbr.index) || "не указан"],
     ["Допустимое отклонение", clean(cbr.deviation)], ["Управляющая компания", cbr.uk], ["ISIN", isin],
-    ["Вознаграждение УК", clean(cbr.fee_uk)], ["Максимальные расходы", clean(cbr.fee_max)], ["Статус", cbr.status]].filter(([, v]) => v);
+    ["Вознаграждение УК", clean(cbr.fee_uk)], ["Максимальные расходы", clean(cbr.fee_max)], ["Статус", cbr.status], ["Выплата дохода", cbr.income_payout ? PAYOUT_NOTE : null]].filter(([, v]) => v);
   const pct = (v) => (typeof v === "number" ? fmtPct(v, 2) : "—");
   const kpis = [["Доходность за 1 мес.", pct(cbr.ret_1m)], ["за 3 мес.", pct(cbr.ret_3m)], ["за 6 мес.", pct(cbr.ret_6m)], ["за 12 мес.", pct(cbr.ret_12m)],
     ["СЧА", nav?.aum_rub ? fmtBigRub(nav.aum_rub) : "—"], ["Стоимость пая", nav?.nav?.length ? `${fmtNum(nav.nav[nav.nav.length - 1][1], 2)} ₽` : "—"]];
@@ -295,6 +301,7 @@ function render() {
   $("#sym-lead").textContent = "";
   $("#sym-badge").replaceChildren(assetBadge(t, 48));
   document.title = `${t} — FinServ`;
+  const comp = compositionBlock(t); // статические данные: нужен и без ISS, и в демо
 
   if (S.isDemo()) {
     put(root, h("div", { class: "notice notice-info", role: "status" },
@@ -302,33 +309,34 @@ function render() {
         "Ей нужны дневные свечи, текущие котировки и справочник бумаги, а в демо-режиме есть только месячные ряды индексов."),
       h("p", {}, h("a", { href: S.liveHref(), class: "notice-link" }, `Открыть ${t} на живых данных`), " · ",
         h("a", { href: href("/tools/metrics"), class: "notice-link" }, "Коэффициенты индексов в демо"))));
+    if (comp) root.append(comp);
     return;
   }
-  if (!/^[A-Z0-9][A-Z0-9_.-]{0,31}$/.test(t)) {
+  if (!/^[A-Z0-9][A-Z0-9_.+-]{0,31}$/.test(t)) {
     put(root, notice("error", `«${t}» не похоже на тикер Мосбиржи. Воспользуйтесь поиском в шапке.`));
     return;
   }
   if (/^RU[0-9A-Z]{10}$/.test(t) && engine.ok) {
     // ПИФ без биржевых торгов (ISIN из витрины ЦБ) — отдельная карточка без ISS; тикер вида ISIN есть и у облигаций
     put(root, skeleton(4));
-    renderCbrFund(root, t, my).then((ok) => { if (!ok && my === gen) renderIss(root, t, my); })
+    renderCbrFund(root, t, my).then((ok) => { if (!ok && my === gen) renderIss(root, t, my, null); })
       .catch((e) => { if (my === gen) put(root, notice("warn", humanize(e))); });
     return;
   }
-  renderIss(root, t, my);
+  renderIss(root, t, my, comp);
 }
 
 /** Обычная карточка бумаги по данным ISS (в том числе облигации с тикером-ISIN). */
-function renderIss(root, t, my) {
+function renderIss(root, t, my, comp) {
   if (!engine.ok && !engine.error) {
     // модули lib ещё грузятся — main.js вызовет onShow повторно, когда они будут готовы
-    put(root, skeleton(4));
+    put(root, skeleton(4), comp);
     return;
   }
   try {
     requireSymbol();
   } catch (e) {
-    put(root, notice("error", e.message), h("p", {}, h("a", { href: href("/tools/metrics") }, `Коэффициенты ${t} в инструменте «Коэффициенты бумаги»`)));
+    put(root, notice("error", e.message), h("p", {}, h("a", { href: href("/tools/metrics") }, `Коэффициенты ${t} в инструменте «Коэффициенты бумаги»`)), comp);
     return;
   }
 
@@ -336,6 +344,7 @@ function renderIss(root, t, my) {
   const toolbar = h("div", { class: "sym-toolbar card" });
   const blocks = h("div", { class: "sym-blocks" });
   put(root, head, toolbar, blocks);
+  if (comp) blocks.append(comp); // виден сразу, даже пока ISS не ответил
 
   // запросы — сразу и параллельно; блоки ждут только то, что им нужно
   const pInfo = infoOf(t);
@@ -371,7 +380,7 @@ function renderIss(root, t, my) {
     const benchKey = (route.query.get("b") || fund?.bm?.key || info?.benchmark || engine.symbol?.DEFAULT_BENCHMARKS?.[cls] || "MCFTR").toUpperCase();
     const cmp = (route.query.get("cmp") || "").toUpperCase();
     renderToolbar(toolbar, t, benchKey, cmp);
-    buildBlocks(blocks, { t, info, cls, benchKey, cmp, fund });
+    buildBlocks(blocks, { t, info, cls, benchKey, cmp, fund, comp });
   });
 }
 
@@ -562,6 +571,9 @@ function buildBlocks(root, ctx) {
     put(body, ...notes, h("div", { class: "chart-head" }, perGroup, modeGroup), caption, box);
     draw();
   });
+
+  // Состав индекса — после графика; по ссылке «Состав» (?s=comp) остаётся первым
+  if (ctx.comp && route.query.get("s") !== "comp") root.append(ctx.comp);
 
   // Доходность по периодам
   block(root, { id: "periods", title: "Доходность по периодам" }, async (body, live, setSub) => {
@@ -765,7 +777,7 @@ function buildBlocks(root, ctx) {
       const { cbr, bm } = ctx.fund;
       setSub("Источник: витрина данных ПИФ Банка России.");
       const rows = [
-        ["Тип фонда", cbr.type], ["Стратегия", cbr.strategy],
+        ["Тип фонда", cbr.type], ["Стратегия", cbr.strategy], ["Выплата дохода", cbr.income_payout ? PAYOUT_NOTE : null],
         ["Бенчмарк", cbr.index || "не указан"],
         ["Допустимое отклонение", cbr.deviation],
         ["Для сравнения выбран", `${bm.key}${bm.source === "doc" ? " — индекс фонда" : " — наиболее подходящий по классу активов"}`],

@@ -42,10 +42,14 @@ class _QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
+class _Server(ThreadingHTTPServer):
+    request_queue_size = 128   # по умолчанию 5: страница с десятком картинок получала ERR_CONNECTION_RESET
+
+
 @pytest.fixture(scope="module")
 def server():
     handler = functools.partial(_QuietHandler, directory=str(ROOT))
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    httpd = _Server(("127.0.0.1", 0), handler)
     th = threading.Thread(target=httpd.serve_forever, daemon=True)
     th.start()
     try:
@@ -200,7 +204,7 @@ def test_demo_home(demo):
                      "home-pop-block", "home-idx"], order
     assert page.locator("footer").count() >= 1, "нет подвала"
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
-    assert page.locator("#home-covers a.cv").count() == 6 and page.locator("#home-hero #hero-fit > div").count() == 6
+    assert page.locator("#home-covers a.cv").count() == 6 and page.locator("#home-hero #hero-fit > div").count() == 7
     assert page.locator("#panel-home .divers a[href='#/tools/frontier']").count() == 1
     assert page.locator("#panel-home .divers a[href='#/tools/backtest']").count() == 1
     assert page.locator("#home-compare #cmp-a").is_visible() and page.locator("#home-pairs button.pair").count() >= 3
@@ -369,7 +373,8 @@ def test_live_compare_income_and_yields(live):
     assert page.locator('#compare-stocks [data-metric="pe"]').count() == 1
     assert page.locator('#compare-bonds [data-metric="yield"]').count() == 1
     assert page.locator('#compare-bonds [data-metric="maturity_date"]').count() == 1
-    assert "УК ликвидности" in page.locator('#compare-funds [data-metric="issuer"]').inner_text()
+    # название УК — без «УК»/«ООО» (normUk, одно название на компанию)
+    assert page.locator('#compare-funds [data-metric="issuer"] td').all_inner_texts() == ["ликвидности", "золота"]
     fees = page.locator('#compare-funds [data-metric="commission"] td')
     assert "compare-best" in fees.nth(0).get_attribute("class")
     assert "compare-worst" in fees.nth(1).get_attribute("class")
@@ -593,8 +598,6 @@ def test_live_home_leaders_and_search(live):
     page = live.page
     assert live.hash() == "#/"
     assert page.locator("#demo-banner").is_hidden()
-    # «Лидеры рейтинга» — экран «Скринеры» в слайдшоу героя (топ-5 акций по symbol_stats)
-    page.wait_for_function("() => document.querySelector('#hero-fit > div:nth-child(4)')?.textContent.includes('LKOH')", timeout=TIMEOUT)
     # поиск в шапке: подсказки ISS, выбор стрелкой и Enter -> страница бумаги
     page.locator("#nav-search").fill("сбер")
     page.wait_for_selector(".search-list:not([hidden]) .search-opt", timeout=TIMEOUT)
@@ -744,7 +747,7 @@ _WIDE_JS = ("() => [...document.querySelectorAll('body *')].filter((e) => { cons
     (False, "#/compare?a=MCFTR&b=GOLD_CBR", "#compare-out table"),
     (False, "#/docs", None), (False, "#/screener/stocks", "#screener-root table"),
     (False, "#/portfolios/lazy", "#portfolios-root table"), (False, "#/portfolio/lazy-plus", "#portfolios-root canvas"),
-    (True, "#/", "#hero-fit .kb-f"), (True, "#/screener/stocks", "#screener-root table"),
+    (True, "#/", "#hero-fit .shot.on img"), (True, "#/screener/stocks", "#screener-root table"),
     (True, "#/symbol/SBER", None), (True, "#/symbol/SU26238RMFS4", None),
 ])
 def test_mobile_375_no_horizontal_scroll(browser, server, live_mode, hash_, ready):
@@ -926,17 +929,17 @@ def test_strategy_labels_grouped_with_codes(demo):
                           ".map((l) => [l.querySelector('.check-title').innerText, l.querySelector('.check-note').innerText" + _NBSP_JS + "]))")
     allw = next(v for k, v in notes.items() if k.startswith("Всепогодный"))
     assert allw.count("Акции") == 1, allw
-    assert re.search(r"Акции 37,5 % \((MCFTR, MEEUTR|MEEUTR, MCFTR)\)", allw), \
-        f"MCFTR 30 % + MEEUTR 7,5 % должны сложиться в «Акции 37,5 % (MCFTR, MEEUTR)»: {allw}"
+    assert re.search(r"Акции \((MCFTR, MEEUTR|MEEUTR, MCFTR)\) 37,5 %", allw), \
+        f"MCFTR 30 % + MEEUTR 7,5 % должны сложиться в «Акции (MCFTR, MEEUTR) 37,5 %»: {allw}"
     codes = re.compile(r"\b(MCFTR|MEEUTR|RGBITR|RUGBITR\w*|GOLD_CBR|CORP_CHAIN|RUCBITR|RUONIA)\b")
     for name, text in notes.items():
         assert codes.search(text), f"{name}: нет кодов индексов: {text}"
-        for part in text.split(" · "):
+        parts = [x for x in text.split("\n") if x]   # по строке на класс актива
+        for part in parts:
             assert not codes.search(part) or re.search(r"\([^)]*\)", part), f"{name}: код не в скобках: {part}"
-        words = [w.split(" ")[0] for w in text.split(" · ") if w]
+        words = [re.split(r" \(| \d", x)[0] for x in parts]
         assert len(words) == len(set(words)), f"{name}: класс повторяется: {text}"
-    visible = page.locator("#bt-strategies .check-note .muted").first
-    assert visible.is_visible(), "коды индексов скрыты"
+    assert page.locator("#bt-strategies .comp-item", has_text="(MCFTR").first.is_visible(), "коды индексов скрыты"
     demo.check_clean()
 
 
@@ -967,13 +970,29 @@ def test_screener_stocks(demo):
     assert "Найдено" in _scr_count(page)
     page.locator("#screener-root .scr-search input").fill("")
 
-    # фильтр сектора
-    sel = page.locator("#screener-root label.field", has_text="Сектор").locator("select")
-    sel.select_option("Финансы")
-    page.wait_for_function("() => location.hash.includes('sector=')", timeout=TIMEOUT)
+    # фильтр сектора — в шапке колонки, как в Excel
+    btn = page.locator("#screener-root .cf-btn[data-cf=sector]")
+    assert btn.get_attribute("aria-label") == "Фильтр: Сектор"
+    btn.click()
+    pop = page.get_by_role("dialog", name="Фильтр: Сектор")
+    page.keyboard.press("Escape")
+    assert pop.count() == 0 and page.evaluate("() => document.activeElement.dataset.cf") == "sector", "Esc возвращает фокус"
+    btn.click()
+    pop.get_by_label("(Выделить все)").uncheck()
+    pop.get_by_label("Финансы", exact=True).check()
+    pop.get_by_role("button", name="Применить").click()
+    assert pop.count() == 0 and btn.get_attribute("aria-label") == "Фильтр: Сектор (включён)"
+    assert "Найдено" in _scr_count(page)
     col = page.evaluate("() => [...document.querySelectorAll('#screener-root thead th')].findIndex((th) => th.textContent.startsWith('Сектор'))")
-    sectors = page.evaluate(f"() => [...document.querySelectorAll('#screener-root tbody tr')].map((tr) => tr.children[{col}].textContent)")
+    sectors_js = f"() => [...document.querySelectorAll('#screener-root tbody tr')].map((tr) => tr.children[{col}].textContent)"
+    sectors = page.evaluate(sectors_js)
     assert sectors and set(sectors) == {"Финансы"}, sectors
+    # фильтры колонок живут в памяти: уход на другую страницу и «Назад» их не теряет
+    page.evaluate("() => { location.hash = '#/tools'; }")
+    page.wait_for_selector("#panel-tools:not([hidden])", timeout=TIMEOUT)
+    page.go_back()
+    page.wait_for_selector("#panel-screener:not([hidden]) .cf-btn[data-cf=sector].is-on", timeout=TIMEOUT)
+    assert set(page.evaluate(sectors_js)) == {"Финансы"}
 
     # сортировка по клику меняет aria-sort
     th = page.locator("#screener-root thead th", has=page.locator("button.th-sort", has_text="Шарп"))
@@ -986,12 +1005,11 @@ def test_screener_stocks(demo):
     assert th.get_attribute("aria-sort") == "ascending"
     assert "sort=sharpe" in demo.hash() and "dir=asc" in demo.hash()
 
-    # состояние в hash переживает перезагрузку
-    rows_before = _scr_rows(page)
+    # сортировка из hash переживает перезагрузку, фильтры колонок — нет
     page.reload(wait_until="load")
     page.wait_for_selector("#screener-root tbody tr", timeout=TIMEOUT)
-    assert page.locator("#screener-root label.field", has_text="Сектор").locator("select").input_value() == "Финансы"
-    assert _scr_rows(page) == rows_before
+    assert page.locator("#screener-root .cf-btn.is-on").count() == 0
+    rows_before = _scr_rows(page)
     th = page.locator("#screener-root thead th", has=page.locator("button.th-sort", has_text="Шарп"))
     assert th.get_attribute("aria-sort") == "ascending"
 
@@ -1000,7 +1018,7 @@ def test_screener_stocks(demo):
         page.get_by_role("button", name="Скачать CSV").click()
     assert dl.value.suggested_filename == "screener-stocks.csv"
     text = open(dl.value.path(), encoding="utf-8-sig").read()
-    assert text.splitlines()[0].startswith("Тикер;") and len(text.splitlines()) == len(rows_before) + 1
+    assert text.splitlines()[0].startswith("Тикер;") and len(text.splitlines()) == int(re.sub(r"\D", "", _scr_count(page))) + 1
 
     # клик по строке (не по ссылке) — страница бумаги
     first = rows_before[0]
