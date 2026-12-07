@@ -70,8 +70,14 @@ def main(argv: list[str]) -> int:
     if argv:
         wb = load_workbook(argv[0], read_only=True, data_only=True)
     else:
-        resp = requests.get(URL, timeout=60)
-        resp.raise_for_status()
+        try:
+            resp = requests.get(URL, timeout=60, headers={"User-Agent": "Mozilla/5.0 invest-platform/0.1"})
+            resp.raise_for_status()
+        except requests.RequestException as e:
+            # cbr.ru отдаёт 403 части адресов (в т. ч. серверам GitHub): прежний файл остаётся, весь сбор не краснеет
+            print(f"::warning::Витрина ПИФ не скачана ({e}). Данные прежние; обновить: "
+                  "python -m scripts.import_cbr_funds путь/к/mutual_fund_data.xlsx")
+            return 0
         wb = load_workbook(io.BytesIO(resp.content), read_only=True, data_only=True)
     data = parse(wb)
     if len(data["funds"]) < 100:  # защита от неожиданного формата: рабочий файл не затираем

@@ -90,7 +90,13 @@ jobs:
           AWS_DEFAULT_REGION: ru-central1
         run: |
           set -euo pipefail
-          ak=$(yc iam access-key create --service-account-id "$DEPLOY_SA_ID" --description "deploy-yc ${GITHUB_RUN_ID}" --format json)
+          # API Яндекса с GitHub-раннеров иногда не отвечает вовремя (DeadlineExceeded) — повторяем
+          ak=""
+          for i in 1 2 3 4 5; do
+            ak=$(yc iam access-key create --service-account-id "$DEPLOY_SA_ID" --description "deploy-yc ${GITHUB_RUN_ID}" --format json) && break
+            [ "$i" = 5 ] && exit 1
+            echo "::warning::yc не ответил (попытка $i), повтор"; sleep $((i * 15))
+          done
           ak_id=$(jq -r .access_key.id <<<"$ak")
           trap 'yc iam access-key delete --id "$ak_id" >/dev/null || echo "::warning::Не удалён временный ключ $ak_id"' EXIT
           export AWS_ACCESS_KEY_ID=$(jq -r .access_key.key_id <<<"$ak")
@@ -133,15 +139,32 @@ jobs:
           YC_FOLDER_ID: ${{ secrets.YC_FOLDER_ID }}
         run: |
           set -euo pipefail
-          fid() {   # id функции по имени; создаёт, если её ещё нет
-            yc serverless function get --name "$1" --format json 2>/dev/null | jq -r .id \
-              || yc serverless function create --name "$1" --format json | jq -r .id
+          retry() {   # повтор при сбоях связи с API Яндекса
+            local i
+            for i in 1 2 3 4 5; do
+              "$@" && return 0
+              [ "$i" = 5 ] && return 1
+              echo "::warning::yc не ответил (попытка $i), повтор" >&2; sleep $((i * 15))
+            done
+          }
+          fid() {   # id функции по имени; создаёт, только если API ответил «не найдена» (а не при сбое связи)
+            local i out
+            for i in 1 2 3 4 5; do
+              if out=$(yc serverless function get --name "$1" --format json 2>"$RUNNER_TEMP/yc.err"); then
+                jq -r .id <<<"$out"; return 0
+              fi
+              if grep -qi "not found\|NotFound" "$RUNNER_TEMP/yc.err"; then
+                yc serverless function create --name "$1" --format json | jq -r .id; return
+              fi
+              echo "::warning::yc не ответил (попытка $i), повтор" >&2; sleep $((i * 15))
+            done
+            cat "$RUNNER_TEMP/yc.err" >&2; return 1
           }
           deploy() {   # $1 — имя функции, остальное — доп. флаги версии
             name=$1; shift
             zip_path="$RUNNER_TEMP/$name.zip"
             (cd "functions/$name" && zip -qr "$zip_path" . -x "__pycache__/*" "*.pyc" "tests/*")
-            yc serverless function version create --function-name "$name" \
+            retry yc serverless function version create --function-name "$name" \
               --runtime python312 --entrypoint index.handler --memory 256m --execution-timeout 30s \
               --service-account-id "$YC_SA_ID" --source-path "$zip_path" "$@" >/dev/null
           }
