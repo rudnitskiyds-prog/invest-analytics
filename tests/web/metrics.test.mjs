@@ -254,7 +254,7 @@ describe('справочники', () => {
     assert.equal(Object.keys(M.LABELS_RU).length, 30);
     assert.equal(Object.keys(M.LABELS_RU)[0], 'total_return');
     assert.equal(Object.keys(M.LABELS_RU).at(-1), 'days_to_recover');
-    assert.equal(M.PERCENT_FIELDS.size, 16);
+    assert.equal(M.PERCENT_FIELDS.size, 17);
     // этап 1 (web/CONTRACT.md): места новых строк в таблице
     const keys = Object.keys(M.LABELS_RU);
     const after = (k, prev) => assert.equal(keys[keys.indexOf(k) - 1], prev, `${k} после ${prev}`);

@@ -9,12 +9,12 @@ import { fmtDate, fmtNum, fmtPct, fmtRub, parseNum } from "./format.js";
 import { focusMsg, missingText, portfolioSelect, selectedId, selectionInfo, storageNote, valuate } from "./page-myportfolio.js";
 import { store } from "./portfolio-store.js";
 import { href } from "./router.js";
+import { today } from "./my-common.js";
 
 const SRC = "Ребалансировки: расчёт платформы по вашим операциям и котировкам Мосбиржи";
 // выполнить fn, когда узел el окажется в странице (вкладки вставляют содержимое после асинхронных расчётов)
 const whenIn = (el, fn, n = 300) => { if (el.isConnected) fn(); else if (n) requestAnimationFrame(() => whenIn(el, fn, n - 1)); };
 const later = (fn) => setTimeout(fn, 0);
-const today = () => new Date().toISOString().slice(0, 10);
 
 let pid = null;
 let token = 0;

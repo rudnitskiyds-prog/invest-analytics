@@ -91,10 +91,9 @@ export async function valuate(tx, extra = []) {
   const splits = {};
   let splitsOk = true;
   if (engine.symbol?.fetchSplits) {
-    const today = new Date().toISOString().slice(0, 10);
     await Promise.all(held.map(async (s) => {
       const r = await engine.symbol.fetchSplits(s);
-      splits[s] = r.splits.filter((x) => x.date <= today);
+      splits[s] = r.splits.filter((x) => x.date <= today());
       splitsOk &&= r.ok;
     }));
   } else splitsOk = false;

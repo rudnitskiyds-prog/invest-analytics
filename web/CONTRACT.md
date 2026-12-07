@@ -105,7 +105,7 @@ export function perPeriodRate(rf, n, dates=null), periodStarts(dates)   // ст�
 export function volatility(r, n), sharpe(r, rf, n), downsideDeviation(r, mar, n), sortino(r, rf, n)
 export function beta(r, rm), correlation(r, rm), jensenAlpha(r, rm, rf, n), treynor(r, rm, rf, n)
 export function trackingError(r, rm, n), informationRatio(r, rm, n), omega(r, threshold, n), schwager(r)
-export function summers(r, rm)   // Σmax(r−rb,0)/Σmax(rb−r,0) по общим датам, без rf; NaN — знаменатель 0 / нет дат
+export function summers(r, rm, rf = 0, n, annReturn)   // Rf + (Rp−Rf)·LPMm/LPMp, годовая доля; NaN — нет дат / LPMp = 0
 export function varHistoric(r, level=0.95), cvarHistoric(r, level=0.95)
 export function computeAll(series, benchmark|null, rf, freq='M') -> MetricsReport
        // ключи как MetricsReport в Python: start, end, periods_per_year, total_return, cagr, volatility,

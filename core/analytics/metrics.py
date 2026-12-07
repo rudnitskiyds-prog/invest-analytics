@@ -270,15 +270,23 @@ def omega(returns: pd.Series, threshold: RateLike = 0.0, n: Optional[int] = None
     return float(gains / losses) if losses > 0 else np.nan
 
 
-def summers(returns: pd.Series, market: pd.Series) -> float:
-    """Коэффициент Саммерса («Омега относительно рынка») = Σ max(r − rb, 0) / Σ max(rb − r, 0) по общим датам:
-    омега (Keating & Shadwick, 2002) с порогом, равным доходности бенчмарка того же периода; без rf.
-    NaN — нет общих дат или нет периодов отставания (знаменатель 0)."""
+def summers(returns: pd.Series, market: pd.Series, rf: RateLike = 0.0, n: Optional[int] = None,
+            ann_return: Optional[float] = None) -> float:
+    """Коэффициент Саммерса: S = Rf + (Rp − Rf) · LPMm / LPMp, годовая доходность в долях.
+    LPM = среднее max(rf_t − r_t, 0) по общим датам (rf_t — ставка за период), Rp — среднее × n
+    (или ann_return), Rf — годовая ставка. NaN — нет общих дат или у портфеля нет периодов ниже rf."""
     df = pd.concat([returns, market], axis=1, join="inner").dropna()
-    ex = df.iloc[:, 0] - df.iloc[:, 1]
-    ex = ex.where(ex.abs() >= 1e-10, 0.0)    # шум округления: портфель, равный бенчмарку, не «отстаёт»
-    gains, losses = ex.clip(lower=0).sum(), (-ex).clip(lower=0).sum()
-    return float(gains / losses) if losses > 0 else np.nan
+    if df.empty:
+        return np.nan
+    n = n or infer_periods_per_year(df.index)
+    f = per_period_rate(rf, n, df.index)
+    rp, rm = df.iloc[:, 0], df.iloc[:, 1]
+    down_p, down_m = (f - rp).clip(lower=0).mean(), (f - rm).clip(lower=0).mean()
+    if not down_p > 1e-12:
+        return np.nan
+    rfa = annual_rf(rf, df.index)
+    mean = annualized_mean(rp, n) if ann_return is None else ann_return
+    return float(rfa + (mean - rfa) * down_m / down_p)
 
 
 def schwager(returns: pd.Series) -> float:
@@ -772,7 +780,7 @@ LABELS_RU = {
     "days_to_recover": "Дней до восстановления",
 }
 
-PERCENT_FIELDS = {"total_return", "cagr", "volatility", "max_drawdown", "alpha", "treynor",
+PERCENT_FIELDS = {"summers", "total_return", "cagr", "volatility", "max_drawdown", "alpha", "treynor",
                   "m2", "tracking_error", "var_95", "cvar_95", "positive_share",
                   "best_period", "worst_period", "ulcer_index", "up_capture", "down_capture"}
 
@@ -823,7 +831,7 @@ def compute_all(prices: pd.Series, benchmark: Optional[pd.Series] = None,
         rep.r_squared = r_squared(rr, rbb)
         cap = capture_ratios(rr, rbb)
         rep.up_capture, rep.down_capture = cap["up"], cap["down"]
-        rep.summers = summers(rr, rbb)
+        rep.summers = summers(rr, rbb, rf, n, rep.cagr if return_method == "cagr" else None)
     return rep
 
 

@@ -331,14 +331,24 @@ export function omega(r, threshold = 0, n) {
 }
 
 /**
- * Коэффициент Саммерса («Омега относительно рынка») = Σ max(r − rb, 0) / Σ max(rb − r, 0) по общим датам:
- * омега с порогом, равным доходности бенчмарка того же периода; без rf. NaN — нет общих дат или знаменатель 0.
+ * Коэффициент Саммерса: S = Rf + (Rp − Rf) · LPMm / LPMp, годовая доходность в долях.
+ * LPM — среднее max(rf_t − r_t, 0) по общим датам, Rp — среднее × n (или annReturn).
+ * NaN — нет общих дат или у портфеля нет периодов ниже rf.
  */
-export function summers(r, rm) {
+export function summers(r, rm, rf = 0, n, annReturn) {
   const j = joinInner(r, rm);
-  let g = 0, l = 0;
-  for (let i = 0; i < j.x.length; i++) { const raw = j.x[i] - j.y[i], d = Math.abs(raw) < 1e-10 ? 0 : raw; g += Math.max(d, 0); l += Math.max(-d, 0); }
-  return l > 0 ? g / l : NaN;
+  if (!j.x.length) return NaN;
+  const rp = { dates: j.dates, values: j.x };
+  n = nOf(rp, n);
+  let dp = 0, dm = 0, sum = 0;
+  // excess = r_t − rf_t
+  for (const x of excess(rp, rf, n)) dp += Math.max(-x, 0);
+  for (const x of excess({ dates: j.dates, values: j.y }, rf, n)) dm += Math.max(-x, 0);
+  for (const x of j.x) sum += x;
+  if (!(dp / j.x.length > 1e-12)) return NaN;
+  const rfa = annualRf(rf, j.dates);
+  const mean = annReturn ?? (sum / j.x.length) * n;
+  return rfa + (mean - rfa) * dm / dp;
 }
 
 /** Швагер Sw = ΣProfit / Σ|Loss| по доходностям периодов (стандартное определение). */
@@ -786,7 +796,7 @@ export const LABELS_RU = {
   days_to_recover: 'Дней до восстановления',
 };
 
-export const PERCENT_FIELDS = new Set(['total_return', 'cagr', 'volatility', 'max_drawdown', 'alpha',
+export const PERCENT_FIELDS = new Set(['summers', 'total_return', 'cagr', 'volatility', 'max_drawdown', 'alpha',
   'treynor', 'm2', 'tracking_error', 'var_95', 'cvar_95', 'positive_share', 'best_period', 'worst_period',
   'ulcer_index', 'up_capture', 'down_capture']);
 
@@ -860,7 +870,7 @@ export function computeAll(series, benchmark = null, rf = 0, freq = 'M', { retur
     const cap = captureRatios(rr, rbb);
     rep.up_capture = cap.up;
     rep.down_capture = cap.down;
-    rep.summers = summers(rr, rbb);
+    rep.summers = summers(rr, rbb, rf, n, returnMethod === 'cagr' ? rep.cagr : undefined);
   }
   return rep;
 }

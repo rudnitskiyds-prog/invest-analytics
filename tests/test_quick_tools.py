@@ -47,21 +47,29 @@ def _frame(df):
 
 def test_summers_manual_and_edges():
     r, rm = pd.Series(R, DATES[1:]), pd.Series(RM, DATES[1:])
-    assert M.summers(r, rm) == pytest.approx(2.0)
-    assert np.isnan(M.summers(r, r))                              # нет отставаний
+    down = lambda x: np.maximum(-np.asarray(x), 0).sum()
+    assert M.summers(r, rm, 0, 12) == pytest.approx(np.mean(R) * 12 * down(RM) / down(R))
+    f = 1.12 ** (1 / 12) - 1                                      # ставка за период
+    lpm = lambda x: np.maximum(f - np.asarray(x), 0).mean()
+    assert M.summers(r, rm, 0.12, 12) == pytest.approx(0.12 + (np.mean(R) * 12 - 0.12) * lpm(RM) / lpm(R))
+    assert M.summers(r, r, 0.12, 12) == pytest.approx(np.mean(R) * 12)    # сам себе бенчмарк
+    assert np.isnan(M.summers(r.abs(), rm, 0, 12))                # нет периодов ниже ставки
     assert np.isnan(M.summers(r, pd.Series(dtype=float)))         # пустой ряд
-    assert M.summers(r, rm.iloc[:2]) == pytest.approx(1.0)        # только общие даты
-    prices = _prices(A=R)["A"]
-    assert M.compute_all(prices, _prices(A=RM)["A"], 0.1, "M").summers == pytest.approx(2.0)   # rf не влияет
-    assert np.isnan(M.compute_all(prices, None, 0, "M").summers)
+    assert np.isnan(M.compute_all(_prices(A=R)["A"], None, 0, "M").summers)
 
 
 def test_summers_js():
     d = [str(x.date()) for x in DATES]
     data = {"r": {"dates": d[1:], "values": R}, "m": {"dates": d[1:], "values": RM},
-            "p": {"dates": d, "values": _prices(A=R)["A"].tolist()}}
-    v, same, nob = _js("[M.summers(D.r, D.m), M.summers(D.r, D.r), M.computeAll(D.p, null, 0, 'M').summers]", data)
-    assert v == pytest.approx(2.0) and same is None and nob is None
+            "p": {"dates": d, "values": _prices(A=R)["A"].tolist()},
+            "b": {"dates": d, "values": _prices(A=RM)["A"].tolist()}}
+    v, full, cg, nob = _js("[M.summers(D.r, D.m, 0.12, 12), M.computeAll(D.p, D.b, 0.12, 'M').summers, "
+                           "M.computeAll(D.p, D.b, 0.12, 'M', {returnMethod: 'cagr'}).summers, M.computeAll(D.p, null, 0, 'M').summers]", data)
+    r, rm = pd.Series(R, DATES[1:]), pd.Series(RM, DATES[1:])
+    assert v == pytest.approx(M.summers(r, rm, 0.12, 12)) and nob is None
+    prices, bench = _prices(A=R)["A"], _prices(A=RM)["A"]
+    assert full == pytest.approx(M.compute_all(prices, bench, 0.12, "M").summers)
+    assert cg == pytest.approx(M.compute_all(prices, bench, 0.12, "M", "cagr").summers)
 
 
 def test_contributions_ratio_and_two_asset_weights():
@@ -142,10 +150,3 @@ def test_parity_python_js():
     assert c["avg"] == pytest.approx(py["avg"])
     for k in ("minPair", "maxPair"):
         assert (c[k]["a"], c[k]["b"]) == (py[k]["a"], py[k]["b"]) and c[k]["value"] == pytest.approx(py[k]["value"])
-
-
-def test_summers_ignores_rounding_noise():
-    """Портфель, равный бенчмарку с точностью до округления, не получает «отставание от самого себя»."""
-    idx = pd.date_range("2024-01-31", periods=4, freq="ME")
-    b = pd.Series([0.01, -0.02, 0.03, 0.0], index=idx)
-    assert np.isnan(M.summers(b + pd.Series([1e-15, -1e-15, 1e-15, -1e-15], index=idx), b))
