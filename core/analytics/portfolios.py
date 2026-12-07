@@ -50,12 +50,12 @@ RISK_RETURN_PERIODS = ("1Y", "5Y", "10Y")
 RANK_WINDOW = "5Y"              # окно коэффициентов для ранга риск/доходность (колонки таблицы — за 1 год)
 REBALANCE_LABELS = {"none": "без ребалансировки", "M": "ежемесячно", "Q": "ежеквартально",
                     "H": "раз в полгода", "A": "раз в год (последний торговый день декабря)"}
-METRIC_FIELDS = ("total_return", "cagr", "volatility", "sharpe", "sortino", "omega", "calmar", "martin",
-                 "ulcer_index", "max_drawdown", "alpha", "beta", "r_squared", "correlation",
+METRIC_FIELDS = ("total_return", "cagr", "volatility", "sharpe", "sortino", "omega", "summers", "calmar",
+                 "martin", "ulcer_index", "max_drawdown", "alpha", "beta", "r_squared", "correlation",
                  "up_capture", "down_capture")
 TABLE_COLUMNS = ["name", "group", "since", "last_date", "ret_1d", "ret_6m", "ytd", "cagr_10y", "cagr_all",
                  "max_drawdown", "current_drawdown", "fee", "fee_coverage", "sharpe", "sortino", "omega",
-                 "martin", "calmar", "ulcer_index", "rank", "rank_window", "volatility_1y", "benchmark"]
+                 "summers", "martin", "calmar", "ulcer_index", "rank", "rank_window", "volatility_1y", "benchmark"]
 
 # Названия активов вне core.data.universe.CATALOG (тикеры индексов ISS MOEX)
 EXTRA_ASSETS: dict[str, str] = {
@@ -653,7 +653,7 @@ def portfolio_report(pid: str, source: str = "auto") -> dict:
         'ALL': {ret, cagr, from} | None} (cagr — для 3Y/5Y/10Y и ALL длиннее года);
       monthly — metrics.monthly_grid (years, cells, yearTotal, medianByMonth);
       metrics / benchmark_metrics {'1Y','5Y','10Y','MAX': {total_return, cagr, volatility, sharpe, sortino,
-        omega, calmar, martin, ulcer_index, max_drawdown, alpha, beta, r_squared, correlation, up_capture,
+        omega, summers, calmar, martin, ulcer_index, max_drawdown, alpha, beta, r_squared, correlation, up_capture,
         down_capture, current_drawdown, from, to, rf, freq, rf_warning} | None (истории меньше окна)};
       drawdowns {top (5 эпизодов: depth, peak, trough, recovery, daysToTrough, daysToRecover), current,
         max, ulcer_index};
@@ -695,6 +695,7 @@ def _table_row(rep: dict) -> dict:
         "max_drawdown": mx.get("max_drawdown"), "current_drawdown": mx.get("current_drawdown"),
         "fee": rep.get("fee"), "fee_coverage": rep.get("fee_coverage"),
         "sharpe": y1.get("sharpe"), "sortino": y1.get("sortino"), "omega": y1.get("omega"),
+        "summers": y1.get("summers"),
         "martin": y1.get("martin"), "calmar": y1.get("calmar"), "ulcer_index": y1.get("ulcer_index"),
         "volatility_1y": y1.get("volatility"), "benchmark": rep.get("benchmark"),
     }
@@ -733,7 +734,7 @@ def portfolios_table(source: str = "auto") -> pd.DataFrame:
     """Листинг: строка на портфель (индекс — slug), колонки TABLE_COLUMNS:
       name, group, since, last_date; ret_1d (1 день), ret_6m (6 мес., metrics.period_returns "6M"), ytd, cagr_10y (None — истории < 10 лет), cagr_all;
       max_drawdown, current_drawdown (за всю историю, доли ≤ 0); fee (доля годовых), fee_coverage;
-      sharpe, sortino, omega, martin, calmar, ulcer_index, volatility_1y — за 1 год;
+      sharpe, sortino, omega, summers, martin, calmar, ulcer_index, volatility_1y — за 1 год;
       rank — ранг риск/доходность 0–100 (среднее перцентилей Шарпа, Сортино, Омеги, Кальмара, Мартина
       за 5 лет среди портфелей с историей ≥ 5 лет, иначе None — см. _rank_rows); rank_window — окно ранга
       ("5Y"); benchmark.

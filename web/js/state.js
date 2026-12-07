@@ -29,6 +29,12 @@ export const DEFAULTS = {
   wmax: "100",
   nr: "4000",
   fr: "0",
+  // Корреляции (частота — общая, freq)
+  ca: "MCFTR,CORP_CHAIN,RGBITR,GOLD_CBR",
+  cx: "",
+  cfrom: "2011-01-31",
+  ctill: "2025-12-31",
+  crun: "0",
   // Коэффициенты бумаги
   sec: "MCFTR",
   sfrom: "2011-01-31",

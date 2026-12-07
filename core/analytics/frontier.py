@@ -60,6 +60,11 @@ def ledoit_wolf(returns: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(sigma * t / (t - 1), index=returns.columns, columns=returns.columns)
 
 
+def _aligned(prices: pd.DataFrame, freq: str) -> pd.DataFrame:
+    """Цены на общих датах с частотой freq (пропуски внутри ряда протягиваются вперёд)."""
+    return resample_prices(prices.dropna(how="all").ffill(), freq).dropna()
+
+
 def estimate_inputs(prices: pd.DataFrame, freq: str = "M", rf: float = 0.0,
                     mu_method: str = "arith", shrink: bool = False) -> FrontierInputs:
     """Годовые μ и ковариации по ценам `prices` с частотой `freq`.
@@ -67,7 +72,7 @@ def estimate_inputs(prices: pd.DataFrame, freq: str = "M", rf: float = 0.0,
     rf — скаляр, годовая ставка в долях (для Шарпа точек, касательного портфеля и CML).
     Вызывающий передаёт среднюю безрисковую ставку за окно цен:
     core.data.risk_free.mean_rate(prices.index[0], prices.index[-1]) (доходность коротких ОФЗ)."""
-    p = resample_prices(prices.dropna(how="all").ffill(), freq).dropna()
+    p = _aligned(prices, freq)
     r = p.pct_change().dropna()
     n = PERIODS[freq]
     if mu_method == "cagr":
@@ -169,3 +174,92 @@ def efficient_frontier(inp: FrontierInputs, n_points: int = 40, w_min=0.0, w_max
         max_sharpe=pd.Series(w_ms, index=inp.assets) if w_ms is not None else pd.Series(dtype=float),
         assets_points=assets_points,
     )
+
+
+# ---------------------------------------------------------------- риск-паритет, диверсификация, корреляции
+# Повторено в web/lib/frontier.js с тождественными формулами.
+def _vols(cov) -> tuple[np.ndarray, np.ndarray]:
+    c = np.asarray(cov, dtype=float)
+    d = np.diag(c)
+    # σ ≤ 1e-8 годовых — это шум округления постоянного ряда, а не риск (денежный рынок на порядки выше)
+    if not (np.isfinite(c).all() and (d > 1e-16).all()):
+        raise ValueError("Ковариационная матрица: у каждого актива должна быть ненулевая дисперсия")
+    return c, np.sqrt(d)
+
+
+def risk_contributions(cov, w) -> np.ndarray:
+    """Доли вклада активов в дисперсию портфеля: w_i·(Σw)_i / wᵀΣw (разложение Эйлера); сумма 1."""
+    w = np.asarray(w, dtype=float)
+    part = w * (np.asarray(cov, dtype=float) @ w)
+    var = part.sum()
+    if not var > 0:
+        raise ValueError("Дисперсия портфеля равна нулю — вклады в риск не определены")
+    return part / var
+
+
+def diversification_ratio(cov, w) -> float:
+    """Коэффициент диверсификации (Choueifaty & Coignard, 2008): (w·σ) / sqrt(wᵀΣw)."""
+    c = np.asarray(cov, dtype=float)
+    w = np.asarray(w, dtype=float)
+    var = w @ c @ w
+    return float(w @ np.sqrt(np.diag(c)) / np.sqrt(var)) if var > 0 else np.nan
+
+
+def risk_parity(cov) -> np.ndarray:
+    """Равные вклады в риск (Maillard, Roncalli, Teiletche, 2010): веса > 0, сумма 1.
+    Циклический покоординатный спуск для min ½yᵀCy − Σ ln(y_i)/n (Griveau-Billion et al., 2013)
+    по корреляционной матрице C, затем w ∝ y / σ — разброс волатильностей не влияет на сходимость."""
+    c, s = _vols(cov)
+    corr = c / np.outer(s, s)
+    n = len(s)
+    y = np.full(n, 1 / np.sqrt(n))
+    for _ in range(10000):
+        delta = 0.0
+        for i in range(n):
+            b = corr[i] @ y - y[i]
+            new = (np.sqrt(b * b + 4 / n) - b) / 2
+            delta = max(delta, abs(new - y[i]) / new)
+            y[i] = new
+        if delta < 1e-12:
+            w = y / s
+            return w / w.sum()
+    raise ValueError("Риск-паритет не сошёлся: есть активы с корреляцией, близкой к −1")
+
+
+def max_diversification(cov) -> np.ndarray:
+    """Максимум коэффициента диверсификации без коротких позиций (Choueifaty & Coignard, 2008):
+    мин. дисперсия по корреляционной матрице, затем деление весов на σ; веса ≥ 0, сумма 1."""
+    c, s = _vols(cov)
+    inp = FrontierInputs(mu=pd.Series(np.zeros(len(s))), cov=pd.DataFrame(c / np.outer(s, s)))
+    y = min_variance(inp)
+    if y is None:
+        raise ValueError("Не удалось найти портфель максимальной диверсификации")
+    w = np.clip(y, 0, None) / s
+    return w / w.sum()
+
+
+def correlations(prices: pd.DataFrame, freq: str = "M") -> dict:
+    """Корреляции Пирсона доходностей на общих датах (выравнивание — как в estimate_inputs):
+    {keys, matrix, nObs, from, to, avg, minPair {a, b, value}, maxPair}. avg — среднее по всем парам.
+    Пары с постоянным рядом — NaN и в avg / min / max не входят."""
+    keys = list(prices.columns)
+    if len(keys) < 2:
+        raise ValueError("Для корреляций нужно не меньше двух активов")
+    p = _aligned(prices, freq)
+    r = p.pct_change().dropna()
+    if len(r) < 3:
+        raise ValueError("Недостаточно общих наблюдений для корреляций: нужно не меньше трёх доходностей")
+    mat = r.corr().to_numpy(copy=True)
+    flat = (r.std() < 1e-12).to_numpy()       # постоянная доходность: «корреляция» была бы шумом округления
+    mat[flat, :] = np.nan
+    mat[:, flat] = np.nan
+    np.fill_diagonal(mat, 1.0)
+    pairs = [{"a": keys[i], "b": keys[j], "value": float(mat[i, j])}
+             for i in range(len(keys)) for j in range(i + 1, len(keys)) if np.isfinite(mat[i, j])]
+    if not pairs:
+        raise ValueError("Корреляции не определены: цены не меняются")
+    return {"keys": keys, "matrix": mat.tolist(), "nObs": len(r), "from": str(p.index[0].date()),
+            # метка периода — его календарный конец; не показываем дату позже последних данных
+            "to": str(min(p.index[-1], prices.index.max()).date()),
+            "avg": float(np.mean([x["value"] for x in pairs])),
+            "minPair": min(pairs, key=lambda x: x["value"]), "maxPair": max(pairs, key=lambda x: x["value"])}

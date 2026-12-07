@@ -136,6 +136,19 @@ function render() {
     h("h3", { class: "card-title" }, "Показатели эффективности"),
     h("p", { class: "card-sub" }, `${g.rfNote} Доходности ${FREQ_LABELS[g.freq]}, бенчмарк ${g.bench}.`),
     tableWrap(buildMetricsTable(cols, reports, (c) => colorOf(c, { bench: c === g.bench })))));
+
+  if (b && !same) {
+    const roll = (x) => E.metrics.rollingSummers(x, b, g.rf, g.freq);
+    const sm = [{ name: key, ...roll(s) }, { name: g.bench, ...roll(b), bench: true }];
+    if (sm[0].dates.length > 1) {
+      const canvas = h("canvas", { role: "img", "aria-label": `Скользящий коэффициент Саммерса ${key} против ${g.bench}` });
+      out.append(h("section", { class: "card" },
+        h("h3", { class: "card-title" }, "Коэффициент Саммерса за скользящий год"),
+        h("p", { class: "card-sub" }, `Каждая точка — за предыдущий год, в % годовых. Выше пунктира ${g.bench} — с поправкой на потери лучше рынка.`),
+        h("div", { class: "chart-box short" }, canvas)));
+      lineChart(canvas, { series: sm, yTitle: "% годовых", yFormat: "pct" });
+    }
+  }
 }
 
 export function rerender() {

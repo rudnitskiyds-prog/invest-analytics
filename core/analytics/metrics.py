@@ -5,7 +5,7 @@
 
     CAGR, накопленная доходность, волатильность, максимальная просадка,
     Шарп, Сортино, Трейнор, Кальмар, M² (Модильяни), бета, альфа Дженсена,
-    ошибка слежения, Омега, коэффициент Швагера.
+    ошибка слежения, Омега, коэффициент Швагера, коэффициент Саммерса.
 
 Дополнительно: информационный коэффициент, VaR / CVaR, асимметрия, эксцесс,
 доля положительных периодов, срок восстановления после просадки.
@@ -268,6 +268,25 @@ def omega(returns: pd.Series, threshold: RateLike = 0.0, n: Optional[int] = None
     ex = returns - per_period_rate(threshold, n, returns.index)
     gains, losses = ex.clip(lower=0).sum(), (-ex).clip(lower=0).sum()
     return float(gains / losses) if losses > 0 else np.nan
+
+
+def summers(returns: pd.Series, market: pd.Series, rf: RateLike = 0.0, n: Optional[int] = None,
+            ann_return: Optional[float] = None) -> float:
+    """Коэффициент Саммерса: S = Rf + (Rp − Rf) · LPMm / LPMp, годовая доходность в долях.
+    LPM = среднее max(rf_t − r_t, 0) по общим датам (rf_t — ставка за период), Rp — среднее × n
+    (или ann_return), Rf — годовая ставка. NaN — нет общих дат или у портфеля нет периодов ниже rf."""
+    df = pd.concat([returns, market], axis=1, join="inner").dropna()
+    if df.empty:
+        return np.nan
+    n = n or infer_periods_per_year(df.index)
+    f = per_period_rate(rf, n, df.index)
+    rp, rm = df.iloc[:, 0], df.iloc[:, 1]
+    down_p, down_m = (f - rp).clip(lower=0).mean(), (f - rm).clip(lower=0).mean()
+    if not down_p > 1e-12:
+        return np.nan
+    rfa = annual_rf(rf, df.index)
+    mean = annualized_mean(rp, n) if ann_return is None else ann_return
+    return float(rfa + (mean - rfa) * down_m / down_p)
 
 
 def schwager(returns: pd.Series) -> float:
@@ -718,6 +737,7 @@ class MetricsReport:
     m2: float = np.nan
     tracking_error: float = np.nan
     information_ratio: float = np.nan
+    summers: float = np.nan
     correlation: float = np.nan
     r_squared: float = np.nan
     up_capture: float = np.nan
@@ -738,6 +758,7 @@ LABELS_RU = {
     "calmar": "Коэф. Кальмара",
     "martin": "Коэф. Мартина",
     "omega": "Коэф. Омега",
+    "summers": "Коэф. Саммерса",
     "schwager": "Коэф. Швагера",
     "beta": "Бета",
     "alpha": "Альфа Дженсена (год.)",
@@ -759,7 +780,7 @@ LABELS_RU = {
     "days_to_recover": "Дней до восстановления",
 }
 
-PERCENT_FIELDS = {"total_return", "cagr", "volatility", "max_drawdown", "alpha", "treynor",
+PERCENT_FIELDS = {"summers", "total_return", "cagr", "volatility", "max_drawdown", "alpha", "treynor",
                   "m2", "tracking_error", "var_95", "cvar_95", "positive_share",
                   "best_period", "worst_period", "ulcer_index", "up_capture", "down_capture"}
 
@@ -810,6 +831,7 @@ def compute_all(prices: pd.Series, benchmark: Optional[pd.Series] = None,
         rep.r_squared = r_squared(rr, rbb)
         cap = capture_ratios(rr, rbb)
         rep.up_capture, rep.down_capture = cap["up"], cap["down"]
+        rep.summers = summers(rr, rbb, rf, n, rep.cagr if return_method == "cagr" else None)
     return rep
 
 
@@ -843,7 +865,7 @@ def format_metrics_table(df: pd.DataFrame) -> pd.DataFrame:
 def rolling_metric(prices: pd.Series, window: int, kind: str = "sharpe",
                    rf: RateLike = 0.0, benchmark: Optional[pd.Series] = None,
                    freq: str = "M") -> pd.Series:
-    """Скользящие Шарп / волатильность / бета (окно в периодах freq)."""
+    """Скользящие Шарп / волатильность / бета / Саммерс (окно в периодах freq)."""
     p = resample_prices(prices.dropna(), freq)
     n = PERIODS[freq]
     r = to_returns(p)
@@ -855,4 +877,10 @@ def rolling_metric(prices: pd.Series, window: int, kind: str = "sharpe",
     if kind == "beta" and benchmark is not None:
         rb = to_returns(resample_prices(benchmark.dropna(), freq)).reindex(r.index)
         return r.rolling(window).cov(rb) / rb.rolling(window).var()
+    if kind == "summers" and benchmark is not None:
+        rb = to_returns(resample_prices(benchmark.dropna(), freq))
+        df = pd.concat([r, rb], axis=1, join="inner").dropna()
+        out = [summers(w.iloc[:, 0], w.iloc[:, 1], rf, n)
+               for w in (df.iloc[i - window:i] for i in range(window, len(df) + 1))]
+        return pd.Series(out, df.index[window - 1:], dtype=float)
     raise ValueError(kind)

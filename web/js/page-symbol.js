@@ -29,14 +29,14 @@ const RETURN_PERIODS = [["1D", "1 день"], ["1W", "1 неделя"], ["1M", "
   ["1Y", "1 год"], ["3Y", "3 года"], ["5Y", "5 лет"], ["10Y", "10 лет"], ["ALL", "Всё время"]];
 const MONTHS = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
 const RATING_KEYS = [["sharpe", "Шарп"], ["sortino", "Сортино"], ["omega", "Омега"], ["calmar", "Кальмар"], ["martin", "Мартин"]];
-const RISK_KEYS = ["sharpe", "sortino", "omega", "calmar", "martin"];
+const RISK_KEYS = ["sharpe", "sortino", "omega", "summers", "calmar", "martin"];
 const REL_KEYS = ["alpha", "beta", "r_squared", "up_capture", "down_capture", "correlation", "tracking_error", "information_ratio"];
 const REL_LABELS = {
   alpha: "Альфа Дженсена (год.)", beta: "Бета", r_squared: "R²", up_capture: "Захват роста (upside capture)",
   down_capture: "Захват падения (downside capture)", correlation: "Корреляция", tracking_error: "Ошибка слежения",
   information_ratio: "Информационный коэф.",
 };
-const RISK_LABELS = { sharpe: "Коэф. Шарпа", sortino: "Коэф. Сортино", omega: "Коэф. Омега", calmar: "Коэф. Кальмара", martin: "Коэф. Мартина" };
+const RISK_LABELS = { sharpe: "Коэф. Шарпа", sortino: "Коэф. Сортино", omega: "Коэф. Омега", summers: "Коэф. Саммерса", calmar: "Коэф. Кальмара", martin: "Коэф. Мартина" };
 
 /** Ошибка «данных нет» — показывается спокойным текстом, а не как сбой. */
 class NoData extends Error {}
@@ -464,7 +464,7 @@ function buildBlocks(root, ctx) {
       });
       if (sc.dates.length >= 3) {
         const RF = await rfFor(sc);
-        return { sec: computeAll(sc, bc, RF.rf, "D"), bm: computeAll(bc, bc, RF.rf, "D"), common: true,
+        return { sec: computeAll(sc, bc, RF.rf, "D"), bm: computeAll(bc, bc, RF.rf, "D"), common: true, sc, bc, rf: RF.rf,
           bench, benchError: null, p, rfNote: RF.note };
       }
       const RF = await rfFor(p.close);
@@ -718,9 +718,25 @@ function buildBlocks(root, ctx) {
       tableWrap(h("table", { class: "metrics-table" },
         h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"),
           ...cols.map(([n, , bench]) => h("th", { scope: "col", class: "num" }, swatch(n, bench), n)))),
-        h("tbody", {}, ["cagr", "volatility", "max_drawdown", ...RISK_KEYS].map((k) => h("tr", {},
+        h("tbody", {}, ["cagr", "volatility", "max_drawdown", ...RISK_KEYS].filter((k) => k !== "summers" || isNum(R.sec.summers)).map((k) => h("tr", {},
           h("th", { scope: "row" }, RISK_LABELS[k] || engine.metrics.LABELS_RU?.[k] || k),
           ...cols.map(([, rep]) => h("td", { class: "num" }, metric(k, rep[k])))))))));
+  });
+
+  // Скользящий Саммерс — только когда есть общий с бенчмарком период
+  block(root, { id: "summers", title: "Коэффициент Саммерса за скользящий год" }, async (body, live, setSub) => {
+    const R = await pReports;
+    if (!live()) return;
+    if (benchKey === t) throw new NoData("Бумага совпадает с бенчмарком — выберите другой бенчмарк.");
+    if (!R.common) throw new NoData("Нет общего периода с бенчмарком.");
+    const roll = libFn("metrics", "rollingSummers");
+    const lines = [{ name: t, ...roll(R.sc, R.bc, R.rf, "D") }, { name: benchKey, ...roll(R.bc, R.bc, R.rf, "D"), bench: true }];
+    if (!lines[0].dates.length) throw new NoData("Нужно больше года общей истории с бенчмарком.");
+    setSub(`Каждая точка — за предыдущие 252 торговых дня, в % годовых. Выше пунктира ${benchKey} — бумага с поправкой на потери отработала лучше рынка. ` +
+      "У бумаг, которые почти не опускаются ниже безрисковой ставки, значения могут быть очень большими.");
+    const { canvas, box } = chartCard(`Скользящий Саммерс ${t}`, "short");
+    put(body, box);
+    lineChart(canvas, { series: lines, yTitle: "% годовых", yFormat: "pct" });
   });
 
   // Хвостовые риски

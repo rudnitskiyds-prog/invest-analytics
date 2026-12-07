@@ -105,12 +105,15 @@ export function perPeriodRate(rf, n, dates=null), periodStarts(dates)   // ст�
 export function volatility(r, n), sharpe(r, rf, n), downsideDeviation(r, mar, n), sortino(r, rf, n)
 export function beta(r, rm), correlation(r, rm), jensenAlpha(r, rm, rf, n), treynor(r, rm, rf, n)
 export function trackingError(r, rm, n), informationRatio(r, rm, n), omega(r, threshold, n), schwager(r)
+export function summers(r, rm, rf = 0, n, annReturn)   // Rf + (Rp−Rf)·LPMm/LPMp, годовая доля; NaN — нет дат / LPMp = 0
+export function rollingSummers(series, benchmark, rf = 0, freq = "M", window = год) -> Series   // по ценам, только полные окна
 export function varHistoric(r, level=0.95), cvarHistoric(r, level=0.95)
 export function computeAll(series, benchmark|null, rf, freq='M') -> MetricsReport
        // ключи как MetricsReport в Python: start, end, periods_per_year, total_return, cagr, volatility,
        // max_drawdown, sharpe, sortino, calmar, omega, schwager, var_95, cvar_95, skew, kurtosis,
        // positive_share, best_period, worst_period, days_to_recover, beta, alpha, treynor, m2,
-       // tracking_error, information_ratio, correlation  (без бенчмарка последние — NaN)
+       // tracking_error, information_ratio, summers, correlation, r_squared, up_capture, down_capture
+       // (без бенчмарка последние — NaN)
 export const LABELS_RU, PERCENT_FIELDS     // как в Python, порядок строк таблицы = порядок LABELS_RU
 export function annualReturns(seriesOrFrame) -> {years, values} | {years, cols}  // по календарным годам, база 1-го года — первая точка (ui/common.annual_returns)
 export function rebase(seriesOrFrame, base=100) -> same type  // / первое конечное значение × base; ведущие NaN остаются NaN
@@ -142,6 +145,14 @@ export function efficientFrontier(inputs, {nPoints=40, wMin=0, wMax=1, nRandom=4
   -> {frontier: [{ret, vol, sharpe, w}], random: [{ret, vol, sharpe}],
       minVar: {ret, vol, sharpe, w}, maxSharpe: {ret, vol, sharpe, w},
       assets: [{key, ret, vol, sharpe}]}
+export const portfolioPoint(w, inputs) -> {ret, vol, sharpe}   // для паритета риска и макс. диверсификации
+export function riskParity(cov) -> number[]            // равные вклады в риск, Σ=1, все > 0; нулевая дисперсия — Error
+export function maxDiversification(cov) -> number[]    // макс. (w·σ)/sqrt(wᵀΣw), Σ=1, ≥ 0
+export function riskContributions(cov, w) -> number[]  // доли вклада в дисперсию, Σ=1
+export function diversificationRatio(cov, w) -> number
+export function correlations(frame, {freq='M'}={}) -> {keys, matrix, nObs, from, to, avg,
+  minPair: {a, b, value}, maxPair: {a, b, value}}      // < 2 активов или < 3 доходностей — Error
+// Python: risk_parity, max_diversification, risk_contributions, diversification_ratio, correlations(df, freq='M')
 ```
 
 ## web/lib/strategies.js  (`api`)

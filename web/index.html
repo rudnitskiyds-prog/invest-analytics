@@ -45,6 +45,7 @@
             <li><a href="#/tools/backtest">Бэктест</a></li>
             <li><a href="#/compare">Сравнение бумаг</a></li>
             <li><a href="#/tools/frontier">Граница Марковица</a></li>
+            <li><a href="#/tools/correlations">Корреляции активов</a></li>
             <li><a href="#/tools/metrics">Коэффициенты бумаги</a></li>
             <li><a href="#/budget" data-nav="budget">Учёт расходов</a></li>
             <li><a href="#/tools">Все инструменты</a></li>
@@ -89,13 +90,14 @@
   <a href="#/tools/backtest" data-tool="backtest">Бэктест</a>
   <a href="#/compare" data-tool="compare">Сравнение бумаг</a>
   <a href="#/tools/frontier" data-tool="frontier">Граница Марковица</a>
+  <a href="#/tools/correlations" data-tool="correlations">Корреляции активов</a>
   <a href="#/tools/metrics" data-tool="metrics">Коэффициенты бумаги</a>
   <a href="#/tools" class="tool-nav-all">Все инструменты</a>
 </nav>
 
 <div class="wrap params-bar" id="params-bar" hidden>
   <form class="global-params" id="global-form" aria-label="Общие параметры расчёта" onsubmit="return false">
-    <div class="field field-compact" id="g-rf" role="group" aria-labelledby="g-rf-label">
+    <div class="field field-compact" id="g-rf" data-param-scope="rf" role="group" aria-labelledby="g-rf-label">
       <span id="g-rf-label" class="label">Безрисковая ставка</span>
       <small id="g-rf-hint" class="hint">Доходность коротких ОФЗ; в расчётах — по датам периода.</small>
     </div>
@@ -103,7 +105,7 @@
       <label for="g-bench">Бенчмарк</label>
       <select id="g-bench" name="bench"></select>
     </div>
-    <div class="field field-compact" data-param-scope="tools">
+    <div class="field field-compact" data-param-scope="freq">
       <label for="g-freq">Частота метрик</label>
       <select id="g-freq" name="freq">
         <option value="D">Дневная</option>
@@ -432,6 +434,34 @@
   <div id="fr-out" class="out"></div>
 </section>
 
+<!-- ============================================================ КОРРЕЛЯЦИИ -->
+<section class="panel" id="panel-correlations" aria-labelledby="h-correlations" hidden>
+  <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/tools">Инструменты</a> <span aria-hidden="true">›</span> <span aria-current="page">Корреляции активов</span></nav>
+  <div class="panel-head">
+    <h2 id="h-correlations">Корреляции активов</h2>
+    <p class="lead">Насколько синхронно дорожают и дешевеют выбранные активы. Отметьте от 2 до 10.</p>
+  </div>
+  <form id="cr-form" class="card form-card" novalidate>
+    <fieldset class="group">
+      <legend>Активы</legend>
+      <div id="cr-assets" class="chip-list"><p class="muted">Загрузка каталога…</p></div>
+      <div class="field field-wide">
+        <label for="cr-extra">Дополнительно тикеры ISS через запятую</label>
+        <input id="cr-extra" type="text" placeholder="SBER, LKOH, EQMX, GLDRUB_TOM" autocomplete="off" spellcheck="false">
+      </div>
+    </fieldset>
+    <div class="form-grid">
+      <div class="field"><label for="cr-from">Начало</label><input id="cr-from" type="date" min="2003-01-01"></div>
+      <div class="field"><label for="cr-till">Конец</label><input id="cr-till" type="date" min="2003-01-01"></div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary" id="cr-run">Посчитать</button>
+      <span class="status" id="cr-status" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+  <div id="cr-out" class="out"></div>
+</section>
+
 <!-- ============================================================ БУМАГА -->
 <section class="panel" id="panel-security" aria-labelledby="h-security" hidden>
   <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/tools">Инструменты</a> <span aria-hidden="true">›</span> <span aria-current="page">Коэффициенты бумаги</span></nav>
@@ -516,6 +546,9 @@
     <div class="formula"><div class="f-name">Коэффициент Омега<small>Порог L = R<sub>f</sub></small></div>
       <math display="block"><mi>Ω</mi><mo>=</mo><mfrac><mrow><msubsup><mo>∫</mo><mi>L</mi><mi>∞</mi></msubsup><mo>[</mo><mn>1</mn><mo>−</mo><mi>F</mi><mo>(</mo><mi>r</mi><mo>)</mo><mo>]</mo><mi>d</mi><mi>r</mi></mrow><mrow><msubsup><mo>∫</mo><mrow><mo>−</mo><mi>∞</mi></mrow><mi>L</mi></msubsup><mi>F</mi><mo>(</mo><mi>r</mi><mo>)</mo><mi>d</mi><mi>r</mi></mrow></mfrac><mo>≈</mo><mfrac><mrow><mo>∑</mo><mi>max</mi><mo>(</mo><msub><mi>r</mi><mi>t</mi></msub><mo>−</mo><mi>L</mi><mo>,</mo><mn>0</mn><mo>)</mo></mrow><mrow><mo>∑</mo><mi>max</mi><mo>(</mo><mi>L</mi><mo>−</mo><msub><mi>r</mi><mi>t</mi></msub><mo>,</mo><mn>0</mn><mo>)</mo></mrow></mfrac></math></div>
 
+    <div class="formula"><div class="f-name">Коэффициент Саммерса<small>Годовая доходность бумаги, пересчитанная на уровень потерь бенчмарка ниже безрисковой ставки; R<sub>p</sub>, R<sub>f</sub> — годовые, r<sub>t</sub> — за период. Без бенчмарка и без периодов ниже ставки не считается</small></div>
+      <math display="block"><msub><mi>S</mi><mi>Ω</mi></msub><mo>=</mo><msub><mi>R</mi><mi>f</mi></msub><mo>+</mo><mo>(</mo><msub><mi>R</mi><mi>p</mi></msub><mo>−</mo><msub><mi>R</mi><mi>f</mi></msub><mo>)</mo><mo>·</mo><mfrac><mrow><mo>∑</mo><mi>max</mi><mo>(</mo><msub><mi>r</mi><mrow><mi>f</mi><mo>,</mo><mi>t</mi></mrow></msub><mo>−</mo><msub><mi>r</mi><mrow><mi>m</mi><mo>,</mo><mi>t</mi></mrow></msub><mo>,</mo><mn>0</mn><mo>)</mo></mrow><mrow><mo>∑</mo><mi>max</mi><mo>(</mo><msub><mi>r</mi><mrow><mi>f</mi><mo>,</mo><mi>t</mi></mrow></msub><mo>−</mo><msub><mi>r</mi><mrow><mi>p</mi><mo>,</mo><mi>t</mi></mrow></msub><mo>,</mo><mn>0</mn><mo>)</mo></mrow></mfrac></math></div>
+
     <div class="formula"><div class="f-name">Ошибка слежения</div>
       <math display="block"><mi>TE</mi><mo>=</mo><mi>s</mi><mo>(</mo><msub><mi>R</mi><mi>p</mi></msub><mo>−</mo><msub><mi>R</mi><mi>m</mi></msub><mo>)</mo><mo>·</mo><msqrt><mi>n</mi></msqrt></math></div>
 
@@ -550,6 +583,17 @@
   <p class="hint">Прочие строки таблицы: асимметрия и эксцесс — выборочные (с поправкой на смещение, эксцесс
     избыточный); доля положительных периодов, лучший и худший период — по доходностям выбранной частоты;
     дней до восстановления — календарные дни от пика перед максимальной просадкой до возврата к нему.</p>
+
+  <h3 class="section-title">Паритет риска и максимальная диверсификация</h3>
+  <p class="hint">Σ — годовая ковариационная матрица доходностей, σ — вектор волатильностей активов, N — число активов.
+    Оба портфеля — только длинные позиции (w<sub>i</sub> ≥ 0, ∑w<sub>i</sub> = 1); ожидаемые доходности и ограничения
+    мин./макс. доли не используются.</p>
+  <div class="formula-list">
+    <div class="formula"><div class="f-name">Паритет риска<small>RC<sub>i</sub> — вклад актива в риск портфеля, сумма вкладов равна 1</small></div>
+      <math display="block"><msub><mi>RC</mi><mi>i</mi></msub><mo>=</mo><mfrac><mrow><msub><mi>w</mi><mi>i</mi></msub><msub><mrow><mo>(</mo><mi>Σ</mi><mi>w</mi><mo>)</mo></mrow><mi>i</mi></msub></mrow><mrow><msup><mi>w</mi><mi>T</mi></msup><mi>Σ</mi><mi>w</mi></mrow></mfrac><mo>=</mo><mfrac><mn>1</mn><mi>N</mi></mfrac></math></div>
+    <div class="formula"><div class="f-name">Максимальная диверсификация<small>DR — коэффициент диверсификации</small></div>
+      <math display="block"><munder><mo movablelimits="false">max</mo><mi>w</mi></munder><mi>DR</mi><mo>(</mo><mi>w</mi><mo>)</mo><mo>=</mo><mfrac><mrow><msup><mi>w</mi><mi>T</mi></msup><mi>σ</mi></mrow><msqrt><mrow><msup><mi>w</mi><mi>T</mi></msup><mi>Σ</mi><mi>w</mi></mrow></msqrt></mfrac></math></div>
+  </div>
 
   <h3 class="section-title" id="method-rf">Безрисковая ставка</h3>
   <div class="card prose">

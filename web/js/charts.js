@@ -1,6 +1,7 @@
 // Графики (Chart.js из web/vendor). Палитра фиксирована, цвет закреплён за сущностью,
 // бенчмарк — серый пунктир, линии 2 px, одна ось Y, подписи осей с единицами.
 
+import { h } from "./dom.js";
 import { fmtDate, fmtMonth, fmtNum, fmtPct, fmtRub } from "./format.js";
 
 // Палитра «Серо-голубой + небесный + крем»: первый цвет — графитовый (--deep), дальше — различимые по тону и яркости.
@@ -320,4 +321,32 @@ export function heatStyle(v, lim) {
   const MID = "#F1F3F6";
   const t = Math.min(1, Math.abs(v) / (lim || 1));
   return { background: mix(MID, v < 0 ? NEG : POS, t), color: "var(--text)" };
+}
+
+// ---------------------------------------------------------------- тепловая карта корреляций
+
+const CORR_WHITE = 0.68;   // с этого значения текст белый (фон ≥ 70 % тёмного конца шкалы)
+
+/** Цвет ячейки: 0 — нейтральный, +1 — тёмный конец шкалы SEQ, отрицательные — коралловый. Шкала с «ступенькой» на
+ *  пороге белого текста: до него фон светлее 50 % (тёмный текст ≥ 4,4:1), после — от 70 % (белый текст ≥ 4,5:1). */
+function corrColor(c) {
+  const a = Math.min(1, Math.abs(c));
+  const pct = c < 0 ? a * 100 : a < CORR_WHITE ? a / CORR_WHITE * 50 : 70 + (a - CORR_WHITE) / (1 - CORR_WHITE) * 30;
+  return `color-mix(in srgb, ${c >= 0 ? SEQ.at(-1) : "var(--rose, #E39A92)"} ${Math.round(pct)}%, var(--gray-2, #E9ECEF))`;
+}
+
+/** keys — строки и столбцы (столбцы пронумерованы), name(key) — подпись строки, value(i, j) — корреляция. */
+export function corrTable(keys, name, value, corner) {
+  return h("div", { class: "hm-scroll", tabindex: "0", role: "region", "aria-label": "Матрица корреляций" },
+    h("table", { class: "heatmap" },
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, h("span", { class: "sr-only" }, corner)),
+        keys.map((k, j) => h("th", { scope: "col", title: name(k) }, String(j + 1))))),
+      h("tbody", {}, keys.map((a, i) => h("tr", {},
+        h("th", { scope: "row" }, h("span", { class: "hm-n" }, String(i + 1)), name(a)),
+        keys.map((b, j) => {
+          const c = value(i, j);
+          const ok = Number.isFinite(c);
+          return h("td", { style: ok ? `background:${corrColor(c)}` : null, class: ok && c >= CORR_WHITE ? "hm-dark" : null },
+            ok ? fmtNum(c, 2) : "—");
+        }))))));
 }

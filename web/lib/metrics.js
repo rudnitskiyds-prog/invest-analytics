@@ -330,6 +330,40 @@ export function omega(r, threshold = 0, n) {
   return l > 0 ? g / l : NaN;
 }
 
+/**
+ * Коэффициент Саммерса: S = Rf + (Rp − Rf) · LPMm / LPMp, годовая доходность в долях.
+ * LPM — среднее max(rf_t − r_t, 0) по общим датам, Rp — среднее × n (или annReturn).
+ * NaN — нет общих дат или у портфеля нет периодов ниже rf.
+ */
+export function summers(r, rm, rf = 0, n, annReturn) {
+  const j = joinInner(r, rm);
+  if (!j.x.length) return NaN;
+  const rp = { dates: j.dates, values: j.x };
+  n = nOf(rp, n);
+  let dp = 0, dm = 0, sum = 0;
+  // excess = r_t − rf_t
+  for (const x of excess(rp, rf, n)) dp += Math.max(-x, 0);
+  for (const x of excess({ dates: j.dates, values: j.y }, rf, n)) dm += Math.max(-x, 0);
+  for (const x of j.x) sum += x;
+  if (!(dp / j.x.length > 1e-12)) return NaN;
+  const rfa = annualRf(rf, j.dates);
+  const mean = annReturn ?? (sum / j.x.length) * n;
+  return rfa + (mean - rfa) * dm / dp;
+}
+
+/** Скользящий Саммерс по ценам: окно window периодов freq (по умолчанию год), только полные окна; NaN пропускаются. */
+// ponytail: пересчёт каждого окна целиком (~0,7 с на 10 лет дневных); скользящие суммы — если начнёт тормозить.
+export function rollingSummers(series, benchmark, rf = 0, freq = 'M', window = PERIODS[freq]) {
+  const j = joinInner(toReturns(resample(clean(series), freq)), toReturns(resample(clean(benchmark), freq)));
+  const out = { dates: [], values: [] };
+  for (let i = window; i <= j.x.length; i++) {
+    const dates = j.dates.slice(i - window, i);
+    const v = summers({ dates, values: j.x.slice(i - window, i) }, { dates, values: j.y.slice(i - window, i) }, rf, PERIODS[freq]);
+    if (Number.isFinite(v)) { out.dates.push(j.dates[i - 1]); out.values.push(v); }
+  }
+  return out;
+}
+
 /** Швагер Sw = ΣProfit / Σ|Loss| по доходностям периодов (стандартное определение). */
 export function schwager(r) {
   let g = 0, l = 0;
@@ -753,6 +787,7 @@ export const LABELS_RU = {
   calmar: 'Коэф. Кальмара',
   martin: 'Коэф. Мартина',
   omega: 'Коэф. Омега',
+  summers: 'Коэф. Саммерса',
   schwager: 'Коэф. Швагера',
   beta: 'Бета',
   alpha: 'Альфа Дженсена (год.)',
@@ -774,7 +809,7 @@ export const LABELS_RU = {
   days_to_recover: 'Дней до восстановления',
 };
 
-export const PERCENT_FIELDS = new Set(['total_return', 'cagr', 'volatility', 'max_drawdown', 'alpha',
+export const PERCENT_FIELDS = new Set(['summers', 'total_return', 'cagr', 'volatility', 'max_drawdown', 'alpha',
   'treynor', 'm2', 'tracking_error', 'var_95', 'cvar_95', 'positive_share', 'best_period', 'worst_period',
   'ulcer_index', 'up_capture', 'down_capture']);
 
@@ -823,6 +858,7 @@ export function computeAll(series, benchmark = null, rf = 0, freq = 'M', { retur
     m2: NaN,
     tracking_error: NaN,
     information_ratio: NaN,
+    summers: NaN,
     correlation: NaN,
     r_squared: NaN,
     up_capture: NaN,
@@ -847,6 +883,7 @@ export function computeAll(series, benchmark = null, rf = 0, freq = 'M', { retur
     const cap = captureRatios(rr, rbb);
     rep.up_capture = cap.up;
     rep.down_capture = cap.down;
+    rep.summers = summers(rr, rbb, rf, n, returnMethod === 'cagr' ? rep.cagr : undefined);
   }
   return rep;
 }

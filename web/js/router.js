@@ -7,7 +7,7 @@ import * as S from "./state.js";
 /**
  * Маршруты из web/CONTRACT.md (этап 1).
  * page — имя модуля страницы (main.js), panel — id секции без «panel-», nav — пункт меню,
- * paramsScope — какие общие параметры показывать: "all" (инструменты) | "rf" (страница бумаги: только подпись о безрисковой ставке) | null.
+ * paramsScope — какие общие параметры показывать: "all" (инструменты) | "freq" (только частота) | "rf" (страница бумаги: только подпись о безрисковой ставке) | null.
  */
 export const ROUTES = [
   { re: /^\/$/, page: "home", panel: "home", nav: "home", title: "Главная" },
@@ -15,6 +15,7 @@ export const ROUTES = [
   { re: /^\/compare$/, page: "compare", panel: "compare", nav: "tools", tool: "compare", title: "Сравнение бумаг" },
   { re: /^\/tools\/backtest$/, page: "backtest", panel: "backtest", nav: "tools", tool: "backtest", paramsScope: "all", title: "Бэктест портфелей" },
   { re: /^\/tools\/frontier$/, page: "frontier", panel: "frontier", nav: "tools", tool: "frontier", paramsScope: "all", title: "Граница Марковица" },
+  { re: /^\/tools\/correlations$/, page: "correlations", panel: "correlations", nav: "tools", tool: "correlations", paramsScope: "freq", title: "Корреляции активов" },
   { re: /^\/tools\/metrics$/, page: "security", panel: "security", nav: "tools", tool: "metrics", paramsScope: "all", title: "Коэффициенты бумаги" },
   { re: /^\/docs$/, page: "method", panel: "method", nav: "docs", title: "Методика" },
   { re: /^\/symbol\/([^/]+)$/, page: "symbol", panel: "symbol", nav: null, paramsScope: "rf", title: (m) => m[1] },

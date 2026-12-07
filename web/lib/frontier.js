@@ -21,6 +21,9 @@ import { resample, dropNaNRows, ffillFrame } from './data.js';
 import { PERIODS } from './metrics.js';
 
 // ------------------------------------------------------------------ входы
+/** Цены на общих датах с частотой freq (пропуски внутри ряда протягиваются вперёд). */
+const aligned = (frame, freq) => dropNaNRows(resample(ffillFrame(dropNaNRows(frame, 'all')), freq), 'any');
+
 /**
  * Годовые μ и Σ по ценам (estimate_inputs).
  * @param {{dates:string[], cols:Object<string, number[]>}} frame
@@ -29,7 +32,7 @@ import { PERIODS } from './metrics.js';
  */
 export function estimateInputs(frame, { freq = 'M', rf = 0, muMethod = 'arith', shrink = false } = {}) {
   const assets = Object.keys(frame.cols);
-  const p = dropNaNRows(resample(ffillFrame(dropNaNRows(frame, 'all')), freq), 'any');
+  const p = aligned(frame, freq);
   const T = p.dates.length;
   if (T < 3) throw new Error('Недостаточно данных для оценки доходностей и ковариаций');
   const n = PERIODS[freq];
@@ -183,6 +186,8 @@ function point(w, inp) {
   const vol = Math.sqrt(Math.max(dot(w, matVec(inp.cov, w)), 0));
   return { ret, vol, sharpe: vol > 0 ? (ret - inp.rf) / vol : NaN };
 }
+/** Доходность, σ и Шарп портфеля с заданными весами. */
+export const portfolioPoint = point;
 
 const wObj = (w, assets) => Object.fromEntries(assets.map((a, i) => [a, w[i]]));
 
@@ -322,5 +327,98 @@ export function efficientFrontier(inputs, { nPoints = 40, wMin = 0, wMax = 1, nR
       const vol = Math.sqrt(cov[i][i]);
       return { key, ret: mu[i], vol, sharpe: (mu[i] - inp.rf) / vol };
     }),
+  };
+}
+
+// ------------------------------------------------------------------ риск-паритет, диверсификация, корреляции
+// Порт одноимённых функций core/analytics/frontier.py.
+function volsOf(cov) {
+  const s = cov.map((r, i) => Math.sqrt(r[i]));
+  // σ ≤ 1e-8 годовых — это шум округления постоянного ряда, а не риск
+  if (!cov.every((r, i) => r.every(Number.isFinite) && r[i] > 1e-16)) {
+    throw new Error('Ковариационная матрица: у каждого актива должна быть ненулевая дисперсия');
+  }
+  return { s, corr: cov.map((r, i) => r.map((v, j) => v / (s[i] * s[j]))) };
+}
+
+const normalize = (w) => { const t = w.reduce((a, v) => a + v, 0); return w.map((v) => v / t); };
+
+/** Доли вклада в дисперсию w_i·(Σw)_i / wᵀΣw (сумма 1). */
+export function riskContributions(cov, w) {
+  const part = matVec(cov, w).map((v, i) => w[i] * v);
+  const total = part.reduce((a, v) => a + v, 0);
+  if (!(total > 0)) throw new Error('Дисперсия портфеля равна нулю — вклады в риск не определены');
+  return part.map((v) => v / total);
+}
+
+/** Коэффициент диверсификации (Choueifaty & Coignard, 2008): (w·σ) / sqrt(wᵀΣw). */
+export function diversificationRatio(cov, w) {
+  const v = dot(w, matVec(cov, w));
+  return v > 0 ? dot(w, cov.map((r, i) => Math.sqrt(r[i]))) / Math.sqrt(v) : NaN;
+}
+
+/**
+ * Равные вклады в риск (Maillard, Roncalli, Teiletche, 2010): веса > 0, сумма 1. Покоординатный спуск
+ * (Griveau-Billion et al., 2013) по корреляционной матрице, затем w ∝ y / σ.
+ */
+export function riskParity(cov) {
+  const { s, corr } = volsOf(cov);
+  const n = s.length;
+  const y = new Array(n).fill(1 / Math.sqrt(n));
+  for (let it = 0; it < 10000; it++) {
+    let delta = 0;
+    for (let i = 0; i < n; i++) {
+      const b = dot(corr[i], y) - y[i];
+      const next = (Math.sqrt(b * b + 4 / n) - b) / 2;
+      delta = Math.max(delta, Math.abs(next - y[i]) / next);
+      y[i] = next;
+    }
+    if (delta < 1e-12) return normalize(y.map((v, i) => v / s[i]));
+  }
+  throw new Error('Риск-паритет не сошёлся: есть активы с корреляцией, близкой к −1');
+}
+
+/** Максимум диверсификации без коротких позиций: мин. дисперсия по корреляциям, затем деление на σ. */
+export function maxDiversification(cov) {
+  const { s, corr } = volsOf(cov);
+  const y = solveQP(corr, new Array(s.length).fill(0), 0, 0, 1);
+  return normalize(y.map((v, i) => Math.max(v, 0) / s[i]));
+}
+
+/**
+ * Корреляции Пирсона доходностей на общих датах (выравнивание — как в estimateInputs).
+ * @returns {{keys, matrix:number[][], nObs, from, to, avg, minPair:{a,b,value}, maxPair:{a,b,value}}}
+ */
+export function correlations(frame, { freq = 'M' } = {}) {
+  const keys = Object.keys(frame.cols);
+  if (keys.length < 2) throw new Error('Для корреляций нужно не меньше двух активов');
+  const p = aligned(frame, freq);
+  const t = p.dates.length - 1;
+  if (t < 3) throw new Error('Недостаточно общих наблюдений для корреляций: нужно не меньше трёх доходностей');
+  const D = keys.map((k) => {
+    const r = p.cols[k].slice(1).map((v, i) => v / p.cols[k][i] - 1);
+    const m = r.reduce((a, v) => a + v, 0) / t;
+    return r.map((v) => v - m);
+  });
+  const flat = D.map((x) => Math.sqrt(dot(x, x) / t) < 1e-12);   // постоянная доходность: «корреляция» была бы шумом
+  const matrix = D.map((x, i) => D.map((y, j) => (i === j ? 1 : flat[i] || flat[j] ? NaN : dot(x, y) / Math.sqrt(dot(x, x) * dot(y, y)))));
+  const pairs = [];
+  for (let i = 0; i < keys.length; i++) {
+    for (let j = i + 1; j < keys.length; j++) {
+      if (Number.isFinite(matrix[i][j])) pairs.push({ a: keys[i], b: keys[j], value: matrix[i][j] });
+    }
+  }
+  if (!pairs.length) throw new Error('Корреляции не определены: цены не меняются');
+  // метка периода — его календарный конец; не показываем дату позже последних данных
+  const last = frame.dates[frame.dates.length - 1], end = p.dates[t];
+  return {
+    keys,
+    matrix,
+    nObs: t,
+    from: p.dates[0],
+    to: end < last ? end : last,
+    avg: pairs.reduce((a, x) => a + x.value, 0) / pairs.length,
+    minPair: pairs.reduce((a, x) => (x.value < a.value ? x : a)),
+    maxPair: pairs.reduce((a, x) => (x.value > a.value ? x : a)),
   };
 }

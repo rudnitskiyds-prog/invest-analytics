@@ -3,6 +3,7 @@
 // сравнение двух бумаг, популярные бумаги.
 // Расчётов нет: готовые поля файлов сборщика; корреляции и ряд просадок — функции web/lib/metrics.js.
 
+import { corrTable } from "./charts.js";
 import { DATA_BASE } from "./config.js";
 import { createCycle } from "./cycle.js";
 import { $, h, notice, put } from "./dom.js";
@@ -447,16 +448,6 @@ function heroBacktest(data) {
 
 // ---------------------------------------------------------------- корреляции тематических портфелей
 
-const CORR_WHITE = 0.68;   // с этого значения текст белый (фон ≥ 70 % тёмного конца шкалы)
-
-/** Цвет ячейки: 0 — нейтральный, +1 — тёмный конец шкалы (#29465E), отрицательные — коралловый. Шкала с «ступенькой» на
- *  пороге белого текста: до него фон светлее 50 % (тёмный текст ≥ 4,4:1), после — от 70 % (белый текст ≥ 4,5:1). */
-function corrColor(c) {
-  const a = Math.min(1, Math.abs(c));
-  const pct = c < 0 ? a * 100 : a < CORR_WHITE ? a / CORR_WHITE * 50 : 70 + (a - CORR_WHITE) / (1 - CORR_WHITE) * 30;
-  return `color-mix(in srgb, var(${c >= 0 ? "--hx-acc-dd" : "--hx-coral"}) ${Math.round(pct)}%, var(--hx-n1))`;
-}
-
 function showCorr(data) {
   const box = $("#home-corr");
   const M = engine.metrics;
@@ -471,18 +462,14 @@ function showCorr(data) {
   const ret = Object.fromEntries(slugs.map((s) => [s, M.toReturns({ dates: data.series[s].map((p) => p[0]), values: vals(data.series[s]) })]));
   const name = (s) => data.items[s].row.name || s;
   const pairs = [];
-  const head = h("tr", {}, h("th", { scope: "col" }, h("span", { class: "sr-only" }, "Портфель")),
-    ...slugs.map((s, j) => h("th", { scope: "col", title: name(s) }, String(j + 1))));
-  const body = slugs.map((a, i) => h("tr", {},
-    h("th", { scope: "row" }, h("span", { class: "hm-n" }, String(i + 1)), name(a)),
-    ...slugs.map((b, j) => {
-      const c = i === j ? 1 : M.correlation(ret[a], ret[b]);
-      if (j > i && Number.isFinite(c)) pairs.push({ a, b, c });
-      return h("td", { style: `background:${corrColor(c)}`, class: c >= CORR_WHITE ? "hm-dark" : null }, Number.isFinite(c) ? fmtNum(c, 2) : "—");
-    })));
+  const table = corrTable(slugs, name, (i, j) => {
+    const c = i === j ? 1 : M.correlation(ret[slugs[i]], ret[slugs[j]]);
+    if (j > i && Number.isFinite(c)) pairs.push({ a: slugs[i], b: slugs[j], c });
+    return c;
+  }, "Портфель");
   const span = (data.series[slugs[0]][0]?.[0] || "").slice(0, 4);
   put(box,
-    h("div", { class: "hm-scroll" }, h("table", { class: "heatmap" }, h("thead", {}, head), h("tbody", {}, ...body))),
+    table,
     h("figcaption", { class: "hm-legend" },
       h("span", {}, "−1"), h("i", { class: "hm-scale" }), h("span", {}, "+1"),
       h("span", { class: "muted" }, ` Месячные доходности с ${span} г. Расчёт FinServ по готовым портфелям.`)));

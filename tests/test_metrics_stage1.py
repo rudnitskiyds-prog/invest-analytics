@@ -109,7 +109,7 @@ def test_compute_all_new_keys():
     assert rep["up_capture"] == pytest.approx(2.0) and rep["down_capture"] == pytest.approx(2.0)
     nob = m.compute_all(p, None, 0, "M").to_dict()
     assert all(math.isnan(nob[k]) for k in ("r_squared", "up_capture", "down_capture"))
-    assert len(m.LABELS_RU) == 29 and len(m.PERCENT_FIELDS) == 16
+    assert len(m.LABELS_RU) == 30 and len(m.PERCENT_FIELDS) == 17
     assert set(m.LABELS_RU) == set(rep) - {"start", "end", "periods_per_year"}
 
 
