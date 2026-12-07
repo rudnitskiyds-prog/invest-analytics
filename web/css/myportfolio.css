@@ -259,3 +259,6 @@ input[type="file"] { font: inherit; font-size: 13px; max-width: 100%; }
 /* Подравнять низ там, где не хватает совсем немного: колонка рядом с «Динамикой» и карточки с почти полным списком.
    ponytail: «почти полный» = от 5 строк, высоты CSS сравнить не может; пустые и короткие карточки не растягиваются. */
 .my-grid-main > .card, .my-grid-main > .my-col:has(.my-events li:nth-child(5)), .my-grid-2 > .card:has(li:nth-child(5)), .my-grid-3 > .card:has(li:nth-child(5)) { align-self: stretch; }
+
+/* строки событий одной высоты (с суммой и без) — даты в соседних колонках на одном уровне */
+.my-events li { min-height: 56px; box-sizing: border-box; }
