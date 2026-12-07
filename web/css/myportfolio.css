@@ -265,3 +265,21 @@ input[type="file"] { font: inherit; font-size: 13px; max-width: 100%; }
 #panel-my summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 #panel-my .kpis { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
 @media (max-width: 700px) { #panel-my .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Карточки в ряду одной высоты: содержимое занимает её целиком, без пустого низа */
+.my-grid .card, .my-col > .card { display: flex; flex-direction: column; }
+.my-grid .card > .seg { align-self: flex-start; }
+.my-grid .card > :is(.my-split, .my-events, .my-movers, .my-donut-wrap, .kpis) { flex: 1; }
+.my-grid .card > .chart-box { flex: 1 0 220px; min-height: 0; }
+.my-grid-main > .card > .chart-box { flex-basis: 340px; }
+.my-grid .card > .my-empty-box { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+.my-grid .card .kpi { justify-content: center; }
+.my-grid .card .kpi-sub { margin-top: 0; }
+/* плитки показателей: неполный последний ряд растягивается на всю ширину; одна-две плитки — по центру */
+#panel-my .kpis { display: flex; flex-wrap: wrap; }
+#panel-my .kpis > * { flex: 1 1 190px; }
+#panel-my .kpis > .kpi:first-child:nth-last-child(-n+2), #panel-my .kpis > .kpi:first-child:nth-last-child(-n+2) ~ .kpi { align-items: center; text-align: center; }
+@media (max-width: 700px) { #panel-my .kpis > * { flex-basis: 40%; } }
+/* большая диаграмма: отступ от переключателя, легенда не разъезжается на всю ширину */
+.my-donut-lg { margin-top: 20px; grid-template-columns: 240px minmax(0, 460px); justify-content: center; column-gap: 40px; }
+@media (max-width: 700px) { .my-donut-lg { grid-template-columns: minmax(0, 1fr); } }

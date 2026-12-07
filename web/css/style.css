@@ -950,3 +950,6 @@ select:not(.pf-table *) {
 
 /* Корреляции на телефоне: 4 актива помещаются без прокрутки, больше — прокрутка внутри карточки */
 @media (max-width: 480px) { #cr-out .heatmap td { min-width: 40px; } #cr-out .heatmap tbody th { padding-left: 0; } }
+
+/* вывод под матрицей корреляций — той же ширины, что и матрица */
+.corr-card + .prose { max-width: none; }
