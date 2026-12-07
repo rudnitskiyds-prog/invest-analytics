@@ -3,8 +3,8 @@
 import { fact, registerFacts } from "./assistant.js";
 import { benchColor, destroyChart, palette, renderChart, seqBlue, themeColors, baseOptions } from "./charts.js";
 import { $, errorNotice, h, nextFrame, notice, tableWrap, withBusy } from "./dom.js";
-import { assetLabel, catalogList, engine, requireEngine, UserError } from "./engine.js";
-import { bindNumber, bindValue, globals, readDates, readNumber } from "./fields.js";
+import { assetLabel, engine, requireEngine, UserError } from "./engine.js";
+import { assetChips, bindNumber, bindValue, globals, pickedAssets, readDates, readNumber } from "./fields.js";
 import { fmtCoef, fmtDate, fmtNum, fmtPct } from "./format.js";
 import { riskFree } from "./riskfree.js";
 import { getMany } from "./source.js";
@@ -37,29 +37,8 @@ export function init(opts = {}) {
     run();
   });
 
-  const box = $("#fr-assets");
-  if (!engine.ok) {
-    box.replaceChildren(notice("error", "Каталог активов недоступен: модули расчёта не загрузились."));
-    return;
-  }
-  const picked = new Set(S.get("fa").split(",").filter(Boolean));
-  box.replaceChildren(
-    ...catalogList().map((a) => {
-      const cb = h("input", { type: "checkbox", value: a.key, checked: picked.has(a.key) });
-      cb.addEventListener("change", () => {
-        const keys = [...box.querySelectorAll("input:checked")].map((x) => x.value);
-        S.set({ fa: keys.join(",") });
-        syncRuoniaHint();
-      });
-      return h("label", { class: "chip", title: a.name }, cb, h("span", { class: "chip-key" }, a.key),
-        h("span", { class: "chip-name" }, shortName(a.name)));
-    }),
-  );
-  syncRuoniaHint();
-}
-
-function shortName(n) {
-  return n;  // целиком: плашки одной высоты, длинное название переносится
+  assetChips($("#fr-assets"), "fa", syncRuoniaHint);
+  if (engine.ok) syncRuoniaHint();
 }
 
 function syncRuoniaHint() {
@@ -100,8 +79,7 @@ async function run() {
         let freq = S.get("ffreq");
         if (S.isDemo()) freq = "M";
         const muMethod = S.get("mu");
-        const extra = S.get("fx").split(/[,;\s]+/).map((t) => t.trim().toUpperCase()).filter(Boolean);
-        const keys = [...new Set([...S.get("fa").split(",").filter(Boolean), ...extra])];
+        const keys = pickedAssets("fa", "fx");
         if (keys.length < 2) throw new UserError("Нужно минимум 2 актива.");
         if (wMin * keys.length > 1 + 1e-9 || wMax * keys.length < 1 - 1e-9) {
           throw new UserError(`Ограничения на доли несовместимы с числом активов (${keys.length}): ` +
@@ -119,8 +97,11 @@ async function run() {
         }
         status("Оптимизация…");
         await nextFrame();
-        let frame = E.data.alignFrame(Object.fromEntries(ok.map((k) => [k, series[k]])), { mode: "common" });
-        frame = E.data.sliceFrame(frame, from, till);
+        const byKey = Object.fromEntries(ok.map((k) => [k, series[k]]));
+        const tail = E.data.commonEnd(byKey);
+        if (tail.cut && (!till || tail.end < till)) warnings.push({ text: `${tail.key}: данные есть только до ${tail.end.split("-").reverse().join(".")}, поэтому все активы посчитаны по эту дату.` });
+        let frame = E.data.alignFrame(byKey, { mode: "common" });
+        frame = E.data.sliceFrame(frame, from, till && till < tail.end ? till : tail.end);
         if (frame.dates.length < 6) throw new UserError("Слишком короткий общий период данных для оценки ковариаций.");
         const youngest = ok.reduce((a, k) => (series[k].dates[0] > series[a].dates[0] ? k : a), ok[0]);
         // безрисковая ставка — средняя доходность коротких ОФЗ за окно оценки (одна цифра: Шарп и начало CML)
@@ -128,7 +109,19 @@ async function run() {
         g = { ...g, rf: RF.mean, rfNote: RF.note };
         const inputs = E.frontier.estimateInputs(frame, { freq, rf: g.rf, muMethod });
         const fr = E.frontier.efficientFrontier(inputs, { nPoints: 50, wMin, wMax, nRandom });
-        last = { fr, inputs, frame, youngest, warnings, g, freq };
+        // сбой одного из методов (почти нулевая дисперсия, корреляция −1) не должен ронять всю границу
+        const alt = ALT.map((m) => {
+          try {
+            const w = E.frontier[m.fn](inputs.cov);
+            return {
+              ...m, ...E.frontier.portfolioPoint?.(w, inputs), w,
+              rc: E.frontier.riskContributions(inputs.cov, w), dr: E.frontier.diversificationRatio(inputs.cov, w),
+            };
+          } catch (e) {
+            return { ...m, error: e.message };
+          }
+        });
+        last = { fr, alt, inputs, frame, youngest, warnings, g, freq };
         S.set({ fr: "1" });
         render();
       } catch (e) {
@@ -140,6 +133,14 @@ async function run() {
     running = false;
   }
 }
+
+// методы без ожидаемых доходностей; color — индекс палитры, не занятый другими точками графика
+const ALT = [
+  { id: "risk_parity", fn: "riskParity", title: "Паритет риска", color: 3, shape: "rect",
+    about: "Доли подобраны так, что каждый актив вносит в общий риск портфеля одинаковую часть: спокойным активам достаётся больше денег, беспокойным — меньше." },
+  { id: "max_div", fn: "maxDiversification", title: "Максимальная диверсификация", color: 4, shape: "triangle",
+    about: "Доли подобраны так, чтобы колебания портфеля были как можно меньше суммы колебаний его частей, то есть чтобы активы сильнее гасили движения друг друга. Часть активов может не попасть в портфель." },
+];
 
 function seqColor(t) {
   const sc = seqBlue();
@@ -186,11 +187,14 @@ const labelPlugin = {
 };
 
 function render() {
-  const { fr, inputs, frame, youngest, warnings, g, freq } = last;
+  const { fr, alt, inputs, frame, youngest, warnings, g, freq } = last;
   const out = $("#fr-out");
   out.querySelectorAll("canvas").forEach(destroyChart);
   out.replaceChildren();
   warnings.forEach((w) => out.append(notice("warn", w.text, w)));
+  alt.filter((m) => m.error).forEach((m) => out.append(notice("warn", `${m.title}: ${m.error}`)));
+  const okAlt = alt.filter((m) => !m.error);
+  const dots = okAlt.filter((m) => Number.isFinite(m.vol) && Number.isFinite(m.ret));
   const assets = inputs.assets || fr.assets.map((a) => a.key);
 
   out.append(notice("info",
@@ -204,7 +208,8 @@ function render() {
   const SRC = "расчёт FinServ по данным ISS MOEX и Банка России";
   facts = [fact("period", "Общий период данных", null, "period",
     `${fmtDate(frame.dates[0])} — ${fmtDate(frame.dates.at(-1))}`, SRC)];
-  for (const [id, title, pt] of [["max_sharpe", "Касательный портфель (макс. Шарп)", ms], ["min_var", "Портфель минимальной дисперсии", mv]]) {
+  for (const [id, title, pt] of [["max_sharpe", "Касательный портфель (макс. Шарп)", ms], ["min_var", "Портфель минимальной дисперсии", mv],
+    ...dots.map((m) => [m.id, m.title, m])]) {
     facts.push(
       fact(`${id}.ret`, `${title}: ожидаемая доходность`, pt.ret, "pct", fmtPct(pt.ret), SRC),
       fact(`${id}.vol`, `${title}: волатильность`, pt.vol, "pct", fmtPct(pt.vol), SRC),
@@ -212,7 +217,7 @@ function render() {
       ...Object.entries(weightsObj(pt.w, assets)).filter(([, v]) => v > 1e-4)
         .map(([k, v]) => fact(`${id}.w.${k}`, `${title}: доля ${k}`, v, "pct", fmtPct(v), SRC)));
   }
-  const vols = [...fr.random.map((p) => p.vol), ...fr.assets.map((a) => a.vol), ...front.map((p) => p.vol)];
+  const vols = [...fr.random.map((p) => p.vol), ...fr.assets.map((a) => a.vol), ...front.map((p) => p.vol), ...dots.map((p) => p.vol)];
   const xmax = Math.max(...vols) * 1.05;
   const sh = fr.random.map((p) => p.sharpe).filter(Number.isFinite);
   const sMin = sh.length ? Math.min(...sh) : 0;
@@ -267,6 +272,11 @@ function render() {
             pointStyle: "triangle", pointRadius: 10, pointHoverRadius: 11, backgroundColor: P[7],
             borderColor: white, borderWidth: 2, pointLabels: ["Макс. Шарп"], order: 0,
           },
+          ...dots.map((m) => ({
+            label: m.title, data: [{ x: m.vol, y: m.ret, s: m.sharpe }],
+            pointStyle: m.shape, rotation: m.shape === "triangle" ? 180 : 0, pointRadius: 9, pointHoverRadius: 10,
+            backgroundColor: P[m.color], borderColor: white, borderWidth: 2, order: 0,
+          })),
           {
             label: "Активы", data: fr.assets.map((a) => ({ x: a.vol, y: a.ret, s: a.sharpe })),
             pointRadius: 6, pointHoverRadius: 7, backgroundColor: P[6], borderColor: white, borderWidth: 2,
@@ -319,6 +329,25 @@ function render() {
   out.append(h("div", { class: "grid-2" },
     card("Портфель минимальной дисперсии", mv),
     card("Касательный портфель (макс. Шарп)", ms)));
+
+  out.append(h("p", { class: "hint" }, "Паритет риска и максимальная диверсификация не используют ожидаемые доходности и " +
+    "ограничения «Мин. доля» и «Макс. доля актива»: доли зависят только от колебаний активов и связи между ними."));
+  out.append(h("div", { class: "grid-2" }, okAlt.map((m) => {
+    const w = weightsObj(m.w, assets);
+    return h("section", { class: "card" },
+      h("h3", { class: "card-title" }, m.title),
+      h("p", { class: "card-sub" }, m.about),
+      inputs.assets.includes("RUONIA") ? h("p", { class: "hint" }, "В наборе есть денежный рынок (RUONIA): он почти не колеблется, поэтому метод отдаёт ему почти весь портфель.") : null,
+      h("p", { class: "stats-line" }, "Доходность ", h("b", {}, fmtPct(m.ret)), " · σ ", h("b", {}, fmtPct(m.vol)),
+        " · Шарп ", h("b", {}, fmtCoef(m.sharpe)), " · коэф. диверсификации ", h("b", {}, fmtCoef(m.dr, 2))),
+      tableWrap(h("table", {},
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Актив"),
+          h("th", { scope: "col", class: "num" }, "Доля"), h("th", { scope: "col", class: "num" }, "Вклад в риск"))),
+        h("tbody", {}, assets.map((k, i) => h("tr", {}, h("td", { title: assetLabel(k) }, k),
+          h("td", { class: "num" }, fmtPct(m.w[i])), h("td", { class: "num" }, fmtPct(m.rc[i]))))))),
+      h("div", { class: "form-actions", style: { marginTop: "12px" } },
+        h("button", { type: "button", class: "btn btn-sm", onclick: () => toBacktest(w) }, "В бэктест")));
+  })));
 
   // --- выбор по целевой волатильности
   if (front.length) {

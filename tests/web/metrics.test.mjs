@@ -251,7 +251,7 @@ describe('rebase', () => {
 describe('справочники', () => {
   test('LABELS_RU / PERCENT_FIELDS / PERIODS как в Python', () => {
     assert.deepEqual(M.PERIODS, { D: 252, W: 52, M: 12, Q: 4, A: 1 });
-    assert.equal(Object.keys(M.LABELS_RU).length, 29);
+    assert.equal(Object.keys(M.LABELS_RU).length, 30);
     assert.equal(Object.keys(M.LABELS_RU)[0], 'total_return');
     assert.equal(Object.keys(M.LABELS_RU).at(-1), 'days_to_recover');
     assert.equal(M.PERCENT_FIELDS.size, 16);

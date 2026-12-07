@@ -5,7 +5,7 @@
 
     CAGR, накопленная доходность, волатильность, максимальная просадка,
     Шарп, Сортино, Трейнор, Кальмар, M² (Модильяни), бета, альфа Дженсена,
-    ошибка слежения, Омега, коэффициент Швагера.
+    ошибка слежения, Омега, коэффициент Швагера, коэффициент Саммерса.
 
 Дополнительно: информационный коэффициент, VaR / CVaR, асимметрия, эксцесс,
 доля положительных периодов, срок восстановления после просадки.
@@ -266,6 +266,17 @@ def omega(returns: pd.Series, threshold: RateLike = 0.0, n: Optional[int] = None
     """Ω = Σ max(r − L, 0) / Σ max(L − r, 0) — дискретный аналог ∫[1−F]dr / ∫F dr."""
     n = n or infer_periods_per_year(returns.index)
     ex = returns - per_period_rate(threshold, n, returns.index)
+    gains, losses = ex.clip(lower=0).sum(), (-ex).clip(lower=0).sum()
+    return float(gains / losses) if losses > 0 else np.nan
+
+
+def summers(returns: pd.Series, market: pd.Series) -> float:
+    """Коэффициент Саммерса («Омега относительно рынка») = Σ max(r − rb, 0) / Σ max(rb − r, 0) по общим датам:
+    омега (Keating & Shadwick, 2002) с порогом, равным доходности бенчмарка того же периода; без rf.
+    NaN — нет общих дат или нет периодов отставания (знаменатель 0)."""
+    df = pd.concat([returns, market], axis=1, join="inner").dropna()
+    ex = df.iloc[:, 0] - df.iloc[:, 1]
+    ex = ex.where(ex.abs() >= 1e-10, 0.0)    # шум округления: портфель, равный бенчмарку, не «отстаёт»
     gains, losses = ex.clip(lower=0).sum(), (-ex).clip(lower=0).sum()
     return float(gains / losses) if losses > 0 else np.nan
 
@@ -718,6 +729,7 @@ class MetricsReport:
     m2: float = np.nan
     tracking_error: float = np.nan
     information_ratio: float = np.nan
+    summers: float = np.nan
     correlation: float = np.nan
     r_squared: float = np.nan
     up_capture: float = np.nan
@@ -738,6 +750,7 @@ LABELS_RU = {
     "calmar": "Коэф. Кальмара",
     "martin": "Коэф. Мартина",
     "omega": "Коэф. Омега",
+    "summers": "Коэф. Саммерса",
     "schwager": "Коэф. Швагера",
     "beta": "Бета",
     "alpha": "Альфа Дженсена (год.)",
@@ -810,6 +823,7 @@ def compute_all(prices: pd.Series, benchmark: Optional[pd.Series] = None,
         rep.r_squared = r_squared(rr, rbb)
         cap = capture_ratios(rr, rbb)
         rep.up_capture, rep.down_capture = cap["up"], cap["down"]
+        rep.summers = summers(rr, rbb)
     return rep
 
 

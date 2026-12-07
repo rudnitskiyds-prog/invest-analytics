@@ -330,6 +330,17 @@ export function omega(r, threshold = 0, n) {
   return l > 0 ? g / l : NaN;
 }
 
+/**
+ * Коэффициент Саммерса («Омега относительно рынка») = Σ max(r − rb, 0) / Σ max(rb − r, 0) по общим датам:
+ * омега с порогом, равным доходности бенчмарка того же периода; без rf. NaN — нет общих дат или знаменатель 0.
+ */
+export function summers(r, rm) {
+  const j = joinInner(r, rm);
+  let g = 0, l = 0;
+  for (let i = 0; i < j.x.length; i++) { const raw = j.x[i] - j.y[i], d = Math.abs(raw) < 1e-10 ? 0 : raw; g += Math.max(d, 0); l += Math.max(-d, 0); }
+  return l > 0 ? g / l : NaN;
+}
+
 /** Швагер Sw = ΣProfit / Σ|Loss| по доходностям периодов (стандартное определение). */
 export function schwager(r) {
   let g = 0, l = 0;
@@ -753,6 +764,7 @@ export const LABELS_RU = {
   calmar: 'Коэф. Кальмара',
   martin: 'Коэф. Мартина',
   omega: 'Коэф. Омега',
+  summers: 'Коэф. Саммерса',
   schwager: 'Коэф. Швагера',
   beta: 'Бета',
   alpha: 'Альфа Дженсена (год.)',
@@ -823,6 +835,7 @@ export function computeAll(series, benchmark = null, rf = 0, freq = 'M', { retur
     m2: NaN,
     tracking_error: NaN,
     information_ratio: NaN,
+    summers: NaN,
     correlation: NaN,
     r_squared: NaN,
     up_capture: NaN,
@@ -847,6 +860,7 @@ export function computeAll(series, benchmark = null, rf = 0, freq = 'M', { retur
     const cap = captureRatios(rr, rbb);
     rep.up_capture = cap.up;
     rep.down_capture = cap.down;
+    rep.summers = summers(rr, rbb);
   }
   return rep;
 }

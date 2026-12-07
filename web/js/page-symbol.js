@@ -29,14 +29,14 @@ const RETURN_PERIODS = [["1D", "1 день"], ["1W", "1 неделя"], ["1M", "
   ["1Y", "1 год"], ["3Y", "3 года"], ["5Y", "5 лет"], ["10Y", "10 лет"], ["ALL", "Всё время"]];
 const MONTHS = ["Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"];
 const RATING_KEYS = [["sharpe", "Шарп"], ["sortino", "Сортино"], ["omega", "Омега"], ["calmar", "Кальмар"], ["martin", "Мартин"]];
-const RISK_KEYS = ["sharpe", "sortino", "omega", "calmar", "martin"];
+const RISK_KEYS = ["sharpe", "sortino", "omega", "summers", "calmar", "martin"];
 const REL_KEYS = ["alpha", "beta", "r_squared", "up_capture", "down_capture", "correlation", "tracking_error", "information_ratio"];
 const REL_LABELS = {
   alpha: "Альфа Дженсена (год.)", beta: "Бета", r_squared: "R²", up_capture: "Захват роста (upside capture)",
   down_capture: "Захват падения (downside capture)", correlation: "Корреляция", tracking_error: "Ошибка слежения",
   information_ratio: "Информационный коэф.",
 };
-const RISK_LABELS = { sharpe: "Коэф. Шарпа", sortino: "Коэф. Сортино", omega: "Коэф. Омега", calmar: "Коэф. Кальмара", martin: "Коэф. Мартина" };
+const RISK_LABELS = { sharpe: "Коэф. Шарпа", sortino: "Коэф. Сортино", omega: "Коэф. Омега", summers: "Коэф. Саммерса", calmar: "Коэф. Кальмара", martin: "Коэф. Мартина" };
 
 /** Ошибка «данных нет» — показывается спокойным текстом, а не как сбой. */
 class NoData extends Error {}
@@ -718,7 +718,7 @@ function buildBlocks(root, ctx) {
       tableWrap(h("table", { class: "metrics-table" },
         h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"),
           ...cols.map(([n, , bench]) => h("th", { scope: "col", class: "num" }, swatch(n, bench), n)))),
-        h("tbody", {}, ["cagr", "volatility", "max_drawdown", ...RISK_KEYS].map((k) => h("tr", {},
+        h("tbody", {}, ["cagr", "volatility", "max_drawdown", ...RISK_KEYS].filter((k) => k !== "summers" || isNum(R.sec.summers)).map((k) => h("tr", {},
           h("th", { scope: "row" }, RISK_LABELS[k] || engine.metrics.LABELS_RU?.[k] || k),
           ...cols.map(([, rep]) => h("td", { class: "num" }, metric(k, rep[k])))))))));
   });

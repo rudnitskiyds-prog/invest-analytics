@@ -1,9 +1,9 @@
 // Привязка полей формы к состоянию в URL и проверка ввода.
 
 import { fmtNum, parseNum } from "./format.js";
-import { $ } from "./dom.js";
+import { $, h, notice } from "./dom.js";
 import * as S from "./state.js";
-import { UserError } from "./engine.js";
+import { catalogList, engine, UserError } from "./engine.js";
 
 /**
  * Числовое текстовое поле (русский ввод: «1 000 000», «7,86»).
@@ -86,3 +86,27 @@ export function globals() {
 }
 
 export const FREQ_LABELS = { D: "дневные", W: "недельные", M: "месячные", Q: "квартальные", A: "годовые" };
+
+/** Плашки каталога активов (граница, корреляции): выбранные ключи — в параметре адреса stateKey. */
+export function assetChips(box, stateKey, onChange) {
+  if (!engine.ok) {
+    box.replaceChildren(notice("error", "Каталог активов недоступен: модули расчёта не загрузились."));
+    return;
+  }
+  const picked = new Set(S.get(stateKey).split(",").filter(Boolean));
+  box.replaceChildren(...catalogList().map((a) => {
+    const cb = h("input", { type: "checkbox", value: a.key, checked: picked.has(a.key) });
+    cb.addEventListener("change", () => {
+      S.set({ [stateKey]: [...box.querySelectorAll("input:checked")].map((x) => x.value).join(",") });
+      onChange?.();
+    });
+    return h("label", { class: "chip", title: a.name }, cb, h("span", { class: "chip-key" }, a.key),
+      h("span", { class: "chip-name" }, a.name));
+  }));
+}
+
+/** Отмеченные плашки + тикеры ISS из строки «SBER, LKOH», без повторов. */
+export function pickedAssets(stateKey, extraKey) {
+  const extra = S.get(extraKey).split(/[,;\s]+/).map((t) => t.trim().toUpperCase()).filter(Boolean);
+  return [...new Set([...S.get(stateKey).split(",").filter(Boolean), ...extra])];
+}

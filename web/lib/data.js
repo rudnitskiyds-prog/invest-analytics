@@ -398,6 +398,21 @@ function isSeries(x) {
 }
 
 /**
+ * Конец общего периода: {end, key} — самая ранняя из последних дат рядов и ряд, который кончается первым.
+ * Дальше этой даты alignFrame протягивает оборвавшийся ряд вперёд (ложные нулевые доходности).
+ */
+export function commonEnd(seriesByKey) {
+  let end = null, key = null, latest = null;
+  for (const [k, s] of Object.entries(seriesByKey)) {
+    const d = s.dates[s.dates.length - 1];
+    if (!d) continue;
+    if (!end || d < end) { end = d; key = k; }
+    if (!latest || d > latest) latest = d;
+  }
+  return { end, key, latest, cut: end !== null && Date.parse(latest) - Date.parse(end) > 10 * 864e5 };
+}
+
+/**
  * Выравнивание рядов на объединённый календарь с ffill (universe.load_prices).
  * mode='common' — дополнительно удаляются строки, где хоть один ряд ещё не начался
  * (обрезка по самой поздней дате начала); иначе ('union') пропуски = NaN.
