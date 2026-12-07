@@ -1,62 +1,17 @@
 # FinServ — MVP
 
 Информационно-аналитическая платформа оценки эффективности инвестиций на российском рынке.
-Данные — ISS Московской биржи и Банк России. Две версии интерфейса: веб-сайт (`web/`, HTML/CSS/JS,
-расчёты в браузере) и приложение на Streamlit (`app.py`, расчёты в Python, `core/`).
+Данные — ISS Московской биржи и Банк России. Интерфейс — веб-сайт (`web/`, HTML/CSS/JS, расчёты в браузере);
+сбор данных и эталонные расчёты — Python (`core/`, `scripts/`).
 
-## Как это выглядит
-
-**Бэктест классических пассивных стратегий** (1 млн руб., 2011–2025, ежегодная ребалансировка):
-
-![Бэктест](docs/screenshots/backtest.png)
-
-<details>
-<summary><b>Ещё экраны бэктеста:</b> показатели эффективности, просадки, доходность по годам</summary>
-
-![Показатели](docs/screenshots/backtest_metrics.png)
-![Просадки](docs/screenshots/backtest_drawdowns.png)
-![По годам](docs/screenshots/backtest_years.png)
-
-</details>
-
-**Граница эффективности Марковица:**
-
-![Граница Марковица](docs/screenshots/markowitz.png)
-
-<details>
-<summary><b>Методика расчёта</b> — формулы всех коэффициентов</summary>
-
-![Методика](docs/screenshots/methodology.png)
-
-</details>
-
-Скриншоты сняты в демо-режиме (`IP_OFFLINE=1`, месячные ряды из `tests/fixtures`).
-Витрина бумаг, карточка бумаги и обзор рынка работают на живых данных ISS и видны после запуска.
-
-## Запуск (macOS)
+## Запуск
 
 ```bash
-cd ~/Documents/InvestPlatform
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-streamlit run app.py            # живые данные ISS / ЦБ
-IP_OFFLINE=1 streamlit run app.py   # демо без интернета (месячные ряды 2010–2025)
+python -m http.server 8000      # из корня репозитория: http://localhost:8000/web/ (демо без интернета: ?demo=1)
 ```
 
-Или двойной клик по `run.command` / `run_demo.command` (при первом запуске сам создаст окружение).
-Тесты: `pip install -r requirements-dev.txt && python -m pytest -q` (сеть не нужна; для тестов веб-версии нужны Node ≥ 22 и Playwright).
-
-## Онлайн-версия (Streamlit Community Cloud)
-
-1. [share.streamlit.io](https://share.streamlit.io) → **Continue with GitHub**.
-2. **Create app** → **Deploy a public app from GitHub**: репозиторий `rudnitskiyds-prog/invest-analytics`,
-   ветка `main`, файл `app.py` → **Deploy**.
-3. Демо без обращения к бирже: **Settings → Secrets** → `IP_OFFLINE = "1"`.
-
-Если ISS или сайт ЦБ недоступны с серверов Streamlit, базовые ряды (индексы, золото, RUONIA) автоматически
-берутся из демо-данных, о чём предупреждает боковая панель. Учёт портфеля в облаке хранится во временной
-SQLite: он общий для всех, у кого есть доступ к приложению, и сбрасывается при перезапуске — для
-личных портфелей нужен полноценный бэкенд с авторизацией.
+Тесты: `pip install -r requirements.txt -r requirements-dev.txt && python -m pytest -q`
+(сеть не нужна; для тестов сайта нужны Node ≥ 22 и Playwright).
 
 ## Что умеет
 
@@ -83,9 +38,6 @@ VaR/CVaR, асимметрия, эксцесс, срок восстановле�
 ## Архитектура
 
 ```
-app.py                     навигация Streamlit
-pages/                     8 экранов
-ui/common.py               общие элементы, палитра, графики, кэш
 core/data/iss.py           клиент ISS MOEX (свечи, история индексов, витрины, КБД, купоны)
 core/data/cbr.py           Банк России: золото, RUONIA (индекс ден. рынка), ключевая ставка
 core/data/universe.py      каталог базовых активов, склейка индексов, демо-режим
@@ -99,12 +51,12 @@ core/analytics/screener.py витрина
 core/portfolio/ledger.py   учёт портфеля
 core/portfolio/rebalance.py календарь и заявки
 scripts/                   сборщик данных ЦБ, служебные проверки
-web/                       веб-версия: index.html, js/ (интерфейс), lib/ (расчёты), vendor/
-tests/                     unit-тесты, фикстуры реальных рядов, смоук-тесты страниц
+web/                       сайт: index.html, js/ (интерфейс), lib/ (расчёты), vendor/
+tests/                     unit-тесты, фикстуры реальных рядов, тесты страниц сайта
 ```
 
-Ядро (`core/`) не зависит от Streamlit — его можно без изменений поставить за FastAPI,
-когда понадобится отдельный фронтенд и многопользовательский режим.
+Ядро (`core/`) не зависит от интерфейса — его можно без изменений поставить за FastAPI,
+когда понадобится многопользовательский режим.
 
 ## Особенности данных (проверено на ISS в сентябре 2026)
 

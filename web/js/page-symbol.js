@@ -476,7 +476,7 @@ function buildBlocks(root, ctx) {
   const pBench = pPrice.then((p) => benchOf(benchKey, p.ret.dates[0]));
   pBench.catch(() => {});
   // безрисковая ставка — ряд доходности коротких ОФЗ по датам периода коэффициентов (web/lib/data.js)
-  // период ставки — даты цен, по которым считаются коэффициенты (как _report в pages/2_Карточка_бумаги.py)
+  // период ставки — даты цен, по которым считаются коэффициенты
   const rfFor = async (s) => riskFree(s.dates[0], s.dates.at(-1));
   const pReports = Promise.all([pPrice, pBench.catch((e) => ({ error: e }))]).then(async ([p, b]) => {
     const bench = b && !b.error ? b : null;

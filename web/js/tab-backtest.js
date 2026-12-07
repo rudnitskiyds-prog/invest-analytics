@@ -197,7 +197,7 @@ function pickedIdx() {
   const st = S.get("st");
   if (st === "none") return new Set();
   if (!st) {
-    // по умолчанию — все стратегии, кроме «Завещания Баффетта» (как в версии Streamlit)
+    // по умолчанию — все стратегии, кроме «Завещания Баффетта»
     return new Set(strategyNames.map((n, i) => (n.includes("Баффетт") ? -1 : i)).filter((i) => i >= 0));
   }
   return new Set(st.split(",").map(Number).filter((i) => i >= 0 && i < strategyNames.length));

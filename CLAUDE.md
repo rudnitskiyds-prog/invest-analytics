@@ -26,8 +26,7 @@
 | `core/portfolio/` | учёт портфеля, ребалансировки | `api` |
 | `scripts/`, `.github/workflows/`, `public/data/` | сборщик данных (ЦБ, ISS, T-Invest, RusETFs, вклады), расписания | `api` |
 | `web/lib/` | расчёты и загрузка данных веб-версии (JS), контракт — `web/CONTRACT.md` | `api` |
-| `app.py`, `pages/`, `ui/`, `.streamlit/`, `docs/screenshots/` | интерфейс Streamlit (демо и рабочий инструмент) | `site` |
-| `web/` (кроме `web/lib/`) | веб-версия: HTML/CSS/JS, выкладка в Yandex Object Storage | `site` |
+| `web/` (кроме `web/lib/`) | интерфейс сайта: HTML/CSS/JS, выкладка в Yandex Object Storage | `site` |
 | `tests/` | pytest + `tests/web/` (node:test), эталонные данные в `tests/fixtures/` | `tests` |
 
 ## Команды
@@ -35,7 +34,6 @@
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q                # все тесты (вкл. JS через node), сеть не нужна
-IP_OFFLINE=1 streamlit run app.py  # интерфейс на демо-данных
 python -m scripts.collect_data     # сбор ЦБ и T-Invest в public/data/ (нужна сеть; T-Invest — при TINVEST_TOKEN)
 python -m http.server 8000         # из корня репозитория; веб-версия: http://localhost:8000/web/ (демо: ?demo=1)
 node --test "tests/web/*.test.mjs" # тесты JS-движка (также запускаются из pytest)
@@ -45,11 +43,11 @@ python -m tests.web.make_reference # перегенерировать этало
 ## Инварианты — нарушать нельзя
 
 1. `python -m pytest -q` проходит полностью (нужны Node ≥ 22 и Playwright с chromium, иначе веб-тесты пропускаются). Тесты не ходят в сеть (сетевые вызовы — через monkeypatch / фикстуры).
-2. Формулы коэффициентов живут в четырёх местах и меняются только вместе: `core/analytics/metrics.py`,
-   `web/lib/metrics.js`, `pages/7_Методика.py`, вкладка «Методика» в `web/index.html`
+2. Формулы коэффициентов живут в трёх местах и меняются только вместе: `core/analytics/metrics.py`,
+   `web/lib/metrics.js`, вкладка «Методика» в `web/index.html`
    (после правки — `python -m tests.web.make_reference`).
-3. `core/` не импортирует Streamlit. Интерфейс не считает финансы сам — только вызывает `core/`
-   (в веб-версии — `web/lib/`). Формулы в `web/lib/metrics.js` совпадают с `core/analytics/metrics.py`.
+3. Интерфейс не считает финансы сам — только вызывает `web/lib/` (`core/` — расчёты и сборщик на Python).
+   Формулы в `web/lib/metrics.js` совпадают с `core/analytics/metrics.py`.
 4. Данные: ISS, ЦБ, T-Invest API и RusETFs — через официальные выгрузки (JSON ISS, XML/SOAP ЦБ, REST T-Invest
    только на чтение, токен `TINVEST_TOKEN` — в GitHub Secrets; JSON `rusetfs.com/api/v1/screener` раз в сутки
    сборщиком), не парсинг HTML сторонних сайтов. Исключение — вклады: у Сравни, Банки.ру и Финуслуг нет
@@ -70,7 +68,7 @@ python -m tests.web.make_reference # перегенерировать этало
 - Перед началом работы: `git checkout main && git pull`, затем новая ветка от свежего `main`.
 - В `main` — только через Pull Request. Автор сам сливает свой PR после зелёного `pytest -q`;
   одобрение второго участника не требуется, ревью — по желанию. Агенты не сливают (инвариант 6).
-- Не берём одновременно задачи по одним и тем же файлам, особенно `pages/1_Витрина.py`
+- Не берём одновременно задачи по одним и тем же файлам, особенно `web/index.html`
   и `scripts/collect_data.py`. Кто какие файлы занял — пишем в описании PR или в общем чате.
 - Если ветка отстала от `main`, сначала подтянуть `main` в ветку и прогнать `pytest -q`,
   потом просить ревью.

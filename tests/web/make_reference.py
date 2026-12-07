@@ -64,7 +64,7 @@ def frame_json(df: pd.DataFrame) -> dict:
 
 
 def annual_returns(prices: pd.DataFrame) -> pd.DataFrame:
-    """Копия ui/common.annual_returns (ui/common импортирует streamlit — не тянем его сюда)."""
+    """Копия расчёта годовых доходностей для эталона."""
     y = prices.resample("YE").last()
     first = prices.iloc[[0]]
     y = pd.concat([first, y])

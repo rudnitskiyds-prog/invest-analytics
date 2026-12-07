@@ -1,5 +1,5 @@
 """
-Данные и расчёты страницы бумаги для Streamlit (pages/2_Карточка_бумаги.py) — Python-аналог
+Данные и расчёты страницы бумаги на Python — эталон для тестов паритета с
 web/lib/symbol.js + расчётов web/js/page-symbol.js (контракт — web/CONTRACT.md, «Этап 1»).
 
 * load_symbol(secid, years) — загрузка: справочник, свечи, котировки (ISS через core/data/iss.py),
@@ -7,9 +7,9 @@ web/lib/symbol.js + расчётов web/js/page-symbol.js (контракт —
   Каждый ключ грузится независимо: ошибка одного — значение None и текст в errors[ключ].
 * report(data, bench, rf) — все расчёты блоков страницы; формулы — только из core/analytics/metrics.py.
 
-Функции чистые (кэширование — в интерфейсе, st.cache_data), результаты picklable: dict / list / DataFrame /
+Функции чистые, результаты picklable: dict / list / DataFrame /
 Series / MetricsReport. Доли — в долях, кроме полей, названных в % (coupon_percent, комиссии фондов — как в
-источнике). Даты в словарях — строки 'YYYY-MM-DD'. Модуль не импортирует Streamlit.
+источнике). Даты в словарях — строки 'YYYY-MM-DD'.
 """
 from __future__ import annotations
 
