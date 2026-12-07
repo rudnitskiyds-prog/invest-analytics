@@ -24,11 +24,17 @@ def match(rows, cbr_funds) -> dict:
     cats: dict[str, set] = {}
     for name, cat in rows:
         cats.setdefault(norm(name), set()).add(LABELS.get(cat, cat))
+    def key(f):
+        quoted = re.search(r'[«"](.*)[»"]', f["name"])
+        return norm(quoted.group(1) if quoted else f["name"])
+
+    uks: dict[str, set] = {}
+    for f in cbr_funds:
+        uks.setdefault(key(f), set()).add(f.get("uk"))
     out = {}
     for f in cbr_funds:
-        quoted = re.search(r'[«"](.*)[»"]', f["name"])
-        found = cats.get(norm(quoted.group(1) if quoted else f["name"]), set())
-        if f.get("isin") and len(found) == 1:
+        found = cats.get(key(f), set())
+        if f.get("isin") and len(found) == 1 and len(uks[key(f)]) == 1:
             out[f["isin"]] = next(iter(found))
     return out
 

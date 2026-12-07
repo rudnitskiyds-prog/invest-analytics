@@ -129,6 +129,8 @@ export const reconFlag = (diff, threshold = RECON_THRESHOLD) => (fin(diff) ? { d
 // ---------------------------------------------------------------- индекс
 const push = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(v); };
 /** Индексы по (фонд, вид, месяц/дата). Дальше все функции принимают ix первым аргументом. */
+/** Госрегномер ОФЗ по названию «ОФЗ 26247» — чтобы поиск по нему продолжал работать. */
+const regNo = (name) => String(name).replace(/^ОФЗ (\d{5})$/, '$1RMFS');
 export function buildIndex(db) {
   if (db.names) db.names = db.names.map((n) => String(n).replace(/^(\d{5})RMFS\d?$/, 'ОФЗ $1')); // госрегномер ОФЗ вместо названия
   const compBy = new Map(), structBy = new Map(), compM = new Map(), structM = new Map();
@@ -466,7 +468,7 @@ export function fundVolumeSeries(ix, view, { metric = 'aum' } = {}) {
 export function fundHoldings(ix, view, { q = '', cat = '', sort = 'desc' } = {}) {
   if (!view.rows) return { list: [], total: 0, sum: 0 };
   const gk = (r) => (view.grp === 'sector' ? r.sec : r.cls), ql = q.toLowerCase();
-  const list = view.rows.filter((r) => (cat === '' || gk(r) === +cat) && (!ql || (r.name + ' ' + r.isin + ' ' + r.issuer).toLowerCase().includes(ql)));
+  const list = view.rows.filter((r) => (cat === '' || gk(r) === +cat) && (!ql || (r.name + ' ' + regNo(r.name) + ' ' + r.isin + ' ' + r.issuer).toLowerCase().includes(ql)));
   list.sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name, 'ru') : sort === 'asc' ? a.value - b.value : b.value - a.value));
   return { list, total: view.rows.length, sum: list.reduce((a, r) => a + r.value, 0) };
 }
@@ -699,7 +701,7 @@ export function searchGlobal(ix, q) {
   for (const it of ix.INST) {
     if (out.insts.length >= 8) break;
     const isin = db.isins[it[1]], nm = db.names[it[0]];
-    if ((isin && isin.toLowerCase().includes(q)) || nm.toLowerCase().includes(q)) {
+    if ((isin && isin.toLowerCase().includes(q)) || `${nm} ${regNo(nm)}`.toLowerCase().includes(q)) {
       const key = instKey(ix, it);
       if (!seen.has(key)) { seen.add(key); out.insts.push({ it, key, name: nm, isin, cls: it[3] }); }
     }

@@ -124,7 +124,7 @@ async function metricsCard(comp, bench) {
   const bs = comp.find((c) => c.bench);
   const reports = {};
   const bench0 = bs ? withBase(bs, freq) : null;
-  for (const c of comp) reports[c.name] = engine.metrics.computeAll(withBase(c, freq), bench0, RF.rf, freq);
+  for (const c of comp) reports[c.name] = engine.metrics.computeAll(withBase(c, freq), bench0, RF.rf, freq, { startDate: c.dates[0] });
   return card("Показатели эффективности", tableWrap(buildMetricsTable(comp.map((c) => c.name), reports, (c) => colorOf(c, { bench: c === bench }))),
     { sub: `${RF.note} Доходности ${FREQ_LABELS[freq]}${bench ? `, бенчмарк — ${BENCH_LABELS[bench] || bench}` : ""}. Портфель — без влияния пополнений (TWR).` });
 }

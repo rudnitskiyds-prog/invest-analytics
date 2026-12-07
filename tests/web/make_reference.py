@@ -6,7 +6,7 @@
 
 Запускается вручную. Перегенерировать, когда:
   * меняется Python-методика в core/analytics (metrics.py, frontier.py, backtest.py) или
-    core/data/universe.chain, ui/common.annual_returns — и JS-порт меняется вместе с ней;
+    core/data/universe.chain, годовые доходности — и JS-порт меняется вместе с ней;
   * меняются фикстуры tests/fixtures/*.csv;
   * в этом файле добавляются новые эталонные случаи.
 Эталоны проверяют паритет формул JS ↔ Python, а не методику: безрисковая ставка здесь — условная

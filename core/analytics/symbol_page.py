@@ -14,12 +14,14 @@ Series / MetricsReport. Доли — в долях, кроме полей, на�
 from __future__ import annotations
 
 import datetime as dt
+import json
 import math
 from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
 
+from core import config
 from core.analytics import metrics as m
 from core.analytics.ranking import next_weekday
 from core.data import cbr, iss, public_data
@@ -342,6 +344,11 @@ def fund_info(secid: str) -> dict:
     rows = [r for r in data if isinstance(r, dict) and r.get("ticker")] if isinstance(data, list) else []
     if not rows:
         return {"info": None, "market": empty}
+    try:
+        cats = json.loads((config.PUBLIC_DATA_DIR / "fund_categories.json").read_text(encoding="utf-8"))["funds"]
+    except (OSError, ValueError, KeyError):
+        cats = {}
+    rows = [{**r, "asset_class": cats[r["isin"]]} if r.get("isin") in cats else r for r in rows]
     sid = secid.strip().upper()
     info = next((dict(r) for r in rows if str(r["ticker"]).upper() == sid), None)
     traded = [r for r in rows if (r.get("trade_status") is None or r.get("trade_status") == "Торгуется")

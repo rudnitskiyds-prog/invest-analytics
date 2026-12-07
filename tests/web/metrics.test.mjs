@@ -378,3 +378,11 @@ describe('ratesAtStarts / annualRf (как tests/test_rf_series_metrics.py)', ()
     close(cg.treynor, (cg.cagr - rfa) / cg.beta, 1e-12, 'cagr treynor');
   });
 });
+
+test('computeAll startDate: перенесённая база не удлиняет срок для CAGR', () => {
+  const real = { dates: ['2024-11-15', '2024-11-29', '2025-11-28', '2026-11-13'], values: [100, 101, 120, 144] };
+  const based = { dates: ['2024-10-31', ...real.dates], values: [100, ...real.values] };
+  const rep = M.computeAll(based, null, 0, 'M', { startDate: real.dates[0] });
+  close(rep.cagr, M.cagr(real), 1e-12);
+  close(rep.total_return, 0.44, 1e-12);
+});
