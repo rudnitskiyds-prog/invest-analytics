@@ -824,8 +824,11 @@ export const PERCENT_FIELDS = new Set(['summers', 'total_return', 'cagr', 'volat
  * @param {'D'|'W'|'M'|'Q'|'A'} freq
  * @param {{returnMethod?: 'arith'|'cagr'}} [opts]
  */
-export function computeAll(series, benchmark = null, rf = 0, freq = 'M', { returnMethod = 'arith' } = {}) {
+export function computeAll(series, benchmark = null, rf = 0, freq = 'M', { returnMethod = 'arith', startDate = null } = {}) {
   const p = resample(clean(series), freq);
+  // startDate — настоящее начало, если первая точка — база, перенесённая в прошлый период. Тогда срок для CAGR —
+  // от него до последней даты ряда, а не от базы до конца периода
+  const py = startDate ? { dates: [startDate, ...p.dates.slice(1, -1), clean(series).dates.at(-1)], values: p.values } : p;
   const n = PERIODS[freq];
   const r = toReturns(p);
   const rv = r.values;
@@ -834,12 +837,12 @@ export function computeAll(series, benchmark = null, rf = 0, freq = 'M', { retur
     end: p.dates[p.dates.length - 1],
     periods_per_year: n,
     total_return: totalReturn(p),
-    cagr: cagr(p),
+    cagr: cagr(py),
     volatility: volatility(r, n),
     max_drawdown: maxDrawdown(p),
     sharpe: sharpe(r, rf, n),
     sortino: sortino(r, rf, n),
-    calmar: calmar(p),
+    calmar: calmar(py),
     omega: omega(r, rf, n),
     schwager: schwager(r),
     var_95: varHistoric(r),
@@ -850,7 +853,7 @@ export function computeAll(series, benchmark = null, rf = 0, freq = 'M', { retur
     best_period: rv.length ? Math.max(...rv) : NaN,
     worst_period: rv.length ? Math.min(...rv) : NaN,
     days_to_recover: maxDrawdownInfo(p).days_to_recover,
-    martin: martin(p, annualRf(rf, r.dates)),
+    martin: martin(py, annualRf(rf, r.dates)),
     ulcer_index: ulcerIndex(p),
     beta: NaN,
     alpha: NaN,

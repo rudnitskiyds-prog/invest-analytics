@@ -34,7 +34,7 @@ export const CATALOG = [
   { key: 'CORP_CHAIN', name: 'Корп. облигации: RUCBITR → RUCBTRNS (склейка)', assetClass: 'Облигации корп.', source: 'chain', etf: 'OBLG', note: 'Пересчёт базы при смене методики индекса' },
   { key: 'GOLD_CBR', name: 'Золото, учётная цена ЦБ РФ', assetClass: 'Золото', source: 'cbr', etf: 'GOLD', note: '' },
   { key: 'GLDRUB_TOM', name: 'Золото, биржевой (руб./г)', assetClass: 'Золото', source: 'iss', etf: 'GOLD', note: '' },
-  { key: 'RUONIA', name: 'Индекс денежного рынка (накопленная RUONIA)', assetClass: 'Денежный рынок', source: 'cbr', etf: 'LQDT', note: '' },
+  { key: 'RUONIA', name: 'Индикатор денежного рынка (накопленная RUONIA)', assetClass: 'Денежный рынок', source: 'cbr', etf: 'LQDT', note: '' },
 ];
 
 /** Индексы каталога (ряд берётся из ISS history рынка index). */
@@ -42,6 +42,8 @@ export const INDEX_KEYS = new Set(['MCFTR', 'IMOEX', 'MEBCTR', 'IRDIVTR', 'MOEXE
   'RUGBITR5+', 'RUGBITR10Y', 'RUCBITR', 'RUCBTRNS']);
 
 /** Склейки: ключ -> [старый, новый, дата переключения] (universe.CHAIN_SWITCH). */
+/** Индикаторы (ставки денежного рынка, цены металлов): не корзина бумаг, в отличие от индексов. */
+export const INDICATORS = new Set(['RUONIA', 'RUSFAR', 'RUSFARIND', 'GOLD_CBR', 'GLDRUB_TOM', 'SLVRUB_TOM', 'PLDRUB_TOM', 'PLTRUB_TOM']);
 export const CHAIN_SWITCH = { CORP_CHAIN: ['RUCBITR', 'RUCBTRNS', '2018-12-29'] };
 
 /** Файлы сборщика для рядов ЦБ. */

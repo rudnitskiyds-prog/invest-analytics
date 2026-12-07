@@ -17,7 +17,6 @@ from scripts import collect_fund_tracking as cft
 from scripts import collect_uk_nav as ukn
 from scripts import collect_zpif_stats as zp
 from scripts import import_cbr_funds as imp
-from ui import common
 
 SCHA = "от среднегодовой СЧА"
 
@@ -288,22 +287,3 @@ def test_apply_splits_chain_consolidation_and_empty():
     assert (got["qty"].iloc[0], got["price"].iloc[0]) == (50, 20)
     assert apply_splits(tx, _splits())["qty"].iloc[0] == 1000
     assert apply_splits(tx.iloc[0:0], _splits(("2021-01-01", "X", 1, 2))).empty
-
-
-def test_ui_split_adjusted(monkeypatch):
-    tx = _tx(("2020-01-01", "BUY", "X", 2, 100.0, 200, 0))
-    table = _splits(("2021-01-01", "X", 1, 10), ("2999-01-01", "X", 1, 10))   # будущий сплит не применяется
-    monkeypatch.setenv("IP_OFFLINE", "0")
-    monkeypatch.setattr(common.iss, "splits", lambda: table)
-    assert common.split_adjusted(tx)["qty"].iloc[0] == 20
-
-    warned = []
-    monkeypatch.setattr(common.st, "warning", warned.append)
-
-    def boom():
-        raise common.iss.ISSError("нет сети")
-
-    monkeypatch.setattr(common.iss, "splits", boom)
-    assert common.split_adjusted(tx)["qty"].iloc[0] == 2 and len(warned) == 1
-    monkeypatch.setenv("IP_OFFLINE", "1")
-    assert common.split_adjusted(tx) is tx and len(warned) == 1

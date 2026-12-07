@@ -29,10 +29,13 @@ export const ASSET_TX_LABELS = { BUY: "Вложение", SELL: "Изъятие"
 export const txLabel = (t) => (t.asset_id != null && ASSET_TX_LABELS[t.type]) || TX_LABELS[t.type] || engine.ledger?.TX_TYPES?.[t.type] || t.type;
 
 export const EVENT_LABELS = {
-  last_buy: "Последний день покупки", record: "Фиксация реестра", payment: "Выплата дивидендов", coupon: "Купон",
+  last_buy: "Последний день покупки", record: "Фиксация реестра", payment: "Выплата дохода", coupon: "Купон",
   maturity: "Погашение", principal: "Частичное погашение", offer: "Оферта", dividend: "Дивиденды", fund: "Выплата фонда", other: "Доход",
   DIVIDEND: "Дивиденды", COUPON: "Купон", INCOME: "Доход", income: "Доход",
 };
+/** Выплата без своего типа (payment, other) называется по классу актива: вклад — проценты, недвижимость — аренда. */
+const PAYMENT_BY_CLASS = { share: "Дивиденды", bond: "Купон", fund: "Выплата фонда", deposit: "Проценты по вкладу", real_estate: "Аренда", loan: "Проценты по займу" };
+export const eventLabel = (e) => (e.final && "Погашение") || ((e.type === "payment" || e.type === "other") && PAYMENT_BY_CLASS[e.cls]) || EVENT_LABELS[e.type] || e.type;
 /** Подписи классов активов (коды из portfolio-analytics: share, bond, fund, cash, deposit, …). */
 const CLASS_FALLBACK = {
   share: "Акции", bond: "Облигации", fund: "Фонды", cash: "Деньги", deposit: "Вклады", npf: "НПФ", real_estate: "Недвижимость",
@@ -213,7 +216,7 @@ export function donut(canvas, items, { center = null } = {}) {
         ctx.save();
         ctx.textAlign = "center";
         ctx.fillStyle = t.text;
-        ctx.font = "700 15px Montserrat, system-ui, sans-serif";
+        ctx.font = `700 ${a.right - a.left < 150 ? 11 : 15}px Montserrat, system-ui, sans-serif`;
         ctx.fillText(center[0], (a.left + a.right) / 2, (a.top + a.bottom) / 2 - 2);
         ctx.fillStyle = t.muted;
         ctx.font = "500 12px Montserrat, system-ui, sans-serif";
@@ -292,7 +295,7 @@ export function monthStrip(cells) {
 export function moverList(rows, { value, pct, sub } = {}) {
   return h("ul", { class: "my-movers" }, rows.map((r) => h("li", {}, assetCell(r, { sub: false }),
     h("span", { class: "my-movers-val" }, h("b", { class: signCls(value(r)) }, signRub(value(r))),
-      pct ? h("span", { class: `muted ${signCls(pct(r))}` }, signPct(pct(r), 1)) : null,
+      pct ? h("span", { class: `muted ${signCls(pct(r))}` }, signPct(pct(r), Math.abs(pct(r)) < 0.001 ? 2 : 1)) : null,
       sub ? h("span", { class: "muted" }, sub(r)) : null))));
 }
 

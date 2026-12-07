@@ -276,15 +276,11 @@ def test_total_return_series_by_hand():
 
 # ---------------------------------------------------------------- инвариант 2: формулы в методике
 def test_methodology_pages_describe_stage1_metrics():
-    """Новые коэффициенты описаны в обеих методиках: Streamlit (pages/7_Методика.py) и веб (web/index.html
-    + web/js/tab-method.js)."""
+    """Новые коэффициенты описаны в методике сайта (web/index.html + web/js/tab-method.js)."""
     from pathlib import Path
     root = Path(__file__).resolve().parent.parent
-    st_text = (root / "pages" / "7_Методика.py").read_text(encoding="utf-8")
     web_text = "".join(p.read_text(encoding="utf-8") for p in
                        [root / "web" / "index.html", *sorted((root / "web" / "js").glob("tab-method*.js"))])
-    for word in ("язвы", "Мартин", "R^2", "capture", "Паркинсон", "Гарман", "Роджерс", "Янг", "моментум"):
-        assert word.lower() in st_text.lower(), f"pages/7_Методика.py: нет «{word}»"
     for word in ("язвы", "Мартин", "R²", "capture", "Паркинсон", "Гарман", "Роджерс", "Янг", "моментум"):
         assert word.lower() in web_text.lower(), f"веб-методика: нет «{word}»"
 

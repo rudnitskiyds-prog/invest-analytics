@@ -106,6 +106,16 @@ function perfBlock(ctx) {
   return box;
 }
 
+/** Ряд для показателей по месяцам и реже: стартовое значение переносится на конец предыдущего периода,
+ *  иначе первый неполный период пропадает и накопленная доходность расходится с «Всё» на «Обзоре». */
+export function withBase({ dates, values }, freq) {
+  if (freq === "D" || !dates.length) return { dates, values };
+  const d = new Date(`${dates[0]}T00:00:00Z`);
+  if (freq === "W") d.setUTCDate(d.getUTCDate() - 7);
+  else d.setUTCMonth(freq === "Q" ? Math.floor(d.getUTCMonth() / 3) * 3 : freq === "A" ? 0 : d.getUTCMonth(), 0);
+  return { dates: [d.toISOString().slice(0, 10), ...dates], values: [values[0], ...values] };
+}
+
 async function metricsCard(comp, bench) {
   const g = globals();
   const n = comp[0].dates.length;
@@ -113,7 +123,8 @@ async function metricsCard(comp, bench) {
   const freq = n < 400 ? "D" : g.freq;
   const bs = comp.find((c) => c.bench);
   const reports = {};
-  for (const c of comp) reports[c.name] = engine.metrics.computeAll({ dates: c.dates, values: c.values }, bs ? { dates: bs.dates, values: bs.values } : null, RF.rf, freq);
+  const bench0 = bs ? withBase(bs, freq) : null;
+  for (const c of comp) reports[c.name] = engine.metrics.computeAll(withBase(c, freq), bench0, RF.rf, freq, { startDate: c.dates[0] });
   return card("Показатели эффективности", tableWrap(buildMetricsTable(comp.map((c) => c.name), reports, (c) => colorOf(c, { bench: c === bench }))),
     { sub: `${RF.note} Доходности ${FREQ_LABELS[freq]}${bench ? `, бенчмарк — ${BENCH_LABELS[bench] || bench}` : ""}. Портфель — без влияния пополнений (TWR).` });
 }

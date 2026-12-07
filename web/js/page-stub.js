@@ -27,7 +27,7 @@ export function onShow(route) {
       h("p", { class: "lead" }, p.lead),
       h("h3", { class: "section-title" }, "Что будет в разделе"),
       h("ul", {}, p.will.map((t) => h("li", {}, t))),
-      h("p", {}, h("a", { class: "btn btn-primary", href: href("/") }, "На главную"), " ",
+      h("p", { class: "stub-actions" }, h("a", { class: "btn btn-primary", href: href("/") }, "На главную"), " ",
         h("a", { class: "btn", href: href("/tools") }, "Все инструменты"))));
     return;
   }

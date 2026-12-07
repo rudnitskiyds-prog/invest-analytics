@@ -72,7 +72,7 @@ export function tabAssets(ctx) {
       kpi("Стоимость", fmtRub(total), np ? incompleteNote(np) : null, { cls: np ? "my-incomplete" : "" }),
       kpi("Вложено в активы", fmtRub(sum("invested"))),
       kpi("Прибыль по открытым позициям", signRub(sum("unrealized")), np ? incompleteNote(np) : null, { cls: np ? "my-incomplete" : signCls(sum("unrealized")) }),
-      kpi("Доход за 12 месяцев", fmtRub(sum("income12m")), "купоны, дивиденды, проценты, аренда")),
+      kpi("Доход за 12 месяцев", fmtRub(sum("income12m")), "только по тому, что есть сейчас, без проданного")),
     card("Активы", [filterBox, tableBox], { sub: "Нажмите на заголовок столбца, чтобы отсортировать. «За всё время» — с выплатами и закрытыми сделками." }),
     safe(() => driftCard(ctx, rows), "Отклонение от целевых долей"),
   ];
@@ -125,7 +125,7 @@ export function tabIncome(ctx) {
   const months = f.byMonth || [];
   const out = [h("div", { class: "kpis" },
     kpi("Ожидается за 12 месяцев", fmtRub(f.total), "до налога: объявленные выплаты и прогноз"),
-    kpi("В среднем в месяц", fmtRub(f.monthAvg), isNum(goal.target) ? `цель ${fmtRub(goal.target)} — выполнено ${fmtPct(goal.share, 0)}` : "цель не задана — её можно указать в «Управлении»"),
+    kpi("В среднем в месяц", fmtRub(f.monthAvg), isNum(goal.target) ? `цель ${fmtRub(goal.target)}; по полученному за 12 мес. выполнено ${fmtPct(goal.share, 0)}` : "цель не задана — её можно указать в «Управлении»"),
     kpi("Пассивная доходность", fmtPct(f.yield, 1), "годовых от стоимости портфеля"),
     kpi("Получено за 12 месяцев", fmtRub(f.received12m), "по вашим операциям"))];
   if (!months.length || !(f.total > 0)) {

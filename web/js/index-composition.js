@@ -2,6 +2,7 @@
 // поэтому блок работает и без живого ISS, и в демо-режиме. Расчётов нет — только выбор, сортировка и вывод.
 import { palette } from "./charts.js";
 import { DATA_BASE } from "./config.js";
+import { INDICATORS } from "../lib/data.js";
 import { h, notice, put, tableWrap } from "./dom.js";
 import { fmtDate, fmtNum, fmtPct } from "./format.js";
 import { hint } from "./glossary.js";
@@ -36,7 +37,7 @@ export function compositionBlock(key) {
   if (!HAS_COMPOSITION.has(key) && !NO_BASKET[key]) return null;
   const body = h("div", { class: "blk-body" });
   const sec = h("section", { class: "card sym-block ic", id: "sym-composition", "aria-labelledby": "sym-composition-t" },
-    h("h3", { class: "card-title", id: "sym-composition-t" }, "Состав индекса"), body);
+    h("h3", { class: "card-title", id: "sym-composition-t" }, INDICATORS.has(key) ? "Состав" : "Состав индекса"), body);
   if (NO_BASKET[key]) {
     put(body, h("p", { class: "muted no-data" }, NO_BASKET[key]));
     return sec;

@@ -115,7 +115,7 @@ export function computeAll(series, benchmark|null, rf, freq='M') -> MetricsRepor
        // tracking_error, information_ratio, summers, correlation, r_squared, up_capture, down_capture
        // (без бенчмарка последние — NaN)
 export const LABELS_RU, PERCENT_FIELDS     // как в Python, порядок строк таблицы = порядок LABELS_RU
-export function annualReturns(seriesOrFrame) -> {years, values} | {years, cols}  // по календарным годам, база 1-го года — первая точка (ui/common.annual_returns)
+export function annualReturns(seriesOrFrame) -> {years, values} | {years, cols}  // по календарным годам, база 1-го года — первая точка (расчёт годовых доходностей в tests/web/make_reference.py)
 export function rebase(seriesOrFrame, base=100) -> same type  // / первое конечное значение × base; ведущие NaN остаются NaN
 ```
 Ряды разных активов выравниваются по общим датам (inner join), как `pd.concat(join='inner')`.
@@ -213,8 +213,8 @@ export function totalReturnSeries(close, dividends)  // dividends: [{exDate, val
                                                     // exDate = следующий торговый день после last_buy_date
 ```
 `computeAll` дополнительно отдаёт `martin, ulcer_index, r_squared, up_capture, down_capture`
-(без бенчмарка последние три — NaN); `LABELS_RU`/`PERCENT_FIELDS` дополнены. Формулы — в четырёх местах
-(инвариант 2 CLAUDE.md): методику (`pages/7_Методика.py`, вкладка «Методика» в `web/`) обновляет `site`.
+(без бенчмарка последние три — NaN); `LABELS_RU`/`PERCENT_FIELDS` дополнены. Формулы — в трёх местах
+(инвариант 2 CLAUDE.md): методику (вкладка «Методика» в `web/`) обновляет `site`.
 
 Уточнения реализации (api, 08.10.2026):
 * Порядок ключей `MetricsReport`/`computeAll`: …, `days_to_recover`, **`martin`, `ulcer_index`**, `beta`, …,
@@ -381,10 +381,10 @@ export async function loadSymbolStats({base, fetchImpl}={}) -> {updated, items: 
   (методы `securities()` -> DataFrame SECID/SECTYPE, `monthly_closes(secid, start, end)` -> Series),
   часы бюджета — `scripts.collect_data._clock`. Сбой: > 20 % бумаг, 10 сбоев подряд, бюджет или < 100 акций.
 
-## Страница бумаги в Streamlit: `core/analytics/symbol_page.py` (api) ↔ `pages/2_Карточка_бумаги.py` (site)
+## Эталон страницы бумаги на Python: `core/analytics/symbol_page.py` (api)
 
-Python-аналог `web/lib/symbol.js` + расчётов `web/js/page-symbol.js`; интерфейс только вызывает эти функции
-(инвариант 3) и кэширует их результаты сам (`st.cache_data`) — результаты picklable, функции без Streamlit.
+Python-аналог `web/lib/symbol.js` + расчётов `web/js/page-symbol.js`; используется тестами паритета.
+Результаты picklable.
 ```python
 symbol_page.load_symbol(secid, years=None) -> {secid, info, ohlc, snapshot, dividends, coupons, fund, rating, errors}
 symbol_page.load_benchmark(key, start=None) -> pd.Series      # только живые данные, сбой — исключение
@@ -544,7 +544,7 @@ public_data.symbol_stats() -> dict | None                     # public/data/symb
   выбором колонок, сортировкой, пагинацией (50), CSV; логотип слева от тикера; клик — страница бумаги;
   дата и источник данных над таблицей; пустые/ошибочные состояния.
 
-### Портфели `/portfolios/lazy` и `/portfolio/{slug}` — перенос `pages/8_Портфели.py` (site)
+### Портфели `/portfolios/lazy` и `/portfolio/{slug}` (site)
 `public/data/portfolios.json` уже есть (groups, items[slug].row/…, series, series_benchmark, risk_return):
 листинг с сортировкой и диаграммой «риск — доходность», страница портфеля (состав, рост 100 000 ₽ против
 бенчмарка, доходность по периодам, просадки, «Как повторить» с БПИФ и комиссиями, «Открыть в бэктесте»).
@@ -696,7 +696,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 * Шлюз (`infra/gateway.yaml`): маршруты `/iss/{path+}` и `/cbr/{path+}` (GET, `siteAuth`, интеграция с функцией, `${ISS_PROXY_FUNCTION_ID}` — новая подстановка; `envsubst` в `deploy-yc.yml` — расширить список переменных). Выкладка `deploy-yc.yml`: создание/версия функции `iss-proxy` (256m, 30s, без секретов), `ISS_PROXY_FUNCTION_ID` в GITHUB_ENV; `infra/README.md` — коротко.
 * Браузер: `web/lib/data.js`: `export const ISS_BASE = globalThis.FINSERV_ISS_BASE ?? (location в браузере на *.apigw.yandexcloud.net ? "/iss" : "https://iss.moex.com/iss")` и `export const CBR_BASE` аналогично (`"/cbr"` / `"https://www.cbr.ru"`); `web/js/config.js` — то же (если константа используется). Сегодняшнее поведение вне шлюза (локально, тесты, node) не меняется. Эту единственную правку в `web/lib/data.js` делает `backend`.
 
-### B. «Мой портфель» и «Ребалансировки» — перенос `pages/5_Мой_портфель.py`, `pages/6_Ребалансировки.py`
+### B. «Мой портфель» и «Ребалансировки»
 Маршруты `#/my` («Мой портфель», `page-myportfolio.js`, `#my-root`) и `#/my/rebalance` («Ребалансировки», `page-rebalance.js`, `#rebalance-root`) уже подключены (пункт меню «Мой портфель»). **Данные пользователя хранятся только в его браузере** (localStorage, ключ `finserv.portfolio.v1`, всё в try/catch; без него — в памяти вкладки) + экспорт/импорт JSON и CSV; на странице — заметка об этом.
 * **Хранилище** (`web/js/portfolio-store.js`, зона `site`): `{version: 1, nextId, portfolios: [{id, name, created, benchmark, target: {SECID: доля}, rebalance, band, last_rebalance}], transactions: [{id, portfolio_id, date, type, secid, qty, price, amount, fee, note}]}`; методы как у Python `Ledger`: `portfolios()`, `createPortfolio(name, {benchmark})`, `updatePortfolio(id, fields)`, `deletePortfolio(id)`, `transactions(pid)`, `addTx(pid, tx)`, `deleteTx(id)`, `importCsv(pid, text) -> n`, `exportJson()`, `importJson(text)`, `subscribe(fn)`. Название портфеля уникально.
 * **Расчёты (чистые функции, зона `api`)** — портируют `core/portfolio/ledger.py`, `core/portfolio/rebalance.py` и `core/data/quotes.py` **точно** (те же формулы, тот же порядок операций; Python остаётся эталоном для паритетных тестов):
@@ -705,7 +705,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
   * `web/lib/rebalance.js`: `schedule(rule, startIso, n = 8) -> ISO[]` (правила — те же ключи, что `REBAL_LABELS` в `web/lib/backtest.js`), `driftReport(current, target, band) -> rows`, `rebalanceOrders(values, target, prices, lots, cash, commission) -> rows`, `toIcs(dates, portfolio, description) -> string` (экранирование RFC 5545: `\ , ;` и переводы строк → `\n`, CR убирается, имя портфеля без CR/LF; Python `to_ics` так же), `normalizeTarget(map) -> {SECID: доля}` (сумма 1; отрицательные/нечисловые → 0; сумма ≤ 0 → `{}`), `equalTarget(secids) -> {SECID: 1/n}`, `factShares(rows [{secid, value}], cash = 0) -> {SECID: доля}` (знаменатель Σ value + cash), `ordersTotals(orders) -> {buy, sell, fees}`.
   * `web/lib/quotes.js`: `getQuotes(secids, {fetchImpl}) -> {SECID: {price, name, lot, board, market, currency}}` (цена в рублях за 1 бумагу; облигации — с НКД; валютные — по курсу ЦБ из `CBR_BASE`, при недоступности курса `price = null`), `priceHistoryRub(secids, startIso, endIso, {fetchImpl}) -> Frame`. ISS — через `ISS_BASE` и `getCached`.
 * **Страницы (зона `site`)**:
-  * «Мой портфель»: выбор/создание/удаление портфеля, форма добавления операции (дата, тип, тикер, количество, цена, сумма, комиссия; пояснение «для покупок/продаж сумму можно оставить пустой — будет количество × цена»), импорт CSV (+ образец), экспорт CSV/JSON, импорт JSON; карточки итогов (стоимость, внесено нетто, результат ₽ и %, XIRR годовая, свободные деньги — через `engine.backtest.xirr` по `externalFlows` + текущая стоимость; без XIRR, если у части бумаг нет цены — с предупреждением как в Streamlit); вкладки «Позиции» (таблица с логотипами + столбчатая диаграмма долей), «Динамика и метрики» (график стоимости, TWR против бенчмарка, таблица показателей — `buildMetricsTable`/`computeAll`, предупреждения о днях без цены), «Сравнение со стратегиями» (TWR против `STRATEGIES` через `runBacktest`), «Операции» (таблица, удаление). Все тексты — из Streamlit, простым языком; дисклеймер.
+  * «Мой портфель»: выбор/создание/удаление портфеля, форма добавления операции (дата, тип, тикер, количество, цена, сумма, комиссия; пояснение «для покупок/продаж сумму можно оставить пустой — будет количество × цена»), импорт CSV (+ образец), экспорт CSV/JSON, импорт JSON; карточки итогов (стоимость, внесено нетто, результат ₽ и %, XIRR годовая, свободные деньги — через `engine.backtest.xirr` по `externalFlows` + текущая стоимость; без XIRR, если у части бумаг нет цены — с предупреждением); вкладки «Позиции» (таблица с логотипами + столбчатая диаграмма долей), «Динамика и метрики» (график стоимости, TWR против бенчмарка, таблица показателей — `buildMetricsTable`/`computeAll`, предупреждения о днях без цены), «Сравнение со стратегиями» (TWR против `STRATEGIES` через `runBacktest`), «Операции» (таблица, удаление). Тексты — простым языком; дисклеймер.
   * «Ребалансировки»: выбор портфеля (из того же хранилища), редактор целевых долей (тикер, % — сумма нормируется), периодичность (`REBAL_LABELS`) и коридор, «Сохранить правило»; «Ближайшие даты» с кнопкой «Добавить в календарь (.ics)»; отклонение от целей (графики Chart.js: цель/факт, предупреждение о выходе из коридора, таблица); «Заявки для ребалансировки» (переключатель «Распределить свободные деньги», комиссия брокера %, таблица, итоги покупок/продаж/комиссий, округление до лотов); «Отметить ребалансировку выполненной». Бумаги без цены исключаются из расчёта с предупреждением (как в Python).
   * Цены — только через `web/lib/quotes.js`; интерфейс ничего не считает сам (инвариант 3).
 

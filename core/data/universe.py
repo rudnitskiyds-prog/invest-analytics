@@ -47,7 +47,7 @@ CATALOG: dict[str, AssetSpec] = {s.key: s for s in [
               "Пересчёт базы при смене методики индекса"),
     AssetSpec("GOLD_CBR", "Золото, учётная цена ЦБ РФ", "Золото", "cbr", "GOLD"),
     AssetSpec("GLDRUB_TOM", "Золото, биржевой (руб./г)", "Золото", "iss", "GOLD"),
-    AssetSpec("RUONIA", "Индекс денежного рынка (накопленная RUONIA)", "Денежный рынок", "cbr", "LQDT"),
+    AssetSpec("RUONIA", "Индикатор денежного рынка (накопленная RUONIA)", "Денежный рынок", "cbr", "LQDT"),
 ]}
 
 CHAIN_SWITCH = {"CORP_CHAIN": ("RUCBITR", "RUCBTRNS", "2018-12-29")}

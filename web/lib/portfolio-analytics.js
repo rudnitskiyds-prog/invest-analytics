@@ -457,7 +457,8 @@ export function overview(book, market, today) {
       income: { target: g.income, actual: passiveMonthAvg, share: g.income ? passiveMonthAvg / g.income : null },
       return: { target: g.ret, actual: irr, share: g.ret && irr != null ? irr / g.ret : null },
     },
-    counts: { assets: open.length, issuers: issuers.size, portfolios: book.portfolios.length },
+    // «Деньги» — такая же строка в таблице активов, поэтому и в счётчике шапки
+    counts: { assets: open.length + (Math.abs(c.cash) > 0.005 || open.length ? 1 : 0), issuers: issuers.size, portfolios: book.portfolios.length },
     netIn: c.netIn, cash: c.cash, warnings,
   };
 }
@@ -641,8 +642,8 @@ function forecastCalc(c, market, months) {
   const open = c.rows.filter((r) => r.open);
   const typeFor = (r) => (r.class === 'bond' ? 'coupon' : r.class === 'share' ? 'dividend' : r.class === 'fund' ? 'fund' : 'other');
   const qtyAt = (key, d) => sum(c.tx.filter((t) => t.key === key && t.date <= d), (t) => (t.type === 'BUY' ? Number(t.qty) : t.type === 'SELL' ? -Number(t.qty) : 0));
-  const pushPay = (r, date, type, amount, status) => { if (inWin(date) && amount > 0) upcoming.push({ date, key: r.key, name: r.name, type, amount, status }); };
-  const pushEv = (r, date, type) => { if (inWin(date)) events.push({ date, key: r.key, name: r.name, type }); };
+  const pushPay = (r, date, type, amount, status) => { if (inWin(date) && amount > 0) upcoming.push({ date, key: r.key, name: r.name, cls: r.class, type, amount, status }); };
+  const pushEv = (r, date, type) => { if (inWin(date)) events.push({ date, key: r.key, name: r.name, cls: r.class, type }); };
   const fromHistory = (r, perUnit) => {
     for (const t of c.tx) {
       if (t.key !== r.key || !INCOME.has(t.type) || t.date <= c.from12) continue;
@@ -670,7 +671,7 @@ function forecastCalc(c, market, months) {
         am.forEach((a, i) => {
           if (!inWin(a.date) || a.value == null) return;
           const final = i === am.length - 1;
-          upcoming.push({ date: a.date, key: r.key, name: r.name, type: 'principal', amount: a.value * r.qty, status: 'declared' });
+          upcoming.push({ date: a.date, key: r.key, name: r.name, type: 'principal', final, amount: a.value * r.qty, status: 'declared' });
           pushEv(r, a.date, final ? 'maturity' : 'principal');
         });
         for (const o of bz.offers || []) pushEv(r, o.date, 'offer');

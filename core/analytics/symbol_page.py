@@ -1,5 +1,5 @@
 """
-Данные и расчёты страницы бумаги для Streamlit (pages/2_Карточка_бумаги.py) — Python-аналог
+Данные и расчёты страницы бумаги на Python — эталон для тестов паритета с
 web/lib/symbol.js + расчётов web/js/page-symbol.js (контракт — web/CONTRACT.md, «Этап 1»).
 
 * load_symbol(secid, years) — загрузка: справочник, свечи, котировки (ISS через core/data/iss.py),
@@ -7,19 +7,21 @@ web/lib/symbol.js + расчётов web/js/page-symbol.js (контракт —
   Каждый ключ грузится независимо: ошибка одного — значение None и текст в errors[ключ].
 * report(data, bench, rf) — все расчёты блоков страницы; формулы — только из core/analytics/metrics.py.
 
-Функции чистые (кэширование — в интерфейсе, st.cache_data), результаты picklable: dict / list / DataFrame /
+Функции чистые, результаты picklable: dict / list / DataFrame /
 Series / MetricsReport. Доли — в долях, кроме полей, названных в % (coupon_percent, комиссии фондов — как в
-источнике). Даты в словарях — строки 'YYYY-MM-DD'. Модуль не импортирует Streamlit.
+источнике). Даты в словарях — строки 'YYYY-MM-DD'.
 """
 from __future__ import annotations
 
 import datetime as dt
+import json
 import math
 from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
 
+from core import config
 from core.analytics import metrics as m
 from core.analytics.ranking import next_weekday
 from core.data import cbr, iss, public_data
@@ -342,6 +344,11 @@ def fund_info(secid: str) -> dict:
     rows = [r for r in data if isinstance(r, dict) and r.get("ticker")] if isinstance(data, list) else []
     if not rows:
         return {"info": None, "market": empty}
+    try:
+        cats = json.loads((config.PUBLIC_DATA_DIR / "fund_categories.json").read_text(encoding="utf-8"))["funds"]
+    except (OSError, ValueError, KeyError):
+        cats = {}
+    rows = [{**r, "asset_class": cats[r["isin"]]} if r.get("isin") in cats else r for r in rows]
     sid = secid.strip().upper()
     info = next((dict(r) for r in rows if str(r["ticker"]).upper() == sid), None)
     traded = [r for r in rows if (r.get("trade_status") is None or r.get("trade_status") == "Торгуется")

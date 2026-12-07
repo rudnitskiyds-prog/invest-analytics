@@ -56,11 +56,11 @@ def test_indices_page_groups_and_cards(demo):
     assert demo.visible_panel() == ["panel-indices"]
     assert page.locator("a[data-nav=indices]").count() == 0, "пункта «Индексы» в верхнем меню больше нет"
     assert page.locator("#nav-sub-btn[aria-current=page]").count() == 1
-    assert page.locator("#nav-screeners a[href='#/screener/indices']").inner_text() == "Индексы"
-    assert page.locator("#nav-screeners a").all_inner_texts() == ["Акции", "Фонды", "Облигации", "Вклады", "Индексы", "НПФ"]
+    assert page.locator("#nav-screeners a[href='#/screener/indices']").inner_text() == "Индексы и индикаторы"
+    assert page.locator("#nav-screeners a").all_inner_texts() == ["Акции", "Фонды", "Облигации", "Вклады", "Индексы и индикаторы", "НПФ"]
     tabs = page.evaluate("() => [...document.querySelectorAll('#indices-root .scr-tab')].map((a) => [a.textContent, a.getAttribute('aria-current')])")
-    assert tabs == [["Акции", None], ["Фонды", None], ["Облигации", None], ["Вклады", None], ["Индексы", "page"], ["НПФ", None]], tabs
-    assert page.locator("#indices-root h2").inner_text() == "Индексы"
+    assert tabs == [["Акции", None], ["Фонды", None], ["Облигации", None], ["Вклады", None], ["Индексы и индикаторы", "page"], ["НПФ", None]], tabs
+    assert page.locator("#indices-root h2").inner_text() == "Индексы и индикаторы"
     assert INDICES["as_of"][:4] in page.locator("#indices-root .idx-meta").inner_text() or "Данные на" in page.locator("#indices-root .idx-meta").inner_text()
     groups = page.evaluate("() => [...document.querySelectorAll('#indices-root .idx-group')].map((g) => g.getAttribute('aria-label'))")
     assert len(groups) >= 4, groups
@@ -130,7 +130,7 @@ def test_indices_empty_state_when_file_missing(demo):
     page = _open(demo, "#/screener/indices")
     page.wait_for_selector("#indices-root .notice", timeout=TIMEOUT)
     assert page.locator("#indices-root .idx-card").count() == 0
-    assert "Данных по индексам пока нет" in page.locator("#indices-root").inner_text()
+    assert "Данных по индексам и индикаторам пока нет" in page.locator("#indices-root").inner_text()
     assert not [e for e in demo.errors if e.startswith("pageerror")], demo.errors
     demo.check_clean(allow=(r"404.*indices\.json",))
 

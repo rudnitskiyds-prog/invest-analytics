@@ -112,7 +112,7 @@ test('Фонд: Сбербанк (резервы, состав) на после�
   near(v.kpi.deltaPct, 2.4091274858093925);
   near(v.kpi.top5Share, 27.28900611608291);
   assert.equal(v.kpi.nPositions, 251); assert.equal(v.kpi.nRows, 251);
-  assert.equal(v.pos[0].name, '26247RMFS'); near(v.pos[0].value, 48592156264.79);
+  assert.equal(v.pos[0].name, 'ОФЗ 26247'); near(v.pos[0].value, 48592156264.79);
   const s = npf.fundView(ix, { fi, kind: 0, src: 'struct' });
   assert.equal(s.dates.length, 87); assert.equal(s.date, '2026-10-31'); near(s.kpi.ofz, 58.98);
 });

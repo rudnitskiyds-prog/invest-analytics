@@ -122,7 +122,8 @@ function stocks(stats, shares, fund) {
       sector: t && t.sector ? SECTOR_LABELS[t.sector] || t.sector : null,
       ...risk(st.get(secid)),
       pe: num(f.pe), pb: num(f.pb), ev_ebitda: num(f.ev_ebitda),
-      roe: pct(f.roe), dividend_yield: pct(f.dividend_yield_ttm),
+      // при отрицательном капитале ROE не имеет смысла
+      roe: num(f.pb) < 0 ? null : pct(f.roe), dividend_yield: pct(f.dividend_yield_ttm),
     };
   });
 }
@@ -176,7 +177,14 @@ export function normUk(name) {
   return UK_ALIAS[s.toLowerCase()] || s;
 }
 
-function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
+const CLASS_ALIAS = {
+  'Фонд рыночных финансовых инструментов': null, 'Недвижимости': 'Недвижимость', 'Рентный': 'Недвижимость',
+  'Смешанных инвестиций': 'Смешанные', 'Все активы': 'Смешанные', 'Акций': 'Акции', 'Товары': 'Драгметаллы',
+};
+const fundClass = (v) => (v in CLASS_ALIAS ? CLASS_ALIAS[v] : v || null);
+
+function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav, catf) {
+  const cats = (catf && catf.funds) || {}; // класс активов по рэнкингу фондов (public/data/fund_categories.json)
   const un = (uknav && uknav.funds) || {}; // стоимость пая и СЧА с сайтов УК: СЧА и коэффициенты для ПИФ без биржевых данных
   // особые фонды (заблокированные активы, бывшие ОПИФ/БПИФ с иностранными активами) — по номеру правил ДУ
   const flags = (flagsf && flagsf.by_rules) || {};
@@ -214,7 +222,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
       // название фонда — как в витрине ЦБ (если фонд там есть), иначе из T-Invest / RusETFs
       secid, name: (c && c.name) || (t && t.name) || r.name || (st.get(secid) || {}).name || secid, ...logo(t),
       bench_doc: benchText(c),
-      issuer: normUk(r.issuer || (c && c.uk)), asset_class: r.asset_class || null,
+      issuer: normUk(r.issuer || (c && c.uk)), asset_class: cats[isin] || fundClass(r.asset_class),
       isin, special: special(c), fund_type: (c && c.type) || 'Биржевой', ret_1m: c ? num(c.ret_1m) : null, ret_3m: c ? num(c.ret_3m) : null, ret_6m_cbr: c ? num(c.ret_6m) : null, ret_12m: c ? num(c.ret_12m) : null,
       strategy: b && CATEGORY[b.category] ? CATEGORY[b.category]
         : cbrCategory(c) || (r.active_management === true ? 'Активный' : r.active_management === false ? 'Пассивный'
@@ -232,7 +240,7 @@ function funds(stats, etfs, rus, trk, bench, cbr, aumf, zpif, flagsf, uknav) {
     if (!c || c.status !== 'Сформирован' || (c.isin && seen.has(c.isin))) continue;
     rows.push({
       secid: c.isin || `ПДУ ${c.rules_no}`, isin: c.isin, name: c.name || c.isin, no_quotes: true, bench_doc: benchText(c),
-      issuer: normUk(c.uk), asset_class: c.category || null, special: special(c), fund_type: c.type, strategy: cbrCategory(c),
+      issuer: normUk(c.uk), asset_class: cats[c.isin] || fundClass(c.category), special: special(c), fund_type: c.type, strategy: cbrCategory(c),
       commission: pct(c.fee_total_pct), aum_rub: positive((un[c.isin] || {}).aum_rub), td_1y: null, te_1y: null,
       ret_1m: num(c.ret_1m), ret_3m: num(c.ret_3m), ret_6m_cbr: num(c.ret_6m), ret_12m: num(c.ret_12m),
       // торгуемые на бирже ПИФ без рейтинга: коэффициенты по ценам ISS от 12 мес. (zpif_stats.json), без score
@@ -268,9 +276,9 @@ export async function loadScreener(kind, { base, fetchImpl } = {}) {
     return { updated: (f && f.updated) || null, source: 'ISS MOEX', columns, rows: bonds(f) };
   }
   const names = kind === 'stocks' ? ['symbol_stats', 'tinvest_shares', 'fundamentals']
-    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks', 'cbr_funds', 'fund_aum', 'zpif_stats', 'fund_flags', 'uk_nav'];
-  const [stats, a, b, c, d, e, g, z, fl, un] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
-  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d, e, g, z, fl, un);
+    : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks', 'cbr_funds', 'fund_aum', 'zpif_stats', 'fund_flags', 'uk_nav', 'fund_categories'];
+  const [stats, a, b, c, d, e, g, z, fl, un, cat] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
+  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d, e, g, z, fl, un, cat);
   const source = kind === 'stocks' ? 'ISS MOEX (расчёт FinServ), T-Invest API'
     : 'ISS MOEX (расчёт FinServ), Банк России (витрина ПИФ), сайты управляющих компаний, RusETFs (rusetfs.com), T-Invest API';
   const updated = (stats && stats.updated) || (a && a.updated) || null;

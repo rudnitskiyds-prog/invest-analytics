@@ -56,7 +56,7 @@
 .idx-repeat ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .idx-fund { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); text-decoration: none; font-size: 13px; }
 .idx-fund:hover b { color: var(--brand-strong); }
-.idx-fund span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idx-fund span { min-width: 0; overflow-wrap: anywhere; }
 
 /* главная: полоса «Индексы рынка» */
 .idx-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 14px; list-style: none; margin: 0; padding: 0; overflow-x: auto; scroll-snap-type: x proximity; padding: 6px 2px 8px; margin: -6px -2px -8px; }

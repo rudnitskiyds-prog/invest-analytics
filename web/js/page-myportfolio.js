@@ -303,7 +303,8 @@ function render(root, my, state, example, msg) {
       try { np = A.holdings(ctx.book, market, ctx.today).filter((r) => r.noPrice).length; } catch { /* без пометки */ }
       try { fc = A.incomeForecast(ctx.book, market, ctx.today, 12); } catch { /* без прогноза */ }
       updateFacts(ov, chosen, example, np, fc);
-      if (needsMarket) return Promise.resolve().then(() => RENDER[tab](ctx)).then(showTab, fail);
+      // «Операции» рисуются сразу, а после загрузки котировок — ещё раз, уже с названиями бумаг вместо тикеров
+      if (needsMarket || tab === "ops") return Promise.resolve().then(() => RENDER[tab](ctx)).then(showTab, fail);
       return null;
     }, (e) => {
       if (my !== token) return;

@@ -1,4 +1,4 @@
-// Портфели #/portfolios/lazy (листинг) и #/portfolio/{slug} — перенос pages/8_Портфели.py.
+// Портфели #/portfolios/lazy (листинг) и #/portfolio/{slug}.
 // Все числа — готовые из public/data/portfolios.json (сборщик); здесь только отбор и форматирование.
 
 import { distinctColors, heatStyle, lineChart, renderChart, themeColors } from "./charts.js";

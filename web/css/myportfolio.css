@@ -252,16 +252,18 @@ input[type="file"] { font: inherit; font-size: 13px; max-width: 100%; }
 .my-footnote { font-size: 12px; margin-top: 8px; }
 .seg-btn:disabled { cursor: not-allowed; opacity: .55; }
 
-/* Единый уровень плашек и элементов управления: карточки в ряду одной высоты, кнопки по 44 px */
-.my-grid-main, .my-grid-2, .my-grid-3 { align-items: stretch; }
-#panel-my .seg { align-items: stretch; }
-#panel-my .seg-btn { min-height: 44px; }
-#panel-my .btn-link { min-height: 44px; display: inline-flex; align-items: center; }
-#panel-my .pick { min-height: 44px; }
-/* заголовки плашек на одном уровне (со ссылкой справа и без неё); пять показателей Обзора — равные колонки */
-.my-card-head { min-height: 44px; align-items: center; }
-.my-kpis { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }   /* карточки занимают всю строку при любом их числе */
-@media (max-width: 700px) { .my-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-#panel-my summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
-#panel-my .kpis { grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); }
-@media (max-width: 700px) { #panel-my .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* большая диаграмма: отступ от переключателя, легенда не разъезжается на всю ширину */
+.my-donut-lg { margin-top: 20px; grid-template-columns: 240px minmax(0, 460px); justify-content: center; column-gap: 40px; }
+@media (max-width: 700px) { .my-donut-lg { grid-template-columns: minmax(0, 1fr); } }
+
+/* Подравнять низ там, где не хватает совсем немного: колонка рядом с «Динамикой» и карточки с почти полным списком.
+   ponytail: «почти полный» = от 5 строк, высоты CSS сравнить не может; пустые и короткие карточки не растягиваются. */
+.my-grid-main > .card, .my-grid-main > .my-col:has(.my-events li:nth-child(5)), .my-grid-2 > .card:has(li:nth-child(5)), .my-grid-3 > .card:has(li:nth-child(5)) { align-self: stretch; }
+
+/* строки событий одной высоты (с суммой и без) — даты в соседних колонках на одном уровне */
+.my-events li { min-height: 56px; box-sizing: border-box; }
+
+/* узкая карточка структуры: кольцо поменьше, чтобы названия классов не обрезались */
+.my-col .my-donut-wrap { grid-template-columns: 130px minmax(0, 1fr); gap: 12px; }
+.my-col .my-donut { height: 130px; }
+@media (max-width: 700px) { .my-col .my-donut-wrap { grid-template-columns: minmax(0, 1fr); } }

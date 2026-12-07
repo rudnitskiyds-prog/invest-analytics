@@ -1,4 +1,4 @@
-// «Ребалансировки» (перенос pages/6_Ребалансировки.py; web/CONTRACT.md, раздел B). Контейнер #rebalance-root.
+// «Ребалансировки» (web/CONTRACT.md, раздел B). Контейнер #rebalance-root.
 // Расчёты — web/lib/rebalance.js (schedule, driftReport, rebalanceOrders, toIcs) и ledger.js/quotes.js.
 
 import { fact, registerFacts } from "./assistant.js";

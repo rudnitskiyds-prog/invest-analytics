@@ -24,7 +24,7 @@ export const ROUTES = [
   { re: /^\/my\/rebalance$/, page: "rebalance", panel: "rebalance", nav: "my", title: "Ребалансировки" },
   { re: /^\/screener\/deposits$/, page: "deposits", panel: "deposits", nav: "screener", title: "Вклады" },
   { re: /^\/screener\/indices$/, page: "indices", panel: "indices", nav: "screener", title: "Скринеры" },
-  { re: /^\/indices$/, redirect: "/screener/indices", page: "indices", panel: "indices", nav: "screener", title: "Индексы" },
+  { re: /^\/indices$/, redirect: "/screener/indices", page: "indices", panel: "indices", nav: "screener", title: "Индексы и индикаторы" },
   { re: /^\/npf(?:\/([a-z]+))?(?:\/([^/]+))?$/, page: "npf", panel: "npf", nav: "screener", title: "НПФ" },
   { re: /^\/portfolios\/lazy$/, page: "portfolios", panel: "portfolios", nav: "portfolios", title: "Портфели" },
   { re: /^\/blog(?:\/([^/]+))?$/, page: "blog", panel: "blog", nav: "blog", title: (m) => (m[1] ? "Статья" : "Блог") },

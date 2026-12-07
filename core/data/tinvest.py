@@ -3,7 +3,7 @@
 
 Используется сборщиком scripts/collect_data.py для данных, которых нет в ISS Мосбиржи:
 дивиденды, фундаментальные показатели (мультипликаторы), комиссии фондов, сектор акций.
-Приложение (Streamlit) T-Invest напрямую не вызывает — читает файлы сборщика
+Сайт T-Invest напрямую не вызывает — читает файлы сборщика
 в public/data/ (см. core/data/public_data.py).
 
 Протокол: REST-шлюз gRPC, POST {base}/tinkoff.public.invest.api.contract.v1.<Service>/<Method>,

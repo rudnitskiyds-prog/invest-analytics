@@ -566,7 +566,7 @@ function freedomCard(result, editable) {
     h("p", { class: "hint" }, message),
     h("dl", { class: "budget-pairs" },
       h("div", {}, h("dt", {}, snapshot ? `Чистые активы на ${fmtDate(snapshot.date)}` : "Чистые активы"), h("dd", {}, snapshot ? money(netAssets(snapshot)) : "—")),
-      h("div", {}, h("dt", {}, `Расходы ${fmtMonth(first)} — ${fmtDate(end)}`), h("dd", {}, money(yearExpenses))),
+      h("div", {}, h("dt", {}, `Расходы ${fmtMonth(first)} — ${fmtMonth(end)}`), h("dd", {}, money(yearExpenses))),
       rentalAdjustment ? h("div", {}, h("dt", {}, "Поправка на своё жильё за год"), h("dd", {}, money(rentalAdjustment))) : null),
     h("p", { class: "hint" }, "Чистые активы ÷ годовые расходы с учётом поправки на аренду, если она указана. Значение показывает, сколько годовых расходов покрывает капитал."),
     h("div", { class: "toolbar" }, editable ? btn("Отчёт о средствах", () => snapshotDialog(null)) : null,

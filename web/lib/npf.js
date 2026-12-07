@@ -129,7 +129,10 @@ export const reconFlag = (diff, threshold = RECON_THRESHOLD) => (fin(diff) ? { d
 // ---------------------------------------------------------------- индекс
 const push = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(v); };
 /** Индексы по (фонд, вид, месяц/дата). Дальше все функции принимают ix первым аргументом. */
+/** Госрегномер ОФЗ по названию «ОФЗ 26247» — чтобы поиск по нему продолжал работать. */
+const regNo = (name) => String(name).replace(/^ОФЗ (\d{5})$/, '$1RMFS');
 export function buildIndex(db) {
+  if (db.names) db.names = db.names.map((n) => String(n).replace(/^(\d{5})RMFS\d?$/, 'ОФЗ $1')); // госрегномер ОФЗ вместо названия
   const compBy = new Map(), structBy = new Map(), compM = new Map(), structM = new Map();
   db.comp.forEach((c) => { push(compBy, c.f + '|' + c.k, c); compM.set(c.f + '|' + c.k + '|' + c.d.slice(0, 7), c); });
   const struct = db.struct.map((s) => {
@@ -465,7 +468,7 @@ export function fundVolumeSeries(ix, view, { metric = 'aum' } = {}) {
 export function fundHoldings(ix, view, { q = '', cat = '', sort = 'desc' } = {}) {
   if (!view.rows) return { list: [], total: 0, sum: 0 };
   const gk = (r) => (view.grp === 'sector' ? r.sec : r.cls), ql = q.toLowerCase();
-  const list = view.rows.filter((r) => (cat === '' || gk(r) === +cat) && (!ql || (r.name + ' ' + r.isin + ' ' + r.issuer).toLowerCase().includes(ql)));
+  const list = view.rows.filter((r) => (cat === '' || gk(r) === +cat) && (!ql || (r.name + ' ' + regNo(r.name) + ' ' + r.isin + ' ' + r.issuer).toLowerCase().includes(ql)));
   list.sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name, 'ru') : sort === 'asc' ? a.value - b.value : b.value - a.value));
   return { list, total: view.rows.length, sum: list.reduce((a, r) => a + r.value, 0) };
 }
@@ -618,13 +621,13 @@ export function securitiesOverview(ix, { kind = 0, month = null, q = '' } = {}) 
   let gl = [...gi.values()], il = [...ii.values()];
   if (ql) {
     gl = gl.filter((g) => (db.groups[g.id] || '').toLowerCase().includes(ql));
-    il = il.filter((x) => (db.names[x.it[0]] + ' ' + db.isins[x.it[1]] + ' ' + db.issuers[x.it[2]]).toLowerCase().includes(ql));
+    il = il.filter((x) => (db.names[x.it[0]] + ' ' + regNo(db.names[x.it[0]]) + ' ' + db.isins[x.it[1]] + ' ' + db.issuers[x.it[2]]).toLowerCase().includes(ql));
   } else il = il.filter((x) => ![9, 13, 10, 8].includes(x.it[3]));
   gl.sort((a, b) => b.value - a.value); il.sort((a, b) => b.value - a.value);
   let historical = [];
   if (ql && !gl.length && !il.length) {
     const hs = new Map();
-    INST.forEach((it) => { if ((db.names[it[0]] + ' ' + db.isins[it[1]] + ' ' + db.issuers[it[2]]).toLowerCase().includes(ql)) hs.set(instKey(ix, it), it); });
+    INST.forEach((it) => { if ((db.names[it[0]] + ' ' + regNo(db.names[it[0]]) + ' ' + db.isins[it[1]] + ' ' + db.issuers[it[2]]).toLowerCase().includes(ql)) hs.set(instKey(ix, it), it); });
     historical = [...hs.entries()].slice(0, 40).map(([key, it]) => ({ key, it }));
   }
   const inst = (x) => ({ key: x.key, it: x.it, name: db.names[x.it[0]], isin: db.isins[x.it[1]], issuer: db.issuers[x.it[2]], cls: x.it[3], sec: x.it[4], g: x.it[5], value: x.value, nFunds: x.f.size });
@@ -698,7 +701,7 @@ export function searchGlobal(ix, q) {
   for (const it of ix.INST) {
     if (out.insts.length >= 8) break;
     const isin = db.isins[it[1]], nm = db.names[it[0]];
-    if ((isin && isin.toLowerCase().includes(q)) || nm.toLowerCase().includes(q)) {
+    if ((isin && isin.toLowerCase().includes(q)) || `${nm} ${regNo(nm)}`.toLowerCase().includes(q)) {
       const key = instKey(ix, it);
       if (!seen.has(key)) { seen.add(key); out.insts.push({ it, key, name: nm, isin, cls: it[3] }); }
     }
