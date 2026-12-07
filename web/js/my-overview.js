@@ -7,7 +7,7 @@ import { h, notice, put } from "./dom.js";
 import { fmtDate, fmtNum, fmtPct, fmtRub } from "./format.js";
 import { hint } from "./glossary.js";
 import {
-  BOND_NOTE, EVENT_LABELS, MONTHS_SHORT, assetCell, incompleteNote, noPriceCount, card, donut, empty, isNum, kpi, monthStrip, moverList, pp, ring, safe,
+  BOND_NOTE, MONTHS_SHORT, eventLabel, assetCell, incompleteNote, noPriceCount, card, donut, empty, isNum, kpi, monthStrip, moverList, pp, ring, safe,
   seg, shareLegend, signCls, signPct, signRub, stackBars, whenIn,
 } from "./my-common.js";
 
@@ -156,7 +156,7 @@ export function eventList(list, today) {
     const n = days(e.date);
     return h("li", {},
       h("span", { class: "my-ev-date", "aria-hidden": "true" }, h("b", {}, dd), h("span", {}, MONTHS_SHORT[Number(m) - 1])),
-      h("span", { class: "my-ev-main" }, h("b", {}, EVENT_LABELS[e.type] || e.type), h("span", { class: "muted" }, ` ${e.name || e.key}`),
+      h("span", { class: "my-ev-main" }, h("b", {}, eventLabel(e)), h("span", { class: "muted" }, ` ${e.name || e.key}`),
         h("span", { class: "sr-only" }, `, ${fmtDate(e.date)}`)),
       h("span", { class: "my-ev-side" }, isNum(e.amount) ? h("b", {}, fmtRub(e.amount)) : null,
         h("span", { class: "muted" }, e.status === "declared" ? "объявлено" : e.status === "forecast" ? "прогноз" : n === 0 ? "сегодня" : `через ${fmtNum(n)} дн.`)));

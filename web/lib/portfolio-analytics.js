@@ -641,8 +641,8 @@ function forecastCalc(c, market, months) {
   const open = c.rows.filter((r) => r.open);
   const typeFor = (r) => (r.class === 'bond' ? 'coupon' : r.class === 'share' ? 'dividend' : r.class === 'fund' ? 'fund' : 'other');
   const qtyAt = (key, d) => sum(c.tx.filter((t) => t.key === key && t.date <= d), (t) => (t.type === 'BUY' ? Number(t.qty) : t.type === 'SELL' ? -Number(t.qty) : 0));
-  const pushPay = (r, date, type, amount, status) => { if (inWin(date) && amount > 0) upcoming.push({ date, key: r.key, name: r.name, type, amount, status }); };
-  const pushEv = (r, date, type) => { if (inWin(date)) events.push({ date, key: r.key, name: r.name, type }); };
+  const pushPay = (r, date, type, amount, status) => { if (inWin(date) && amount > 0) upcoming.push({ date, key: r.key, name: r.name, cls: r.class, type, amount, status }); };
+  const pushEv = (r, date, type) => { if (inWin(date)) events.push({ date, key: r.key, name: r.name, cls: r.class, type }); };
   const fromHistory = (r, perUnit) => {
     for (const t of c.tx) {
       if (t.key !== r.key || !INCOME.has(t.type) || t.date <= c.from12) continue;

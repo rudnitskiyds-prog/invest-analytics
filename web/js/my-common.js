@@ -29,10 +29,13 @@ export const ASSET_TX_LABELS = { BUY: "Вложение", SELL: "Изъятие"
 export const txLabel = (t) => (t.asset_id != null && ASSET_TX_LABELS[t.type]) || TX_LABELS[t.type] || engine.ledger?.TX_TYPES?.[t.type] || t.type;
 
 export const EVENT_LABELS = {
-  last_buy: "Последний день покупки", record: "Фиксация реестра", payment: "Выплата дивидендов", coupon: "Купон",
+  last_buy: "Последний день покупки", record: "Фиксация реестра", payment: "Выплата дохода", coupon: "Купон",
   maturity: "Погашение", principal: "Частичное погашение", offer: "Оферта", dividend: "Дивиденды", fund: "Выплата фонда", other: "Доход",
   DIVIDEND: "Дивиденды", COUPON: "Купон", INCOME: "Доход", income: "Доход",
 };
+/** Выплата без своего типа (payment, other) называется по классу актива: вклад — проценты, недвижимость — аренда. */
+const PAYMENT_BY_CLASS = { share: "Дивиденды", bond: "Купон", fund: "Выплата фонда", deposit: "Проценты по вкладу", real_estate: "Аренда", loan: "Проценты по займу" };
+export const eventLabel = (e) => ((e.type === "payment" || e.type === "other") && PAYMENT_BY_CLASS[e.cls]) || EVENT_LABELS[e.type] || e.type;
 /** Подписи классов активов (коды из portfolio-analytics: share, bond, fund, cash, deposit, …). */
 const CLASS_FALLBACK = {
   share: "Акции", bond: "Облигации", fund: "Фонды", cash: "Деньги", deposit: "Вклады", npf: "НПФ", real_estate: "Недвижимость",
