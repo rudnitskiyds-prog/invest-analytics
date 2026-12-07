@@ -17,6 +17,7 @@ import { riskFree } from "./riskfree.js";
 import { getSeries } from "./source.js";
 import { hint } from "./glossary.js";
 import { renderTracking } from "./funds-td.js";
+import { compositionBlock } from "./index-composition.js";
 import * as S from "./state.js";
 import * as backtest from "./tab-backtest.js";
 
@@ -300,6 +301,7 @@ function render() {
   $("#sym-lead").textContent = "";
   $("#sym-badge").replaceChildren(assetBadge(t, 48));
   document.title = `${t} — FinServ`;
+  const comp = compositionBlock(t); // статические данные: нужен и без ISS, и в демо
 
   if (S.isDemo()) {
     put(root, h("div", { class: "notice notice-info", role: "status" },
@@ -307,33 +309,34 @@ function render() {
         "Ей нужны дневные свечи, текущие котировки и справочник бумаги, а в демо-режиме есть только месячные ряды индексов."),
       h("p", {}, h("a", { href: S.liveHref(), class: "notice-link" }, `Открыть ${t} на живых данных`), " · ",
         h("a", { href: href("/tools/metrics"), class: "notice-link" }, "Коэффициенты индексов в демо"))));
+    if (comp) root.append(comp);
     return;
   }
-  if (!/^[A-Z0-9][A-Z0-9_.-]{0,31}$/.test(t)) {
+  if (!/^[A-Z0-9][A-Z0-9_.+-]{0,31}$/.test(t)) {
     put(root, notice("error", `«${t}» не похоже на тикер Мосбиржи. Воспользуйтесь поиском в шапке.`));
     return;
   }
   if (/^RU[0-9A-Z]{10}$/.test(t) && engine.ok) {
     // ПИФ без биржевых торгов (ISIN из витрины ЦБ) — отдельная карточка без ISS; тикер вида ISIN есть и у облигаций
     put(root, skeleton(4));
-    renderCbrFund(root, t, my).then((ok) => { if (!ok && my === gen) renderIss(root, t, my); })
+    renderCbrFund(root, t, my).then((ok) => { if (!ok && my === gen) renderIss(root, t, my, null); })
       .catch((e) => { if (my === gen) put(root, notice("warn", humanize(e))); });
     return;
   }
-  renderIss(root, t, my);
+  renderIss(root, t, my, comp);
 }
 
 /** Обычная карточка бумаги по данным ISS (в том числе облигации с тикером-ISIN). */
-function renderIss(root, t, my) {
+function renderIss(root, t, my, comp) {
   if (!engine.ok && !engine.error) {
     // модули lib ещё грузятся — main.js вызовет onShow повторно, когда они будут готовы
-    put(root, skeleton(4));
+    put(root, skeleton(4), comp);
     return;
   }
   try {
     requireSymbol();
   } catch (e) {
-    put(root, notice("error", e.message), h("p", {}, h("a", { href: href("/tools/metrics") }, `Коэффициенты ${t} в инструменте «Коэффициенты бумаги»`)));
+    put(root, notice("error", e.message), h("p", {}, h("a", { href: href("/tools/metrics") }, `Коэффициенты ${t} в инструменте «Коэффициенты бумаги»`)), comp);
     return;
   }
 
@@ -341,6 +344,7 @@ function renderIss(root, t, my) {
   const toolbar = h("div", { class: "sym-toolbar card" });
   const blocks = h("div", { class: "sym-blocks" });
   put(root, head, toolbar, blocks);
+  if (comp) blocks.append(comp); // виден сразу, даже пока ISS не ответил
 
   // запросы — сразу и параллельно; блоки ждут только то, что им нужно
   const pInfo = infoOf(t);
@@ -376,7 +380,7 @@ function renderIss(root, t, my) {
     const benchKey = (route.query.get("b") || fund?.bm?.key || info?.benchmark || engine.symbol?.DEFAULT_BENCHMARKS?.[cls] || "MCFTR").toUpperCase();
     const cmp = (route.query.get("cmp") || "").toUpperCase();
     renderToolbar(toolbar, t, benchKey, cmp);
-    buildBlocks(blocks, { t, info, cls, benchKey, cmp, fund });
+    buildBlocks(blocks, { t, info, cls, benchKey, cmp, fund, comp });
   });
 }
 
@@ -567,6 +571,9 @@ function buildBlocks(root, ctx) {
     put(body, ...notes, h("div", { class: "chart-head" }, perGroup, modeGroup), caption, box);
     draw();
   });
+
+  // Состав индекса — после графика; по ссылке «Состав» (?s=comp) остаётся первым
+  if (ctx.comp && route.query.get("s") !== "comp") root.append(ctx.comp);
 
   // Доходность по периодам
   block(root, { id: "periods", title: "Доходность по периодам" }, async (body, live, setSub) => {
