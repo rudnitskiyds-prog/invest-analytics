@@ -621,13 +621,13 @@ export function securitiesOverview(ix, { kind = 0, month = null, q = '' } = {}) 
   let gl = [...gi.values()], il = [...ii.values()];
   if (ql) {
     gl = gl.filter((g) => (db.groups[g.id] || '').toLowerCase().includes(ql));
-    il = il.filter((x) => (db.names[x.it[0]] + ' ' + db.isins[x.it[1]] + ' ' + db.issuers[x.it[2]]).toLowerCase().includes(ql));
+    il = il.filter((x) => (db.names[x.it[0]] + ' ' + regNo(db.names[x.it[0]]) + ' ' + db.isins[x.it[1]] + ' ' + db.issuers[x.it[2]]).toLowerCase().includes(ql));
   } else il = il.filter((x) => ![9, 13, 10, 8].includes(x.it[3]));
   gl.sort((a, b) => b.value - a.value); il.sort((a, b) => b.value - a.value);
   let historical = [];
   if (ql && !gl.length && !il.length) {
     const hs = new Map();
-    INST.forEach((it) => { if ((db.names[it[0]] + ' ' + db.isins[it[1]] + ' ' + db.issuers[it[2]]).toLowerCase().includes(ql)) hs.set(instKey(ix, it), it); });
+    INST.forEach((it) => { if ((db.names[it[0]] + ' ' + regNo(db.names[it[0]]) + ' ' + db.isins[it[1]] + ' ' + db.issuers[it[2]]).toLowerCase().includes(ql)) hs.set(instKey(ix, it), it); });
     historical = [...hs.entries()].slice(0, 40).map(([key, it]) => ({ key, it }));
   }
   const inst = (x) => ({ key: x.key, it: x.it, name: db.names[x.it[0]], isin: db.isins[x.it[1]], issuer: db.issuers[x.it[2]], cls: x.it[3], sec: x.it[4], g: x.it[5], value: x.value, nFunds: x.f.size });
