@@ -515,6 +515,11 @@ export async function loadCoupons(secid, { fetchImpl } = {}) {
  * (нет записи фонда или класса — по всем торгуемым): min, p25, median, p75, max (линейная интерполяция, как numpy),
  * n, classMedian (= median), marketMedian — медиана по всем торгуемым фондам. Комиссии — в % годовых, как commission_pct.
  */
+/** Фонд «с выплатой дохода» по RusETFs: без сумм выплат доходность по цене занижена. */
+export async function paysIncome(secid, opts) {
+  return (await loadFundInfo(secid, opts)).info?.dividend_policy === 'Выплачивает';
+}
+
 export async function loadFundInfo(secid, { base, fetchImpl } = {}) {
   const empty = { min: null, p25: null, median: null, p75: null, max: null, n: 0, classMedian: null, marketMedian: null };
   let json;

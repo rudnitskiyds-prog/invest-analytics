@@ -509,11 +509,11 @@ def test_collector_tinvest_happy_path(collector):
     assert [r["ticker"] for r in sh["data"]] == sorted(r["ticker"] for r in sh["data"])
     assert len(_read(out, "tinvest_etfs")["data"]) == 60
     dv = _read(out, "dividends")["data"]
-    assert len(dv) == 160 and [r["record_date"] for r in dv["T000"]] == ["2022-06-10", "2024-01-12", "2025-07-18"]
+    assert len(dv) == 220 and "F000" in dv and [r["record_date"] for r in dv["T000"]] == ["2022-06-10", "2024-01-12", "2025-07-18"]
     # один клиент на прогон, Shares запрашивается один раз
     assert len(collector["sessions"]) == 1
     methods = [c["method"].split("/")[-1] for c in collector["sessions"][0].calls]
-    assert methods.count("Shares") == 1 and methods.count("GetDividends") == 160
+    assert methods.count("Shares") == 1 and methods.count("GetDividends") == 220
     assert methods.count("GetAssetFundamentals") == 1           # 80 активов -> 1 пачка
     # токен не попал ни в один файл
     for f in out.iterdir():

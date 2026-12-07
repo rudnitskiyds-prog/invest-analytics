@@ -618,7 +618,7 @@ export function profitBreakdown(book, market, today) {
  * * Акции и фонды с записями в dividends.json: объявленные выплаты (declared; количество — на дату last_buy, если она уже
  *   прошла, иначе текущее; дата — payment_date, иначе record_date + 25 дн.), иначе прогноз — выплаты за последние 12 мес.
  *   со сдвигом на год (forecast), кроме попадающих в ±60 дн. от объявленной. events: last_buy, record, payment.
- * * Бумаги без dividends.json (в т. ч. фонды с выплатами) — по своим операциям DIVIDEND/COUPON за 12 мес.: сумма на бумагу ×
+ * * Бумаги без свежих записей в dividends.json — по своим операциям DIVIDEND/COUPON за 12 мес.: сумма на бумагу ×
  *   текущее количество, со сдвигом на год (forecast).
  * * Нерыночные активы — операции INCOME (и DIVIDEND/COUPON) за 12 мес. со сдвигом на год, если актив не закрыт (forecast).
  * byMonth: {month, amount, coupons, dividends, funds, other, principal}; byType: {coupons, dividends, funds, other, principal};
@@ -678,6 +678,7 @@ function forecastCalc(c, market, months) {
       }
       const divs = (market?.dividends?.[r.secid] || []).filter((d) => !d.cancelled && (d.currency || 'RUB') === 'RUB');
       if (divs.length) {
+        const before = upcoming.length;
         const payDate = (d) => d.paymentDate || addDays(d.recordDate, 25);
         const declared = [];
         for (const d of divs) {
@@ -699,7 +700,7 @@ function forecastCalc(c, market, months) {
           pushPay(r, proj, typeFor(r), d.value * r.qty, 'forecast');
           pushEv(r, proj, 'payment');
         }
-        continue;
+        if (upcoming.length > before) continue;   // записи есть, но устарели — прогноз по своим операциям
       }
       fromHistory(r, true);
     } else {

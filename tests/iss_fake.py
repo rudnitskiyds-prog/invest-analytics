@@ -40,7 +40,8 @@ SECURITIES["GOLD"] = {**SECURITIES["LQDT"], "name": "БПИФ «Золото»",
                       "isin": None, "p0": 2.0, "sigma": 0.012}
 INDEX_ONLY = {"MCFTR": (3000.0, 0.0005), "RGBITR": (400.0, 0.0003), "RUCBTRNS": (150.0, 0.0003),
               "MEBCTR": (2000.0, 0.0004), "IRDIVTR": (5000.0, 0.0005), "RUCBITR": (300.0, 0.0003),
-              "RUGBITR10Y": (500.0, 0.0002)}      # «Постоянный портфель (Браун)» в сравнении со стратегиями («Мой портфель»)
+              "RUGBITR10Y": (500.0, 0.0002),
+              "RUSFARIND": (100.0, 0.0005)}      # «Постоянный портфель (Браун)» в сравнении со стратегиями («Мой портфель»)
 for _k, (_p0, _mu) in INDEX_ONLY.items():
     SECURITIES[_k] = {"cls": "index", "engine": "stock", "market": "index", "board": "SNDX", "start": "2013-01-08",
                       "p0": _p0, "mu": _mu, "sigma": 0.01, "name": f"Индекс {_k}", "short": _k, "isin": None,
@@ -286,6 +287,8 @@ def respond(url: str):
     m = re.fullmatch(r"/iss/securities/([^/]+)/dividends\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, {"dividends": block(["secid", "registryclosedate", "value", "currencyid"], [])}
+    if re.fullmatch(r"/iss/statistics/engines/stock/splits(/[^/]+)?\.json", path):   # дроблений у синтетики нет
+        return 200, {"splits": block(["tradedate", "secid", "before", "after"], [])}
     m = re.fullmatch(r"/iss/statistics/engines/stock/markets/bonds/bondization/([^/]+)\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, _bondization(m.group(1), q)

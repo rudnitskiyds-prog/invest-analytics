@@ -2,7 +2,7 @@
 import { CBR_FILES, CHAIN_SWITCH, INDEX_KEYS, ISS_BASE, ISS_PARALLEL, block, candleBoardRanges, fetchBoards,
   fetchHistoryPages, getCached, isoDate, mapLimit, qs, sliceSeries } from './data.js';
 import { comparePriceSeries, periodStart, totalReturn, totalReturnSeries } from './metrics.js';
-import { fetchSecurityInfo, loadCoupons, loadDividends } from './symbol.js';
+import { fetchSecurityInfo, loadCoupons, loadDividends, paysIncome } from './symbol.js';
 import { normalizeCurrency } from './quotes.js';
 import { xirr } from './backtest.js';
 import { BOND_TYPES, COLUMNS, loadScreener } from './screener.js';
@@ -79,6 +79,10 @@ export async function loadComparisonInstrument(key, close, from, till, { base, f
       const dividends = await dividendHistory(key, base, fetchImpl);
       instrument.flows = dividends.map((p) => ({ date: p.exDate, paymentDate: p.paymentDate, value:
         normalizeCurrency(p.currency) === 'RUB' && normalizeCurrency(info.currency) === 'RUB' ? p.value : null }));
+      if (!dividends.length && info.cls === 'fund' && await paysIncome(key, { base, fetchImpl })) {
+        instrument.flows = null;
+        instrument.warning = 'Фонд выплачивает доход, но сумм выплат нет. Показана ценовая динамика.';
+      }
     }
   } catch {
     instrument.flows = null;

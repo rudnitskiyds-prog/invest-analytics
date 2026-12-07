@@ -97,7 +97,7 @@ const priceOf = (id, cls) => once(`price:${id}`, async () => {
   let withDivs = false;
   let divs = [];
   let divNote = "";
-  if (cls === "share") {
+  if (cls === "share" || cls === "fund") {
     try {
       divs = ((await divsOf(id)) || []).filter((d) => !d.cancelled);
       // в полную доходность — только дивиденды в валюте цены (рубли)
@@ -105,7 +105,10 @@ const priceOf = (id, cls) => once(`price:${id}`, async () => {
       if (rub.length) {
         ret = libFn("metrics", "totalReturnSeries")(close, rub);
         withDivs = true;
-      } else divNote = "Дивидендов в базе нет — доходность рассчитана по цене.";
+      } else if (cls === "share") divNote = "Дивидендов в базе нет — доходность рассчитана по цене.";
+      else if (await libFn("symbol", "paysIncome")(id, { base: DATA_BASE })) {
+        divNote = "Внимание: фонд выплачивает доход, а сумм выплат в открытых данных нет. Доходность и коэффициенты посчитаны только по цене и занижены.";
+      }
     } catch (e) {
       divNote = `Доходность рассчитана по цене, без дивидендов: ${humanize(e)}.`;
     }
@@ -256,6 +259,8 @@ function renderStructure(body, setSub, st) {
 }
 
 /** Карточка ПИФ без биржевых торгов (ключ — ISIN): данные витрины ЦБ, сайта УК; страницы ISS у такого фонда нет. */
+const PAYOUT_NOTE = "предусмотрена. Доходность только по цене пая (в том числе в витрине ЦБ) не включает выплаты и занижает результат фонда.";
+
 async function renderCbrFund(root, isin, my) {
   const cbr = await libFn("symbol", "loadCbrFund")(isin, { base: DATA_BASE });
   if (my !== gen) return true;
@@ -268,7 +273,7 @@ async function renderCbrFund(root, isin, my) {
   const clean = (v) => (v ? String(v).replace(/[•\n]+/g, " ").replace(/\s+/g, " ").trim() : null);
   const facts = [["Тип фонда", cbr.type], ["Стратегия", cbr.strategy], ["Бенчмарк", clean(cbr.index) || "не указан"],
     ["Допустимое отклонение", clean(cbr.deviation)], ["Управляющая компания", cbr.uk], ["ISIN", isin],
-    ["Вознаграждение УК", clean(cbr.fee_uk)], ["Максимальные расходы", clean(cbr.fee_max)], ["Статус", cbr.status]].filter(([, v]) => v);
+    ["Вознаграждение УК", clean(cbr.fee_uk)], ["Максимальные расходы", clean(cbr.fee_max)], ["Статус", cbr.status], ["Выплата дохода", cbr.income_payout ? PAYOUT_NOTE : null]].filter(([, v]) => v);
   const pct = (v) => (typeof v === "number" ? fmtPct(v, 2) : "—");
   const kpis = [["Доходность за 1 мес.", pct(cbr.ret_1m)], ["за 3 мес.", pct(cbr.ret_3m)], ["за 6 мес.", pct(cbr.ret_6m)], ["за 12 мес.", pct(cbr.ret_12m)],
     ["СЧА", nav?.aum_rub ? fmtBigRub(nav.aum_rub) : "—"], ["Стоимость пая", nav?.nav?.length ? `${fmtNum(nav.nav[nav.nav.length - 1][1], 2)} ₽` : "—"]];
@@ -765,7 +770,7 @@ function buildBlocks(root, ctx) {
       const { cbr, bm } = ctx.fund;
       setSub("Источник: витрина данных ПИФ Банка России.");
       const rows = [
-        ["Тип фонда", cbr.type], ["Стратегия", cbr.strategy],
+        ["Тип фонда", cbr.type], ["Стратегия", cbr.strategy], ["Выплата дохода", cbr.income_payout ? PAYOUT_NOTE : null],
         ["Бенчмарк", cbr.index || "не указан"],
         ["Допустимое отклонение", cbr.deviation],
         ["Для сравнения выбран", `${bm.key}${bm.source === "doc" ? " — индекс фонда" : " — наиболее подходящий по классу активов"}`],

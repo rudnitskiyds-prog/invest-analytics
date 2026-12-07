@@ -584,7 +584,7 @@ def report(data: dict, bench: Optional[pd.Series], rf: m.RateLike) -> dict:
     close = close[close > 0]
     close.name = data.get("secid")
     series = close
-    if cls == "share":
+    if cls in ("share", "fund"):
         rub = [d for d in divs if not d.get("cancelled") and _currency(d.get("currency")) == "RUB"]
         if rub:
             series = m.total_return_series(close, rub)

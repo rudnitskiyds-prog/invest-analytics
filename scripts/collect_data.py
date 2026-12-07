@@ -290,11 +290,12 @@ DIVIDEND_DROP = ("close_price",)
 
 
 def tinvest_dividends(ctx: dict, spec: dict) -> tuple:
-    """Выплаты по всем акциям из tinvest_shares. Для тикеров со сбоем запроса подставляются
+    """Выплаты по всем акциям из tinvest_shares и фондам из tinvest_etfs.json (собран раньше в этом прогоне). Для тикеров со сбоем запроса подставляются
     записи из прежнего dividends.json; в статус — число и список (до 20) таких тикеров."""
     client = _client(ctx)
     till = (dt.date.today() + dt.timedelta(days=365)).isoformat()
-    items = [r for r in _shares(ctx) if r.get("uid") and r.get("ticker")]
+    funds = _previous("tinvest_etfs").get("data") or []
+    items = [r for r in [*_shares(ctx), *funds] if r.get("uid") and r.get("ticker")]
     got, failed = _tolerant(
         items, lambda r: tinvest.dividends(client, r["uid"], START, till, retries=DIVIDEND_RETRIES),
         lambda r: r["ticker"], "дивидендов")
@@ -473,7 +474,8 @@ def _risk_free_series() -> pd.Series:
 def symbol_stats(spec: dict) -> tuple:
     """Коэффициенты и ранги акций (TQBR SECTYPE 1/2/D) и фондов (J/9/A/B) с историей ≥ 36 мес.
     Акции — по полной доходности (total_return_series с дивидендами dividends.json, item "tr": true),
-    фонды — по ценам ("tr": false); нет dividends.json — акции тоже по ценам, "total_return": false.
+    фонды — по ценам ("tr": false), а с выплатами в dividends.json — тоже по полной доходности; фонд «с выплатой
+    дохода» (RusETFs) без сумм выплат в рейтинг не входит. Нет dividends.json — всё по ценам, "total_return": false.
     Сплиты: месячные свечи ISS уже скорректированы биржей задним числом — отдельной корректировки нет,
     "split_adjusted": true по источнику; дивиденды T-Invest — в текущих акциях.
     Месячные цены — свечи ISS interval=31 (один запрос на бумагу), окно — до 10 лет полных месяцев
@@ -499,6 +501,9 @@ def symbol_stats(spec: dict) -> tuple:
     from core.analytics.metrics import period_returns, total_return_series
     div_data = _previous("dividends").get("data")
     div_data = div_data if isinstance(div_data, dict) and div_data else None
+
+    payers = {r.get("ticker") for r in _previous("rusetfs_funds").get("data") or []
+              if r.get("dividend_policy") == "Выплачивает"}
 
     loader = _symbol_stats_loader()
     df = loader.securities()
@@ -542,9 +547,13 @@ def symbol_stats(spec: dict) -> tuple:
         if len(s) - 1 < SYMBOL_STATS_MIN_MONTHS:
             short += 1
             continue
-        tr = classes[sec] == "share" and div_data is not None
+        divs = ranking.ex_dividends((div_data or {}).get(sec))
+        if sec in payers and not divs:   # пай выплачивает доход, а сумм нет: по одной цене показатели неверны
+            short += 1
+            continue
+        tr = div_data is not None and (classes[sec] == "share" or bool(divs))
         if tr:
-            s = total_return_series(s, ranking.ex_dividends(div_data.get(sec)))
+            s = total_return_series(s, divs)
         # rf — средняя безрисковая ставка за период самой бумаги (а не за всё окно): иначе у бумаг с короткой
         # историей (2022–2026, ставка выше средней за 10 лет) Шарп/Сортино/Омега/Мартин завышены
         rf_sec = ranking.mean_rate(rf_rate, s.index[0], s.index[-1])
