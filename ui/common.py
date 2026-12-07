@@ -12,7 +12,8 @@ import streamlit as st
 
 from core.analytics import metrics as m
 from core.config import DEFAULT_BENCHMARK, DEFAULT_FREQ
-from core.data import universe
+from core.data import iss, universe
+from core.portfolio.ledger import apply_splits
 
 try:  # модуль безрисковой ставки (core.data.risk_free); без него — понятное сообщение, а не падение
     from core.data import risk_free
@@ -265,6 +266,19 @@ def esc(text) -> str:
 
 def is_offline() -> bool:
     return os.environ.get("IP_OFFLINE") == "1"
+
+
+def split_adjusted(tx: pd.DataFrame) -> pd.DataFrame:
+    """Операции в нынешнем количестве бумаг (цены ISS уже скорректированы на дробления). В демо-режиме и без
+    списка дроблений — операции как есть."""
+    if is_offline():
+        return tx
+    try:
+        sp = iss.splits()
+    except Exception:  # noqa: BLE001
+        st.warning("Список дроблений Мосбиржи не загрузился — после дробления бумаги стоимость может быть неверной.")
+        return tx
+    return apply_splits(tx, sp[sp["date"] <= pd.Timestamp.today()])
 
 
 SYMBOL_PAGE = "pages/2_Карточка_бумаги.py"

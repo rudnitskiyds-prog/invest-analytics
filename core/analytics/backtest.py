@@ -49,6 +49,8 @@ class BacktestResult:
     taxes: float = 0.0
     turnover: float = 0.0                # суммарный оборот / средняя стоимость
     config: Optional[BacktestConfig] = None
+    # стоимость без влияния пополнений (TWR) — по этому ряду считаются все коэффициенты
+    twr: Optional[pd.Series] = None
 
     @property
     def final_value(self) -> float:
@@ -74,6 +76,18 @@ def period_end_dates(idx: pd.DatetimeIndex, rule: str) -> set:
     out = set(ends.values)
     out.discard(idx[-1])          # последний день ряда — не ребалансируем
     return {pd.Timestamp(x) for x in out}
+
+
+def twr_series(equity: pd.Series, invested: pd.Series, initial: float) -> pd.Series:
+    """Time-weighted return (стандартное определение, как в GIPS): r_t = (V_t − C_t) / V_{t−1} − 1, где C_t —
+    пополнение даты t (вносится по цене закрытия t). Ряд начинается с V_0 − C_0; без пополнений равен V."""
+    flow = invested.diff()
+    flow.iloc[0] = invested.iloc[0] - initial
+    if not flow.any():
+        return equity.rename("twr")
+    growth = (equity - flow) / equity.shift(1)
+    growth.iloc[0] = equity.iloc[0] - flow.iloc[0]
+    return growth.cumprod().rename("twr")
 
 
 def run_backtest(prices: pd.DataFrame, cfg: BacktestConfig) -> BacktestResult:
@@ -163,6 +177,7 @@ def run_backtest(prices: pd.DataFrame, cfg: BacktestConfig) -> BacktestResult:
 
     equity = pd.Series(eq, index=idx, name="equity")
     return BacktestResult(
+        twr=twr_series(equity, pd.Series(inv, index=idx), cfg.initial),
         equity=equity,
         invested=pd.Series(inv, index=idx, name="invested"),
         weights=pd.DataFrame(wts, index=idx, columns=w.index),

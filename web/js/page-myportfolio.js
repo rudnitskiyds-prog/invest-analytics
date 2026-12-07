@@ -82,17 +82,29 @@ export function missingText(list, quotes) {
 export async function valuate(tx, extra = []) {
   requireEngine();
   if (!engine.ledger || !engine.quotes) {
-    throw new UserError("Расчёты портфеля недоступны: модули web/lib/ledger.js и quotes.js не загрузились." +
-      (engine.ledgerError || engine.quotesError ? ` Подробности: ${(engine.ledgerError || engine.quotesError).message}` : ""));
+    console.warn("не загрузились web/lib/ledger.js, quotes.js", engine.ledgerError || engine.quotesError);
+    throw new UserError("Расчёты портфеля сейчас недоступны. Обновите страницу.");
   }
   const held = [...new Set(tx.map((t) => t.secid).filter(Boolean))].sort();
   const quotes = held.length || extra.length ? await engine.quotes.getQuotes([...new Set([...held, ...extra])]) : {};
+  // дробления: котировки уже в новых бумагах — количество в операциях приводим к ним же
+  const splits = {};
+  let splitsOk = true;
+  if (engine.symbol?.fetchSplits) {
+    const today = new Date().toISOString().slice(0, 10);
+    await Promise.all(held.map(async (s) => {
+      const r = await engine.symbol.fetchSplits(s);
+      splits[s] = r.splits.filter((x) => x.date <= today);
+      splitsOk &&= r.ok;
+    }));
+  } else splitsOk = false;
+  tx = engine.ledger.applySplits(tx, splits);
   // оценки нерыночных активов — из хранилища (без них стоимость = вложенное нетто)
   const assetIds = [...new Set(tx.map((t) => t.asset_id).filter((x) => x != null))];
   const valuations = typeof store.valuations === "function" ? assetIds.flatMap((id) => store.valuations(id)) : [];
   const { rows, cash } = engine.ledger.valuation(tx, quotes, { valuations });
   const missing = rows.filter((r) => !Number.isFinite(r.value) && r.qty > 1e-9).map((r) => r.secid).sort();
-  return { held, quotes, rows, cash, missing };
+  return { held, quotes, rows, cash, missing, splitsOk };
 }
 
 // ---------------------------------------------------------------- модуль расчётов
@@ -101,7 +113,8 @@ let analytics = null;
 function loadAnalytics() {
   analytics ??= import("../lib/portfolio-analytics.js").catch((e) => {
     analytics = null;
-    throw new UserError(`Модуль аналитики портфеля (web/lib/portfolio-analytics.js) не загрузился — расчёты недоступны. Подробности: ${e.message}`);
+    console.warn("не загрузился web/lib/portfolio-analytics.js", e);
+    throw new UserError("Аналитика портфеля сейчас недоступна. Обновите страницу.");
   });
   return analytics;
 }
@@ -115,7 +128,10 @@ function userState() {
 async function exampleState() {
   if (typeof store.exampleState === "function") return store.exampleState();
   const A = await loadAnalytics();
-  if (!A.EXAMPLE_STATE) throw new UserError("Пример пока недоступен: в web/lib/portfolio-analytics.js нет EXAMPLE_STATE.");
+  if (!A.EXAMPLE_STATE) {
+    console.warn("в web/lib/portfolio-analytics.js нет EXAMPLE_STATE");
+    throw new UserError("Пример пока недоступен.");
+  }
   return JSON.parse(JSON.stringify(A.EXAMPLE_STATE));
 }
 

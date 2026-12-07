@@ -5,7 +5,7 @@
 import { DATA_BASE } from "./config.js";
 import { lineChart } from "./charts.js";
 import { h, notice, put } from "./dom.js";
-import { fmtNum, fmtPct } from "./format.js";
+import { fmtDate, fmtNum, fmtPct } from "./format.js";
 import { hint } from "./glossary.js";
 
 const isNum = (x) => typeof x === "number" && Number.isFinite(x);
@@ -54,16 +54,18 @@ const card = (name, value, sub, term) => h("div", { class: "kpi td-kpi" },
 export async function renderTracking(body, ticker, setSub) {
   const got = await trackingOf(ticker);
   if (!got) return "skip";
-  const { f, data } = got;
+  const { f } = got;
   const per = f.periods || {};
-  const hy = isNum(data.history_years) ? data.history_years : null;
   const periods = ["1M", "3M", "6M", "1Y", "all"].filter((p) => per[p]);
   if (!periods.length) return "skip";
-  const label = (p) => (p === "all" ? (hy ? years(hy) : "Весь период") : LABEL[p]);
+  // «all» — вся история фонда: она бывает короче history_years файла
+  const span = isNum(per.all?.years) ? Math.round(per.all.years * 10) / 10 : 0;
+  const allLabel = !span ? "Весь период" : Number.isInteger(span) ? years(span) : `${fmtNum(span, 1)} года`;
+  const label = (p) => (p === "all" ? allLabel : LABEL[p]);
   let cur = periods.includes("1Y") ? "1Y" : periods[periods.length - 1];
   const fee = isNum(f.commission_pct) ? f.commission_pct / 100 : null;
 
-  setSub(`Индекс: ${f.index_code}${f.index_name ? ` — ${f.index_name}` : ""}. Цена фонда: ${BASIS[f.price_basis] || "—"}. Данные ${f.first_date || "—"} — ${f.last_date || "—"}.`);
+  setSub(`Индекс: ${f.index_code}${f.index_name ? ` — ${f.index_name}` : ""}. Цена фонда: ${BASIS[f.price_basis] || "—"}. Данные ${fmtDate(f.first_date)} — ${fmtDate(f.last_date)}.`);
 
   const seg = h("div", { class: "seg td-seg", role: "group", "aria-label": "Период" });
   const kpis = h("div", { class: "kpis td-kpis" });

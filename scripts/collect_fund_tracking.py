@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from core.analytics.tracking import PERIODS, clean_glitches, daily_series, tracking_report
-from core.data import iss
+from core.data import cbr, iss
 
 DATA = Path(__file__).resolve().parent.parent / "public" / "data"
 YEARS = 2
@@ -23,6 +23,18 @@ MIN_POINTS = 20
 MIN_INAV_COMMON = 60  # меньше общих дат с индексом — iNAV не используем
 # нетто-версии индексов (за вычетом налога на дивиденды для резидентов): сравнение с покупкой акций напрямую
 NET_INDEX = {"MCFTR": "MCFTRR", "MCF2TR": "MCF2TRR"}
+# индексы в валюте (CURRENCYID истории ISS), а паи фондов — в рублях.
+# ponytail: список вручную (все коды fund_benchmarks.json проверены 07.12.2026); новый валютный бенчмарк — дописать сюда
+FOREIGN_INDEX = {"RUCEU": "USD", "RUEUESG": "USD", "RUCNYTR": "CNY"}
+
+
+def to_rub(idx: pd.Series, currency: str, start: str) -> pd.Series:
+    """Индекс в валюте -> в рублях по курсу ЦБ, установленному по итогам того же дня (он датирован следующим
+    рабочим днём). Дни, для которых такого курса ещё нет, отбрасываются."""
+    rate = cbr.currency_rate(currency, start, (dt.date.today() + dt.timedelta(days=7)).isoformat())
+    pos = rate.index.searchsorted(idx.index, side="right")
+    ok = pos < len(rate)
+    return idx[ok] * rate.to_numpy()[pos[ok]]
 
 
 def _round(d):
@@ -94,6 +106,27 @@ def quality_note(basis: str, p1y, comm, jump: bool = False, sessions: bool = Fal
     return "; ".join(notes) or None
 
 
+def _data(name: str, key: str = "data") -> list:
+    p = DATA / f"{name}.json"
+    return json.loads(p.read_text(encoding="utf-8")).get(key, []) if p.exists() else []
+
+
+def platform_commissions() -> dict:
+    """{тикер: комиссия, % год.} — тот же порядок источников, что у скринера (web/lib/screener.js):
+    RusETFs, затем T-Invest, затем полная комиссия из витрины ЦБ (fee_total_pct, по ISIN); нули — нет данных."""
+    ti = {r.get("ticker"): r for r in _data("tinvest_etfs")}
+    rus = {r.get("ticker"): r for r in _data("rusetfs_funds")}
+    cbr = {r.get("isin"): r for r in _data("cbr_funds", "funds") if r.get("isin")}
+    out = {}
+    for tk in (set(ti) | set(rus)) - {None}:
+        r, t = rus.get(tk, {}), ti.get(tk, {})
+        c = cbr.get(t.get("isin") or r.get("isin"), {})
+        fee = next((v for v in (r.get("commission_pct"), t.get("fixed_commission"), c.get("fee_total_pct")) if v and v > 0), None)
+        if fee is not None:
+            out[tk] = fee
+    return out
+
+
 def build_fund(b: dict, start: str):
     """-> (запись фонда | None, причина пропуска | None)."""
     tk = b.get("ticker")
@@ -105,6 +138,12 @@ def build_fund(b: dict, start: str):
         return None, f"ошибка ISS по индексу {b['index_code']}: {e}"
     if len(idx) < MIN_POINTS:
         return None, f"нет истории индекса {b['index_code']} в ISS"
+    currency = FOREIGN_INDEX.get(b["index_code"])
+    if currency:
+        try:
+            idx = to_rub(idx, currency, start)
+        except Exception as e:  # без курса сравнение рубля с валютой бессмысленно
+            return None, f"индекс {b['index_code']} в {currency}: нет курса ЦБ ({e})"
     basis, jump, sessions = "inav", False, False
     try:
         # расчётная стоимость пая (iNAV) — индекс <тикер>A на рынке index; как в расчётной книге
@@ -140,7 +179,10 @@ def build_fund(b: dict, start: str):
     if glitches:
         g = f"Исключено дней со сбоем публикации iNAV или сдвигом учёта на день: {len(glitches)} ({', '.join(glitches[:4])}{'…' if len(glitches) > 4 else ''})"
         note = f"{note}; {g}" if note else g
-    rec.update(quality_note=note, price_basis=basis, net_index_code=net_code, glitch_dates=glitches,
+    if currency:
+        g = f"Индекс в {currency} пересчитан в рубли по курсу ЦБ"
+        note = f"{note}; {g}" if note else g
+    rec.update(quality_note=note, price_basis=basis, index_currency=currency, net_index_code=net_code, glitch_dates=glitches,
                aum_rub=b.get("aum_rub"), pdu_limit_pct=b.get("pdu_limit_pct"),
                first_date=str(max(fund.index[0], idx.index[0]).date()),
                last_date=ser["dates"][-1],
@@ -152,7 +194,10 @@ def main() -> int:
     bench = json.loads((DATA / "fund_benchmarks.json").read_text(encoding="utf-8"))
     start = (dt.date.today() - dt.timedelta(days=365 * YEARS + 10)).isoformat()
     funds, skipped = [], []
+    fees = platform_commissions()
     for b in bench:
+        if b.get("ticker") in fees:  # commission_pct таблицы ПДУ — только запасное значение
+            b = {**b, "commission_pct": fees[b["ticker"]]}
         rec, why = build_fund(b, start)
         if rec:
             funds.append(rec)

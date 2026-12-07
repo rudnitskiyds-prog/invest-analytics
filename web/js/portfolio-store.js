@@ -515,7 +515,7 @@ export const store = {
   importCsv(pid, text) {
     load();
     if (!find(pid)) throw new UserError("Портфель не найден.");
-    if (typeof engine.ledger?.parseCsv !== "function") throw new UserError("Разбор CSV недоступен: в web/lib/ledger.js нет parseCsv().");
+    if (typeof engine.ledger?.parseCsv !== "function") throw new UserError("Загрузка CSV сейчас недоступна. Обновите страницу.");
     const parsed = engine.ledger.parseCsv(text);
     const snapshot = copy(state);
     try {
@@ -549,7 +549,7 @@ export const store = {
   /** CSV операций портфеля (столбец asset — только при операциях с нерыночными активами). */
   exportCsv(pid) {
     load();
-    if (typeof engine.ledger?.toCsv !== "function") throw new UserError("Выгрузка CSV недоступна: в web/lib/ledger.js нет toCsv().");
+    if (typeof engine.ledger?.toCsv !== "function") throw new UserError("Выгрузка CSV сейчас недоступна. Обновите страницу.");
     const names = Object.fromEntries(state.assets.map((a) => [a.id, a.name]));
     return engine.ledger.toCsv(this.transactions(pid), { assetNames: names });
   },

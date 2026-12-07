@@ -8,7 +8,7 @@ from core.analytics.strategies import STRATEGIES
 from core.data.quotes import get_quotes, price_history_rub
 from core.portfolio.ledger import TX_TYPES, Ledger, external_flows, value_history, valuation
 from ui.common import (PALETTE, color_map, fmt_pct, fmt_rub, line_chart, load_prices, load_series,
-                       page_setup, rf_caption, rf_series, show_metrics_table, to_excel)
+                       page_setup, rf_caption, rf_series, show_metrics_table, split_adjusted, to_excel)
 
 page_setup("Мой портфель — учёт и эффективность", "💼")
 bench, freq = st.session_state["benchmark"], st.session_state["freq"]
@@ -59,7 +59,8 @@ if tx.empty:
 held = sorted(tx["secid"].dropna().unique())
 with st.spinner("Получаю котировки…"):
     quotes = get_quotes(held)
-val, cash = valuation(tx, quotes)
+tx_adj = split_adjusted(tx)   # таблица и экспорт операций — как введены
+val, cash = valuation(tx_adj, quotes)
 total = (val["Стоимость"].fillna(0).sum() if not val.empty else 0) + cash
 # Позиции без цены (у валютных облигаций — нет курса ЦБ) в оценку не входят: предупреждаем,
 # а XIRR не показываем, чтобы не выдавать заниженную доходность.
@@ -114,7 +115,7 @@ with t2:
     with st.spinner("Строю историю стоимости…"):
         try:
             prices = price_history_rub(held, px_start)
-            hist = value_history(tx, prices)
+            hist = value_history(tx_adj, prices)
         except Exception as e:  # noqa: BLE001
             st.error(f"Не удалось построить историю: {e}")
     if hist is not None and not hist.empty:

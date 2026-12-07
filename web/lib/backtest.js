@@ -47,12 +47,23 @@ export function periodEndDates(dates, rule) {
 const sumArr = (a) => a.reduce((s, v) => s + v, 0);
 
 /**
+ * Time-weighted return (twr_series в Python): r_t = (V_t − C_t) / V_{t−1} − 1, C_t — пополнение даты t.
+ * Ряд начинается с V_0 − C_0; без пополнений равен V. По нему считаются все коэффициенты.
+ */
+function twrValues(eq, inv, initial) {
+  const flow = inv.map((v, i) => v - (i ? inv[i - 1] : initial));
+  if (flow.every((f) => f === 0)) return eq.slice();
+  let acc = eq[0] - flow[0];
+  return eq.map((v, i) => { if (i) acc *= (v - flow[i]) / eq[i - 1]; return acc; });
+}
+
+/**
  * Бэктест (run_backtest).
  * @param {{dates:string[], cols:Object<string, number[]>}} frame — цены активов
  * @param {{weights:Object<string,number>, initial?:number, rebalance?:'none'|'M'|'Q'|'H'|'A',
  *          band?:number|null, commission?:number, contribution?:number,
  *          contributionFreq?:'M'|'Q'|'H'|'A', taxRate?:number, start?:string, end?:string}} cfg
- * @returns {{equity, invested, weights, trades, rebalanceDates, costs, taxes, turnover}}
+ * @returns {{equity, twr, invested, weights, trades, rebalanceDates, costs, taxes, turnover}}
  */
 export function runBacktest(frame, {
   weights, initial = 1e6, rebalance = 'A', band = null, commission = 0,
@@ -156,8 +167,10 @@ export function runBacktest(frame, {
   }
 
   const meanEq = sumArr(eq) / eq.length;
+  const twr = twrValues(eq, inv, initial);
   return {
     equity: { dates: idx, values: eq },
+    twr: { dates: idx.slice(), values: twr },
     invested: { dates: idx.slice(), values: inv },
     weights: { dates: idx.slice(), cols: Object.fromEntries(assets.map((a, j) => [a, wts[j]])) },
     trades,

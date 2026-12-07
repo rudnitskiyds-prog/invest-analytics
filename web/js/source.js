@@ -11,10 +11,8 @@ async function getDemoFrame() {
   const { data } = requireEngine();
   demoFrame ??= data.loadDemoFrame({ base: DEMO_BASE }).catch((e) => {
     demoFrame = null;
-    throw new UserError(
-      "Демо-данные не найдены. Демо-режим работает только при локальном запуске сервера " +
-        `из корня репозитория (python3 -m http.server). Подробности: ${e.message}`,
-    );
+    console.warn("демо-данные: нужен локальный сервер из корня репозитория", e);
+    throw new UserError("Демо-данные сейчас недоступны. Перейдите к живым данным или обновите страницу позже.");
   });
   return demoFrame;
 }

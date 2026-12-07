@@ -109,7 +109,7 @@
   align-items: center; gap: clamp(16px, 3vw, 32px);
 }
 .post-profile .post-cover { aspect-ratio: 4 / 5; }
-.post-profile .post-heading h1 { font-family: Georgia, serif; }
+.post-profile .post-heading h1 { font-family: var(--font); }
 .post-dispatch .post-cover { aspect-ratio: 1; border-radius: 50%; }
 .post-ledger .post-opening { grid-template-columns: minmax(0, 1fr) 150px; border-bottom: 2px solid var(--deep); padding-bottom: 16px; }
 .post-ledger .post-cover { aspect-ratio: 1; }
@@ -139,4 +139,15 @@
   .post-profile .post-cover, .post-dispatch .post-cover { aspect-ratio: 2.9; border-radius: 12px; }
   .post-ledger .post-opening { display: block; }
   .post-ledger .post-cover { aspect-ratio: 4; }
+}
+
+/* ===== телефон: зона нажатия не меньше 44 px (файл подключается последним) ===== */
+@media (max-width: 760px) {
+  table .btn.btn-icon { min-height: 44px; width: 44px; }
+  .pair, .blog-filters button, .seg .seg-btn, .npf-sortbtn, .cf-sort .btn, .cf-actions .btn { min-height: 44px; }
+  .npf-sortbtn { min-width: 44px; }
+  /* значки в шапках таблиц: растим только зону нажатия, не таблицу */
+  .cf-btn, .th-sort { position: relative; }
+  .cf-btn::after { content: ""; position: absolute; inset: -10px; }
+  .th-sort::after { content: ""; position: absolute; inset: -13px -4px; }
 }

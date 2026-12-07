@@ -160,6 +160,21 @@ class Position:
     income: float
 
 
+def apply_splits(tx: pd.DataFrame, splits: pd.DataFrame) -> pd.DataFrame:
+    """Операции в нынешнем количестве бумаг: свечи ISS скорректированы на сплиты задним числом, поэтому у
+    операций раньше даты сплита qty × after/before, price × before/after; суммы не меняются.
+    splits — core.data.iss.splits() [date, secid, before, after]. Возвращает копию."""
+    out = tx.copy()
+    out[["qty", "price"]] = out[["qty", "price"]].astype(float)
+    days = pd.to_datetime(out["date"])
+    for s in splits.itertuples():
+        mask = (out["secid"] == s.secid) & (days < pd.Timestamp(s.date))
+        k = s.after / s.before
+        out.loc[mask, "qty"] *= k
+        out.loc[mask, "price"] /= k
+    return out
+
+
 def positions(tx: pd.DataFrame) -> tuple[list[Position], float]:
     """Позиции по средней цене + денежный остаток."""
     book: dict[str, Position] = {}

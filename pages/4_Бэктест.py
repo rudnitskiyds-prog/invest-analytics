@@ -113,30 +113,34 @@ eq = pd.DataFrame({k: r.equity for k, r in results.items()})
 b = prices[bench].loc[eq.index[0]:eq.index[-1]].dropna()
 eq[bench] = b / b.iloc[0] * req["capital"]
 eq = eq.ffill()
+# коэффициенты, просадки и годовые доходности — по TWR: пополнения не считаются доходностью
+perf = pd.DataFrame({k: r.twr for k, r in results.items()})
+perf[bench] = eq[bench]
+perf = perf.ffill()
 rf = rf_series(eq.index[0], eq.index[-1])   # безрисковая ставка по датам периода бэктеста
 
 cols = st.columns(min(len(results), 6))
 for c, (k, r) in zip(cols * 3, results.items()):
-    c.metric(k, fmt_rub(r.final_value), f"{m.cagr(r.equity) * 100:.1f}% CAGR".replace(".", ","))
+    c.metric(k, fmt_rub(r.final_value), f"{m.cagr(r.twr) * 100:.1f}% CAGR".replace(".", ","))
 
 t1, t2, t3, t4, t5 = st.tabs(["Стоимость", "Просадки", "Показатели эффективности", "По годам", "Структура и сделки"])
 with t1:
     st.plotly_chart(line_chart(eq, bench, "Стоимость, руб.", log_y=req["log_y"], height=520), width="stretch")
     if req["contrib"]:
         inv = results[next(iter(results))].invested
-        st.caption(f"Внесено всего: {fmt_rub(inv.iloc[-1])}. При пополнениях CAGR по стоимости "
-                   f"завышен — ориентируйтесь на XIRR на странице «Мой портфель».")
+        st.caption(f"Внесено всего: {fmt_rub(inv.iloc[-1])}. График — стоимость вместе со взносами; "
+                   f"CAGR, коэффициенты, просадки и доходность по годам считаются без учёта взносов (TWR).")
 with t2:
-    st.plotly_chart(drawdown_chart(eq, bench, 400), width="stretch")
+    st.plotly_chart(drawdown_chart(perf, bench, 400), width="stretch")
 with t3:
-    raw = m.metrics_table({k: eq[k] for k in eq.columns}, eq[bench], rf, freq)
+    raw = m.metrics_table({k: perf[k] for k in perf.columns}, perf[bench], rf, freq)
     st.dataframe(m.format_metrics_table(raw), width="stretch", height=900)
     st.caption(rf_caption(eq.index[0], eq.index[-1]) + f" Доходности — {FREQ_LABELS.get(freq, freq).lower()}; бенчмарк {bench}. "
                "Оборот и издержки: " +
                "; ".join(f"{k}: оборот {r.turnover:.1f}×, комиссии {fmt_rub(r.costs)}, налог {fmt_rub(r.taxes)}"
                          for k, r in results.items()))
 with t4:
-    ar = annual_returns(eq)
+    ar = annual_returns(perf)
     st.plotly_chart(heatmap_returns(ar, 60 + 40 * len(eq.columns)), width="stretch")
 with t5:
     sel = st.selectbox("Портфель", list(results))
@@ -152,7 +156,7 @@ with t5:
     st.dataframe(r.trades, width="stretch", height=300, hide_index=True)
 
 st.download_button("Скачать результаты (Excel)",
-                   to_excel({"Стоимость": eq, "Показатели": m.metrics_table({k: eq[k] for k in eq}, eq[bench], rf, freq),
-                             "По годам": annual_returns(eq),
+                   to_excel({"Стоимость": eq, "Показатели": m.metrics_table({k: perf[k] for k in perf}, perf[bench], rf, freq),
+                             "По годам": annual_returns(perf),
                              **{f"Сделки {i+1}": r.trades for i, r in enumerate(results.values())}}),
                    "backtest.xlsx")

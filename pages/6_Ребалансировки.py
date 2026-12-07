@@ -6,7 +6,7 @@ from core.analytics.backtest import REBAL_LABELS
 from core.data.quotes import get_quotes
 from core.portfolio.ledger import Ledger, valuation
 from core.portfolio.rebalance import drift_report, rebalance_orders, schedule, to_ics
-from ui.common import PALETTE, base_layout, fmt_rub, page_setup
+from ui.common import PALETTE, base_layout, fmt_rub, page_setup, split_adjusted
 
 page_setup("Календарь ребалансировок", "🗓")
 L = Ledger()
@@ -57,7 +57,7 @@ c2.caption("Файл открывается в Apple Календаре, Google 
 if not held:
     st.stop()
 quotes = get_quotes(set(held) | set(target.index))
-val, cash = valuation(tx, quotes)
+val, cash = valuation(split_adjusted(tx), quotes)
 values = val.set_index("Тикер")["Стоимость"] if not val.empty else pd.Series(dtype=float)
 # Бумаги без цены (у валютных облигаций — нет курса ЦБ) не считаем нулём: это дало бы ложные
 # отклонения и заявки. Отклонения показываем только по оценённой части, заявки не считаем.

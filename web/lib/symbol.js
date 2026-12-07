@@ -609,25 +609,30 @@ const DOC_ALIAS = { MCFTRR: 'MCFTR', RUSFAR: 'RUSFARIND', GLDRUB_TOM: 'GOLD_CBR'
 
 /**
  * Бенчмарк фонда: ключ ряда для сравнения и откуда он взят.
- *  1) индекс из правил ДУ (текст витрины ЦБ) — по коду в тексте;
- *  2) иначе наиболее подходящий по классу активов и названию (денежный рынок — RUONIA, госдолг — RGBITR, …).
+ *  1) индекс из правил ДУ (текст витрины ЦБ) — по коду в тексте; у составного («95 % X • 5 % Y») берётся
+ *     компонент с наибольшим весом;
+ *  2) иначе по классу активов: сначала по тексту ПДУ, затем по классу и названию фонда.
  * -> { key, source: 'doc' | 'class', text: текст ЦБ | null }
  */
 export function fundBenchmark({ indexText = null, assetClass = '', subclass = '', name = '' } = {}) {
   const text = String(indexText || '');
-  const up = text.toUpperCase();
-  for (const m of up.matchAll(/[A-Z][A-Z0-9_+]{3,}/g)) {
+  const parts = [...text.matchAll(/(\d+(?:[.,]\d+)?)\s*%\s*([^%]*?)(?=\d+(?:[.,]\d+)?\s*%|$)/gs)]
+    .map((m) => ({ w: Number(m[1].replace(',', '.')), t: m[2] }));
+  const main = parts.length > 1 ? parts.reduce((a, x) => (x.w > a.w ? x : a)).t : text;
+  for (const m of main.toUpperCase().matchAll(/[A-Z][A-Z0-9_+]{3,}/g)) {
     const code = DOC_ALIAS[m[0]] || m[0];
     if (DOC_CODES.has(code)) return { key: code, source: 'doc', text: text || null };
   }
-  if (/золот/i.test(text)) return { key: 'GOLD_CBR', source: 'doc', text };
-  const hay = `${assetClass} ${subclass} ${name}`.toLowerCase();
-  let key = 'MCFTR';
-  if (/денежн|репо|ликвидност|накопител|сберег/.test(hay)) key = 'RUONIA';
-  else if (/золот|драгмет|товар/.test(hay)) key = 'GOLD_CBR';
-  else if (/госдолг|офз|государственн/.test(hay)) key = 'RGBITR';
-  else if (/флоатер|плаваю/.test(hay)) key = 'RUFLBITR';
-  else if (/облигац/.test(hay)) key = 'RUCBTRNS';
+  if (/золот/i.test(main)) return { key: 'GOLD_CBR', source: 'doc', text };
+  const byClass = (hay) => {
+    if (/денежн|репо|ликвидност|накопител|сберег|overnight|funding|rusfar|ruonia/.test(hay)) return 'RUONIA';
+    if (/золот|драгмет|товар/.test(hay)) return 'GOLD_CBR';
+    if (/госдолг|офз|государственн/.test(hay)) return 'RGBITR';
+    if (/флоатер|плаваю|переменным купон/.test(hay)) return 'RUFLBITR';
+    if (/облигац/.test(hay)) return 'RUCBTRNS';
+    return /акци/.test(hay) ? 'MCFTR' : null;
+  };
+  const key = byClass(main.toLowerCase()) || byClass(`${assetClass} ${subclass} ${name}`.toLowerCase()) || 'MCFTR';
   return { key, source: 'class', text: text || null };
 }
 
