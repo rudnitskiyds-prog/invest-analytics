@@ -27,7 +27,7 @@ def no_network(monkeypatch):
     ("🇷🇺#россия #инфляция\nИнфляция в РФ ускорилась 🔥", "Инфляция в РФ ускорилась"),
     ("#россия #инфляция Инфляция ускорилась", "Инфляция ускорилась"),
     ("#SBER отчитался по #МСФО", "SBER отчитался по МСФО"),
-    ("Первая строка\n\nВторая   строка", "Первая строка · Вторая строка"),
+    ("Первая строка\n\nВторая   строка", "Первая строка\nВторая строка"),
     ("🔥🔥\n#нефть", ""),
     ("", ""),
 ])
@@ -35,9 +35,9 @@ def test_clean_title(text, title):
     assert news.clean_title(text) == title
 
 
-def test_clean_title_limit_cuts_by_word():
-    assert news.clean_title("один два три четыре", limit=12) == "один два…"
-    assert news.clean_title("один два", limit=8) == "один два"
+def test_clean_title_keeps_long_post_whole():
+    text = "слово " * 200
+    assert news.clean_title(text) == text.strip()
 
 
 @pytest.mark.parametrize("text,tickers", [

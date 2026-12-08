@@ -3,7 +3,7 @@
 и RSS Банка России. Разбор и фильтр — чистые функции, загрузка — fetch_markettwits() / fetch_cbr().
 
 Лента t.me/s — HTML (официальной выгрузки без токена у Telegram нет). Текст канала не переписывается:
-хранится только начало поста без эмодзи и хэштегов и ссылка на сам пост. Содержимое недоверенное —
+хранится текст поста целиком без эмодзи и хэштегов и ссылка на сам пост. Содержимое недоверенное —
 наружу отдаётся только текст и ссылки http(s). Кэш не используется: новости нужны свежими.
 """
 from __future__ import annotations
@@ -22,7 +22,6 @@ import requests
 CHANNEL = "markettwits"
 TG_URL = f"https://t.me/s/{CHANNEL}"
 CBR_RSS = "https://www.cbr.ru/rss/RssNews"
-TITLE_LIMIT = 220
 KEEP_DAYS = 7
 MAX_ITEMS = 400
 
@@ -39,8 +38,8 @@ _EMOJI = re.compile("[\U0001F000-\U0001FAFF\U000E0000-\U000E007F←-⇿⌀-⏿"
 _HASHTAG = re.compile(r"#(\w+)")
 
 
-def clean_title(text: str, limit: int = TITLE_LIMIT) -> str:
-    """Начало поста: строки только из хэштегов и эмодзи выброшены, у хэштега внутри фразы убрана «#»."""
+def clean_title(text: str) -> str:
+    """Пост целиком, абзацы разделены переводом строки: строки только из хэштегов и эмодзи выброшены, у хэштега внутри фразы убрана «#»."""
     lines = []
     for line in _EMOJI.sub("", text).split("\n"):
         if not re.search(r"\w", _HASHTAG.sub("", line)):
@@ -48,10 +47,7 @@ def clean_title(text: str, limit: int = TITLE_LIMIT) -> str:
         # два и больше хэштегов перед словами — рубрики; один — обычно предмет фразы («#SBER отчитался»)
         line = re.sub(r"^\s*(?:#\w+\s+){2,}(?=[^\W\d_]{2,}|[«\"])", "", line)
         lines.append(" ".join(_HASHTAG.sub(r"\1", line).split()))
-    title = " · ".join(lines)
-    if len(title) <= limit:
-        return title
-    return title[:limit - 1].rsplit(" ", 1)[0].rstrip(" ,.:;—–-·") + "…"
+    return "\n".join(lines)
 
 
 def _http_url(url) -> str | None:
@@ -334,8 +330,6 @@ def cbr_item(title: str, link: str, guid: str, pub: str, category: str) -> dict 
     inflation = bool(_INFLATION.search(title))
     rate = inflation or bool(_RATE.search(title))
     bonds = bool(_BONDS.search(title))
-    if len(title) > TITLE_LIMIT:
-        title = title[:TITLE_LIMIT - 1].rsplit(" ", 1)[0] + "…"
     return {"id": "cbr-" + hashlib.sha1(f"{guid or link}|{pub}".encode()).hexdigest()[:12],
             "time": when.isoformat(timespec="seconds"), "title": title, "url": link, "source": "Банк России",
             "origin_url": None, "tickers": [], "topic": "rate" if rate else "bonds" if bonds else "market",

@@ -80,10 +80,12 @@ function photo(item) {
 }
 
 function card(item, lead, level) {
+  const [head, ...rest] = item.title.split("\n");   // пост целиком: первый абзац — заголовок, остальные — текстом
   return h("li", { class: `news-item${lead ? " news-lead" : ""}` },
     photo(item),
     h("div", { class: "news-text" },
-      h(level, { class: "news-title" }, ext(item.url, item.title)),
+      h(level, { class: "news-title" }, ext(item.url, head)),
+      rest.length ? h("p", { class: "news-body" }, rest.join("\n")) : null,
       h("p", { class: "news-meta" },
         h("time", { datetime: item.time }, `${MSK.format(new Date(item.time))} МСК`),
         ` · ${item.source || "источник не указан"}`,
@@ -150,7 +152,7 @@ export function newsMarks(items) {
       box.append(h("div", { class: "news-marks" }, groups.map(({ x, list }) => {
         list.sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
         const side = x - left < 130 ? " to-right" : right - x < 130 ? " to-left" : "";
-        const lines = list.slice(0, 3).map((n) => `${MSK.format(new Date(n.time))}: ${n.title}`);
+        const lines = list.slice(0, 3).map((n) => `${MSK.format(new Date(n.time))}: ${n.title.split("\n")[0]}`);
         if (list.length > 3) lines.push(`и ещё ${list.length - 3}`);
         return ext(list[0].url, [h("span", { class: "news-tip", "aria-hidden": "true" }, lines.map((t) => h("span", {}, t)))],
           { class: `news-mark${side}`, style: `left:${x}px;top:${bottom}px`, "aria-label": `Новость: ${lines.join("; ")}` });
