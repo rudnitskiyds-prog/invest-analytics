@@ -119,3 +119,26 @@ def test_host_available_5xx_and_error(monkeypatch):
         raise ConnectionError("tls")
     monkeypatch.setattr("requests.get", boom)
     assert universe.host_available("https://b.example.test/x") is False
+
+
+def test_fetch_goes_through_proxy_when_configured(monkeypatch):
+    """ISS_PROXY_URL: событие функции вместо прямого GET, ответ разворачивается из base64."""
+    import base64, json
+    sent = {}
+
+    class R:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"statusCode": 200, "isBase64Encoded": True,
+                    "body": base64.b64encode(json.dumps({"engines": 1}).encode()).decode()}
+
+    monkeypatch.setenv("ISS_PROXY_URL", "https://proxy.example.test/f?integration=raw")
+    monkeypatch.setenv("ISS_PROXY_TOKEN", "test-token")
+    monkeypatch.setattr(iss._session, "post", lambda url, **kw: sent.update(url=url, **kw) or R())
+    res = iss.fetch(iss.ISS_BASE + "/index.json?iss.only=engines", {"start": 0, "q": None}, 30)
+    assert res.status_code == 200 and res.json() == {"engines": 1}
+    assert sent["json"] == {"httpMethod": "GET", "path": "/iss/index.json",
+                            "queryStringParameters": {"iss.only": "engines", "start": "0"}}
+    assert sent["headers"]["Authorization"] == "Bearer test-token"

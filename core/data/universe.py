@@ -77,7 +77,10 @@ def host_available(url: str, ttl: float = 600) -> bool:
     if time.time() - t < ttl:
         return ok
     try:
-        ok = requests.get(url, timeout=6, verify=iss.ca_verify()).status_code < 500
+        if os.environ.get("ISS_PROXY_URL") and url.startswith(iss.ISS_BASE):
+            ok = iss.fetch(url, None, 30).status_code < 500
+        else:
+            ok = requests.get(url, timeout=6, verify=iss.ca_verify()).status_code < 500
     except iss.ISSError as e:      # плохой путь в ISS_CA_BUNDLE / TINVEST_CA_BUNDLE
         logging.warning("Проверка доступности %s: %s", host, e)
         ok = False
