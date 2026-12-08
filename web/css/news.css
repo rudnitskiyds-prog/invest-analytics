@@ -31,19 +31,3 @@
   .news-photo .asset-badge { left: 4px; bottom: 4px; }
 }
 
-/* метки на графике цены (внутри .chart-box) */
-.news-mark {
-  position: absolute; width: 14px; height: 14px; margin: -9px 0 0 -7px; border-radius: 50%;
-  background: var(--brand-strong); border: 2px solid var(--surface); z-index: 2;
-}
-.news-mark:hover, .news-mark:focus-visible { z-index: 3; }
-.news-tip {
-  display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-  width: 240px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm); box-shadow: var(--shadow-hover); color: var(--text); font-size: 12px; line-height: 1.4;
-}
-.news-tip span { display: block; overflow-wrap: anywhere; }
-.news-tip span + span { margin-top: 6px; }
-.news-mark:hover .news-tip, .news-mark:focus-visible .news-tip { display: block; }
-.news-mark.to-right .news-tip { left: 0; transform: none; }
-.news-mark.to-left .news-tip { left: auto; right: 0; transform: none; }

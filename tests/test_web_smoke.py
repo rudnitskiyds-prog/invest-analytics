@@ -22,6 +22,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+import numpy as np
 import pytest
 
 from tests import iss_fake
@@ -647,7 +648,8 @@ def test_live_symbol_share(live):
     _assert_blocks_ok(page, SHARE_BLOCKS)
     head = page.locator("#sym-root .sym-head").inner_text()
     assert "RU0009029540" in head and "ПАО Сбербанк" in head and "1997" in head, head
-    assert page.locator("#sym-chart canvas:visible").count() == 1   # объём скрыт, пока не выбраны свечи
+    s = _price(page)   # по умолчанию — цена, свечи, день; Chart.js-график «Роста 100 ₽» скрыт
+    assert (s["tf"], s["kind"], s["volume"], s["mode"], s["pressed"]) == ("d", "candles", "1", "price", "candles"), s
     assert page.locator("#sym-periods tbody tr").count() == 10
     assert page.locator("#sym-monthly tbody tr").count() >= 10
     assert "из 100" in page.locator("#sym-rating").inner_text()
@@ -666,83 +668,326 @@ def test_live_symbol_share(live):
     live.check_clean()
 
 
+# ---------------------------------------------------------------- график цены (CONTRACT «График цены на карточке»)
+# Библиотека рисует на canvas, поэтому перехватываем createChart: тесты видят ряды и метки, отданные в Lightweight Charts.
+LW_SPY = """(() => {
+  let lib;
+  Object.defineProperty(window, 'LightweightCharts', { configurable: true, get: () => lib, set(v) {
+    lib = { ...v, createChart(...a) {
+      const chart = v.createChart(...a);
+      const rec = window.__lw = { chart };
+      for (const [name, key] of [['addCandlestickSeries', 'candles'], ['addLineSeries', 'line'], ['addHistogramSeries', 'volume']]) {
+        const add = chart[name].bind(chart);
+        chart[name] = (o) => (rec[key] = add(o));
+      }
+      return chart;
+    } };
+  } });
+})()"""
+
+
+def _price(page) -> dict:
+    """data-* графика цены, нажатые кнопки режима/типа и видимость выбора типа."""
+    page.wait_for_selector("#sym-chart .price-box[data-count]", state="attached", timeout=TIMEOUT)
+    return page.evaluate("""() => {
+        const q = (s) => document.querySelector('#sym-chart ' + s);
+        return { ...q('.price-box').dataset, mode: q('[aria-label="Что показывать"] [aria-pressed=true]')?.dataset.v,
+                 pressed: q('[aria-label="Тип графика"] [aria-pressed=true]')?.dataset.v,
+                 kindShown: !q('[aria-label="Тип графика"]').hidden,
+                 period: q('[aria-label="Период графика"] [aria-pressed=true]')?.dataset.v,
+                 label: q('.price-box').getAttribute('aria-label') };
+    }""")
+
+
+def _wait_price(page, cond: str, arg=None):
+    """cond — выражение JS от d (dataset графика) и a."""
+    page.wait_for_function(f"(a) => {{ const d = document.querySelector('#sym-chart .price-box')?.dataset; return !!d && ({cond}); }}",
+                           arg=arg, timeout=TIMEOUT)
+
+
+def _legend(page) -> dict:
+    return page.evaluate("() => Object.fromEntries([...document.querySelectorAll('#sym-chart .price-legend > div')]"
+                         ".map((d) => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]))")
+
+
+def _hover(page, index: int):
+    """Навести мышь на свечу с номером index."""
+    page.locator("#sym-chart .price-box").scroll_into_view_if_needed()
+    x = page.evaluate("(i) => window.__lw.chart.timeScale().logicalToCoordinate(i)", index)
+    box = page.locator("#sym-chart .price-box").bounding_box()
+    page.mouse.move(box["x"] + x - 1, box["y"] + 90)
+    page.mouse.move(box["x"] + x, box["y"] + 100)
+
+
+def _num(text: str) -> float:
+    m = re.search(r"[+−-]?\d[\d\s]*(,\d+)?", text)
+    return float(re.sub(r"\s", "", m.group()).replace(",", ".").replace("−", "-"))
+
+
+def _bars(page, series="candles") -> list[dict]:
+    return page.evaluate("(s) => window.__lw[s].data()", series)
+
+
+def _days_ago(iso: str) -> int:
+    return (iss_fake.LAST_DAY.date() - dt.date.fromisoformat(iso[:10])).days
+
+
+def _open_symbol(live, hash_="#/symbol/SBER", blocks=len(SHARE_BLOCKS)):
+    live.page.add_init_script(LW_SPY)
+    live.goto("", hash_)
+    _wait_blocks(live.page, blocks)
+    return live.page
+
+
 def test_live_symbol_chart_controls_and_benchmark(live):
-    live.goto("", "#/symbol/SBER")
-    page = live.page
-    _wait_blocks(page, len(SHARE_BLOCKS))
+    page = _open_symbol(live)
+    s = _price(page)
+    assert s["period"] == "1Y" and s["last"] == str(iss_fake.LAST_DAY.date()) and 360 <= _days_ago(s["from"]) <= 372, s
     page.locator("#sym-chart button[data-v=ALL]").click()
     assert "p=ALL" in live.hash()
+    _wait_price(page, "d.from === d.first")                    # период двигает вид, данные не режет
+    assert _price(page)["count"] == s["count"]
+    page.locator("#sym-chart button[data-v=growth]").click()
+    assert "m=growth" in live.hash()
+    assert page.locator("#sym-chart canvas:visible").count() == 1 and page.locator("#sym-chart .price-box").is_hidden()
     page.locator("#sym-chart button[data-v=price]").click()
-    assert "m=price" in live.hash()
+    assert "m=" not in live.hash() and page.locator("#sym-chart .price-box").is_visible()
     page.select_option("#sym-bench", "IMOEX")
     page.wait_for_function("() => location.hash.includes('b=IMOEX')", timeout=TIMEOUT)
     _wait_blocks(page, len(SHARE_BLOCKS))
     assert "IMOEX" in page.locator("#sym-relative .card-title").inner_text()
+    assert page.locator("#sym-chart .price-box").count() == 1 and _price(page)["period"] == "ALL"
     _assert_blocks_ok(page, SHARE_BLOCKS)
     _assert_no_bad_text(page)
     live.check_clean()
 
 
-def _kind_state(page) -> dict:
-    return page.evaluate("""() => {
-        const g = document.querySelector('#sym-chart [aria-label="Тип графика"]');
-        const [price, vol] = document.querySelectorAll('#sym-chart canvas');
-        return { shown: !g.hidden, pressed: g.querySelector('[aria-pressed=true]')?.dataset.v,
-                 type: Chart.getChart(price).config.type, yMin: Chart.getChart(price).scales.y.min,
-                 volume: !vol.parentElement.hidden && !!Chart.getChart(vol),
-                 note: document.querySelector('#sym-chart .chart-box.vol + .hint')?.checkVisibility()
-                       ? document.querySelector('#sym-chart .chart-box.vol + .hint').textContent : '' };
-    }""")
-
-
 def test_live_symbol_candles(live):
-    """CONTRACT «Свечи»: по умолчанию линия; выбор свечей переживает смену периода и перерисовку; в сравнении его нет."""
-    live.goto("", "#/symbol/SBER")
-    page = live.page
-    _wait_blocks(page, len(SHARE_BLOCKS))
-    s = _kind_state(page)
-    assert s["shown"] and s["pressed"] == "line", s
-    page.locator("#sym-chart button[data-v=candles]").click()   # с «Роста 100 ₽» — сразу на цену
-    assert "m=price" in live.hash() and _kind_state(page)["type"] == "bar"
+    """Свечи по умолчанию; «Линия» переживает смену периода и полную перерисовку; ось цены не с нуля."""
+    page = _open_symbol(live)
+    df = iss_fake.ohlc("SBER")
+    s = _price(page)
+    assert s["pressed"] == "candles" and s["kind"] == "candles" and s["kindShown"] and s["label"].startswith("Свечной"), s
+    assert int(s["count"]) == len(df) and "k=" not in live.hash()
+    last = _bars(page)[-1]
+    assert [last[k] for k in ("open", "high", "low", "close")] == pytest.approx(df.iloc[-1][["open", "high", "low", "close"]].tolist())
+    assert _bars(page, "line") == [] and _bars(page, "volume")[-1]["value"] == df["volume"].iloc[-1]
+    assert page.locator("#sym-chart #tv-attr-logo").is_visible(), "значок TradingView не отключаем (лицензия)"
+
+    page.locator("#sym-chart button[data-v='1M']").click()
+    _wait_price(page, "d.from > a", str((iss_fake.LAST_DAY - dt.timedelta(days=40)).date()))
+    assert page.evaluate("() => window.__lw.candles.coordinateToPrice(300)") > 0, "ось цены не начинается с нуля"
+
     page.locator("#sym-chart button[data-v=line]").click()
-    s = _kind_state(page)
-    assert s["shown"] and s["pressed"] == "line" and s["type"] == "line" and not s["volume"] and not s["note"], s
-    assert "k=" not in live.hash()
-
-    page.locator("#sym-chart button[data-v=candles]").click()
-    assert "k=candles" in live.hash()
-    for period, word in (("1M", "дневные"), ("1Y", "недельные"), ("ALL", "месячные")):
+    assert "k=line" in live.hash()
+    s = _price(page)
+    assert s["kind"] == "line" and s["pressed"] == "line" and s["volume"] == "1", s
+    assert _bars(page) == [] and _bars(page, "line")[-1]["value"] == pytest.approx(df["close"].iloc[-1])
+    for period in ("1Y", "ALL"):
         page.locator(f"#sym-chart button[data-v='{period}']").click()
-        s = _kind_state(page)
-        assert s["pressed"] == "candles" and s["type"] == "bar" and s["volume"] and word in s["note"], (period, s)
-        if period == "1M":   # на длинных периодах 0 может получиться из «круглых» делений
-            assert s["yMin"] > 0, "ось цены свечей не должна начинаться с нуля"
-
+        assert _price(page)["kind"] == "line"
     page.select_option("#sym-bench", "IMOEX")   # полная перерисовка карточки
     page.wait_for_function("() => location.hash.includes('b=IMOEX')", timeout=TIMEOUT)
     _wait_blocks(page, len(SHARE_BLOCKS))
-    assert _kind_state(page)["type"] == "bar"
-    page.locator("#sym-chart button[data-v=line]").click()
-    s = _kind_state(page)
-    assert s["type"] == "line" and not s["volume"] and not s["note"] and "k=" not in live.hash(), s
+    assert _price(page)["kind"] == "line"
+    page.locator("#sym-chart button[data-v=candles]").click()
+    assert _price(page)["kind"] == "candles" and "k=" not in live.hash()
+
+    page.locator("#sym-chart button[data-v=growth]").click()
+    page.locator("#sym-chart button[data-v=line]").click()      # с «Роста 100 ₽» — сразу на цену
+    assert "m=" not in live.hash() and _price(page)["kind"] == "line" and page.locator("#sym-chart .price-box").is_visible()
     _assert_no_bad_text(page)
     live.check_clean()
 
-    live.goto("", "#/symbol/SBER?m=price&k=candles&cmp=LQDT")
+
+def test_live_symbol_compare_defaults_to_growth(live):
+    page = _open_symbol(live, "#/symbol/SBER?cmp=LQDT")
+    assert page.locator("#sym-chart canvas:visible").count() == 1 and page.locator("#sym-chart .price-box").count() == 0
+    chart = page.locator("#sym-chart canvas:visible").evaluate(
+        "(c) => ({ type: Chart.getChart(c).config.type, sets: Chart.getChart(c).data.datasets.map((d) => [d.label, d.data[0]]) })")
+    assert chart["type"] == "line" and chart["sets"][:2] == [["SBER", 100], ["LQDT", 100]], chart
+    assert page.locator("#sym-chart button[data-v=growth][aria-pressed=true]").count() == 1
+    page.locator("#sym-chart button[data-v=price]").click()
+    assert "m=price" in live.hash() and _price(page)["kind"] == "candles"
+    live.check_clean()
+
+
+def test_live_symbol_timeframes(live):
+    page = _open_symbol(live)
+    df = iss_fake.ohlc("SBER")
+    _price(page)
+    assert page.locator("#sym-chart button[data-tf]").all_inner_texts() == ["Час", "День", "Неделя", "Месяц"]
+    assert page.locator("#sym-chart button[data-tf=d][aria-pressed=true]").count() == 1
+
+    iso = df.index.isocalendar()
+    for tf, mask, word in (("w", (iso.year == iso.year.iloc[-1]) & (iso.week == iso.week.iloc[-1]), "недельные"),
+                           ("m", df.index.to_period("M") == df.index[-1].to_period("M"), "месячные")):
+        page.locator(f"#sym-chart button[data-tf={tf}]").click()
+        _wait_price(page, "d.tf === a", tf)
+        assert f"tf={tf}" in live.hash() and word in _price(page)["label"]
+        part = df[np.asarray(mask)]
+        bar = _bars(page)[-1]
+        assert [bar[k] for k in ("open", "high", "low", "close")] == pytest.approx(
+            [part["open"].iloc[0], part["high"].max(), part["low"].min(), part["close"].iloc[-1]]), tf
+        assert _bars(page, "volume")[-1]["value"] == part["volume"].sum(), tf
+
+    page.locator("#sym-chart button[data-tf=h]").click()
+    _wait_price(page, "d.tf === 'h' && d.count === '500'")
+    s = _price(page)
+    assert "tf=h" in live.hash() and s["last"] == f"{iss_fake.LAST_DAY.date()} 18:00" and "часовые" in s["label"], s
+    leg = _legend(page)
+    assert "МСК" in leg["Дата и время"] and _num(leg["Объём, шт."]) == 900 and _num(leg["Объём к пред. свече"]) == 12.5, leg
+    assert _num(leg["Закрытие"]) == pytest.approx(df["close"].iloc[-1], abs=0.051), leg
+    assert [page.locator(f"#sym-chart button[data-v='{p}']").is_disabled() for p in ("1Y", "5Y", "10Y", "ALL")] == [False, True, True, True]
+    assert sum("interval=60" in u for u in live.iss_calls) == 1, "одна страница часовых при открытии"
+
+    page.locator("#sym-chart button[data-tf=d]").click()
+    _wait_price(page, "d.tf === 'd' && Number(d.count) === a", len(df))
+    assert "tf=" not in live.hash()
+    assert not page.locator("#sym-chart button[data-v=ALL]").is_disabled()
+
+    page.goto(f"{live.server}/web/#/symbol/SBER?tf=w", wait_until="load")
     page.reload()
     _wait_blocks(page, len(SHARE_BLOCKS))
-    s = _kind_state(page)
-    assert not s["shown"] and s["type"] == "line" and not s["volume"] and not s["note"], s
+    _wait_price(page, "d.tf === 'w'")
     live.check_clean()
+
+
+def test_live_symbol_legend_on_hover(live):
+    page = _open_symbol(live)
+    df = iss_fake.ohlc("SBER")
+    _price(page)
+
+    def check(i):
+        row, prev, leg = df.iloc[i], df.iloc[i - 1], _legend(page)
+        for name, col in (("Открытие", "open"), ("Максимум", "high"), ("Минимум", "low"), ("Закрытие", "close")):
+            assert _num(leg[name]) == pytest.approx(row[col], abs=0.051), (name, leg)
+        assert leg["Дата"] == df.index[i].strftime("%d.%m.%Y"), leg
+        change = leg["Изменение"]
+        pct = _num(change[change.index("("):])
+        assert _num(change) == pytest.approx(row.close - prev.close, abs=0.051), change
+        assert pct == pytest.approx((row.close / prev.close - 1) * 100, abs=0.01) and "к закрытию пред. свечи" in change, change
+        v = row.volume
+        k = 1e3 if v >= 1e3 else 1
+        assert _num(leg["Объём, шт."]) == pytest.approx(v / k, abs=0.51), leg
+        assert _num(leg["Объём к пред. свече"]) == pytest.approx((v / prev.volume - 1) * 100, abs=0.051), leg
+
+    check(len(df) - 1)                       # без курсора — последняя свеча
+    _hover(page, len(df) - 20)
+    page.wait_for_function("(d) => document.querySelector('#sym-chart .price-legend dd').textContent === d",
+                           arg=df.index[-20].strftime("%d.%m.%Y"), timeout=TIMEOUT)
+    check(len(df) - 20)
+    page.mouse.move(2, 2)
+    page.wait_for_function("(d) => document.querySelector('#sym-chart .price-legend dd').textContent === d",
+                           arg=df.index[-1].strftime("%d.%m.%Y"), timeout=TIMEOUT)
+    live.check_clean()
+
+
+def test_live_symbol_zoom_and_go_to_date(live):
+    page = _open_symbol(live)
+    start = _price(page)["from"]
+    page.locator("#sym-chart button[data-zoom=in]").click()
+    _wait_price(page, "d.from > a", start)
+    assert _price(page).get("period") is None, "после масштаба период не подсвечен"
+    page.locator("#sym-chart button[data-zoom=out]").click()
+    page.locator("#sym-chart button[data-zoom=out]").click()
+    _wait_price(page, "d.from < a", start)
+    page.locator("#sym-chart button[data-zoom=reset]").click()
+    _wait_price(page, "d.from === a", start)
+    assert _price(page)["period"] == "1Y"
+    page.locator("#price-date").fill("2018-06-15")
+    _wait_price(page, "d.from < '2018-06-15' && d.to > '2018-06-15'")
+    assert _legend(page)["Дата"] == "15.06.2018"
+    live.check_clean()
+
+
+def test_live_symbol_hourly_loads_older_by_date(live):
+    page = _open_symbol(live, "#/symbol/SBER?tf=h")
+    _wait_price(page, "d.count === '500'")
+    day = str(iss_fake.ohlc("SBER").index[-100].date())
+    page.locator("#price-date").fill(day)
+    _wait_price(page, "d.from?.slice(0, 10) <= a && d.to?.slice(0, 10) >= a", day)
+    assert int(_price(page)["count"]) in (1000, 1500)
+    page.locator("#price-date").fill("2015-01-12")
+    page.wait_for_function("() => document.querySelector('#sym-chart .price-status').textContent.startsWith('История начинается')",
+                           timeout=TIMEOUT)
+    assert _price(page)["count"] == str(9 * iss_fake.HOURLY_DAYS)
+    calls = [u for u in live.iss_calls if "interval=60" in u]
+    assert len(calls) == len(set(calls)), "страницы не перезапрашиваются"
+    live.check_clean()
+
+
+def test_live_symbol_hourly_error_and_retry(live):
+    down = [True]
+    page = _open_symbol(live)
+    page.route(re.compile(r"iss\.moex\.com.*interval=60"),
+               lambda r: r.fulfill(status=500, headers={"Access-Control-Allow-Origin": "*"}) if down[0] else r.fallback())
+    page.locator("#sym-chart button[data-tf=h]").click()
+    retry = page.locator("#sym-chart .price-status button")
+    retry.wait_for(timeout=TIMEOUT)
+    assert "не загрузились" in page.locator("#sym-chart .price-status").inner_text()
+    assert page.locator("#sym-chart .price-box").get_attribute("data-count") == "0"
+    down[0] = False
+    retry.click()
+    _wait_price(page, "d.count === '500'")
+    assert page.locator("#sym-chart .price-status").inner_text() == ""
+    live.check_clean(allow=(r"Failed to load resource.*500",))
+
+
+def test_live_symbol_period_chosen_on_growth_applies_to_price(live):
+    page = _open_symbol(live)
+    _price(page)
+    page.locator("#sym-chart button[data-v=growth]").click()
+    page.locator("#sym-chart button[data-v='5Y']").click()
+    page.locator("#sym-chart button[data-v=price]").click()
+    page.wait_for_timeout(500)
+    s = _price(page)
+    assert s["period"] == "5Y", s
+    assert _days_ago(s["from"]) > 4 * 365, f"подсвечено «5Л», а на графике с {s['from']}"
+
+
+def test_live_symbol_visible_range_hooks_survive_repaint(live):
+    """CONTRACT: data-from/data-to — видимый диапазон; они должны быть и после перерисовки (тип, таймфрейм)."""
+    page = _open_symbol(live)
+    _price(page)
+    missing = []
+    for sel in ("data-v=line", "data-v=candles", "data-tf=w", "data-tf=m", "data-tf=h"):
+        page.locator(f"#sym-chart button[{sel}]").click()
+        page.wait_for_timeout(500)
+        s = _price(page)
+        if not (s.get("from") and s.get("to")):
+            missing.append(sel)
+    assert not missing, f"после этих кнопок пропали data-from/data-to: {missing}"
 
 
 def test_live_index_candles_without_volume(live):
-    live.goto("", "#/symbol/IMOEX?m=price&k=candles")
-    page = live.page
-    _wait_blocks(page, 8)
-    s = _kind_state(page)
-    assert s["shown"] and s["pressed"] == "candles" and s["type"] == "bar" and not s["volume"] and s["note"], s
+    page = _open_symbol(live, "#/symbol/IMOEX", 8)
+    s = _price(page)
+    assert s["kindShown"] and s["pressed"] == "candles" and s["kind"] == "candles" and s["volume"] == "0", s
+    assert _bars(page, "volume") == [] and not any("Объём" in k for k in _legend(page))
+    assert page.locator("#sym-chart button[data-tf=h]").is_hidden(), "у бумаги нет interval=60 в candleborders"
     _assert_no_bad_text(page)
+    live.check_clean()
+
+
+def test_live_index_without_ohlc_is_line_only(live, monkeypatch):
+    def strip(fn, name, cols):
+        def wrapped(secid, *a, **kw):
+            out = fn(secid, *a, **kw)
+            if secid == "IMOEX":
+                names = out[name]["columns"]
+                for row in out[name]["data"]:
+                    for c in cols:
+                        row[names.index(c)] = None
+            return out
+        return wrapped
+
+    monkeypatch.setattr(iss_fake, "_candles", strip(iss_fake._candles, "candles", ("open", "high", "low")))
+    monkeypatch.setattr(iss_fake, "_history", strip(iss_fake._history, "history", ("OPEN", "HIGH", "LOW")))
+    page = _open_symbol(live, "#/symbol/IMOEX", 8)
+    s = _price(page)
+    assert s["kind"] == "line" and not s["kindShown"], s
+    assert list(_legend(page)) == ["Дата", "Закрытие", "Изменение"]
     live.check_clean()
 
 

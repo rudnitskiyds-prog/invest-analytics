@@ -1,4 +1,4 @@
-// Новости (web/CONTRACT.md, «Новости»): загрузка news.json, карточки, метки на графике цены.
+// Новости (web/CONTRACT.md, «Новости»): загрузка news.json, карточки, привязка к свечам графика цены.
 // Тексты из файла — только как текст; ссылки — только http(s).
 
 import { DATA_BASE } from "./config.js";
@@ -114,50 +114,23 @@ export async function fillChanges(root) {
 
 // ---------------------------------------------------------------- метки на графике цены
 
+const MSK_HOUR = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Moscow", dateStyle: "short", timeStyle: "short" });
+
 /**
- * Разложить новости по датам графика (отсортированные ISO-даты): выходной — на следующий торговый день,
- * позже последней свечи — на неё, раньше начала периода (from) — не показываем. → Map(индекс даты → [item]).
- * На недельных и месячных свечах dates — последние дни свечей, from — первый день первой.
+ * Разложить новости по свечам (dates — по возрастанию): выходной — на следующую свечу,
+ * позже последней — на неё, раньше начала (from) — не показываем. → Map(индекс свечи → [item], новые первыми).
+ * На недельных и месячных свечах dates — последние дни свечей, from — первый день первой;
+ * hourly — dates вида «ГГГГ-ММ-ДД ЧЧ:ММ» по Москве.
  */
-export function newsByIndex(items, dates, from = dates[0]) {
+export function newsByIndex(items, dates, from = dates[0], hourly = false) {
   const out = new Map();
   for (const x of items) {
-    const day = MSK_DAY.format(new Date(x.time));
-    if (!dates.length || day < from) continue;
-    let i = dates.findIndex((d) => d >= day);
+    const at = new Date(x.time);
+    const key = hourly ? `${MSK_HOUR.format(at).slice(0, 13)}:00` : MSK_DAY.format(at);
+    if (!dates.length || key < from) continue;
+    let i = dates.findIndex((d) => d >= key);
     if (i < 0) i = dates.length - 1;
     (out.get(i) || out.set(i, []).get(i)).push(x);
   }
   return out;
-}
-
-/** Плагин Chart.js: ссылки-метки поверх графика у оси X, подсказка — по наведению и фокусу. */
-export function newsMarks(items, from) {
-  let drawn = "";
-  return {
-    id: "newsMarks",
-    afterLayout(chart) {
-      const { left, right, bottom, width } = chart.chartArea;
-      const key = `${left}|${width}|${bottom}`;
-      if (key === drawn) return;
-      drawn = key;
-      const box = chart.canvas.parentElement;
-      box.querySelector(".news-marks")?.remove();
-      const groups = [];   // близкие метки сливаются в одну, чтобы не накладываться
-      for (const [i, list] of [...newsByIndex(items, chart.data.labels, from)].sort((a, b) => a[0] - b[0])) {
-        const x = chart.scales.x.getPixelForValue(i);
-        const g = groups.at(-1);
-        if (g && x - g.x < 18) g.list.push(...list);
-        else groups.push({ x, list: [...list] });
-      }
-      box.append(h("div", { class: "news-marks" }, groups.map(({ x, list }) => {
-        list.sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
-        const side = x - left < 130 ? " to-right" : right - x < 130 ? " to-left" : "";
-        const lines = list.slice(0, 3).map((n) => `${MSK.format(new Date(n.time))}: ${n.title.split("\n")[0]}`);
-        if (list.length > 3) lines.push(`и ещё ${list.length - 3}`);
-        return ext(list[0].url, [h("span", { class: "news-tip", "aria-hidden": "true" }, lines.map((t) => h("span", {}, t)))],
-          { class: `news-mark${side}`, style: `left:${x}px;top:${bottom}px`, "aria-label": `Новость: ${lines.join("; ")}` });
-      })));
-    },
-  };
 }

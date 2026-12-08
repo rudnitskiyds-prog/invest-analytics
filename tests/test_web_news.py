@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from tests.test_web_my import _fill_portfolio, _add_tx, _tab, D_BUY, LQDT_QTY, LQDT_PRICE
-from tests.test_web_smoke import IDLE, TIMEOUT, browser, demo, live, news_item, server  # noqa: F401  (фикстуры)
+from tests import iss_fake
+from tests.test_web_smoke import (IDLE, TIMEOUT, _hover, _open_symbol, _price, _wait_price, browser, demo, live,  # noqa: F401
+                                  news_item, server)
 
 XSS = '<img src=x onerror="window.__xss=1">Заголовок с разметкой'
 
@@ -64,29 +66,47 @@ def test_home_block_important_first_max_five(demo):
     demo.check_clean()
 
 
+def _at(item, day, hour):
+    return {**item, "time": f"{day}T{hour}:00:00+03:00"}
+
+
 def test_symbol_block_and_chart_marks(live):
-    live.news = ([news_item(f"s{i}", f"Сбер {i}", i * 24, tickers=["SBER"]) for i in range(1, 8)]
-                 + [news_item("g", "Только Газпром", 1, tickers=["GAZP"])])
-    live.goto("", "#/symbol/SBER")
-    page = live.page
+    days = iss_fake.ohlc("SBER").index
+    day, other = str(days[-10].date()), str(days[-60].date())
+    live.news = ([_at(news_item("b", XSS, tickers=["SBER"]), day, 14), _at(news_item("a", "Сбер раньше", tickers=["SBER"]), day, 12),
+                  _at(news_item("o", "Сбер давно", tickers=["SBER"]), other, 12)]
+                 + [_at(news_item("g", "Только Газпром", tickers=["GAZP"]), str(days[-30].date()), 12)])
+    page = _open_symbol(live)
     page.wait_for_selector("#sym-news .news-item", timeout=TIMEOUT)
-    assert _titles(page, "#sym-news") == [f"Сбер {i}" for i in range(1, 6)]
-    page.wait_for_selector("#sym-chart a.news-mark", timeout=TIMEOUT)
-    labels = " ".join(page.locator("#sym-chart a.news-mark").evaluate_all("(a) => a.map((x) => x.getAttribute('aria-label'))"))
-    assert "Сбер 1" in labels and "Газпром" not in labels
+    assert _titles(page, "#sym-news") == [XSS, "Сбер раньше", "Сбер давно"]
+    _wait_price(page, "d.markers === '2'")
+    marks = page.evaluate("() => window.__lw.candles.markers().map((m) => [new Date(m.time * 1000).toISOString().slice(0, 10), m.text])")
+    assert marks == [[other, "Н"], [day, "Н"]], "только новости Сбера, на свече своего дня"
+    line = page.locator("#sym-chart .price-news")
+    assert "наведите на свечу" in line.inner_text()
+    _hover(page, len(days) - 10)
+    page.wait_for_function("() => document.querySelector('#sym-chart .price-news').textContent.startsWith('Новость')", timeout=TIMEOUT)
+    assert line.text_content() == f"Новость: {XSS} (и ещё 1)"
+    assert page.evaluate("() => window.__xss") is None and page.locator("#sym-chart img[src='x']").count() == 0
     page.locator("#sym-chart button[data-v=ALL]").click()
-    page.wait_for_function("() => document.querySelectorAll('#sym-chart .news-marks').length === 1", timeout=TIMEOUT)
+    assert _price(page)["markers"] == "2"
+    page.locator("#sym-chart button[data-v=line]").click()
+    _wait_price(page, "d.kind === 'line' && d.markers === '2'")
+    assert page.evaluate("() => [window.__lw.line.markers().length, window.__lw.candles.markers().length]") == [2, 0]
+    page.locator("#sym-chart button[data-tf=h]").click()
+    _wait_price(page, "d.tf === 'h' && d.count === '500'")
+    hours = page.evaluate("() => window.__lw.line.markers().map((m) => new Date(m.time * 1000).toISOString().slice(0, 16))")
+    assert hours == [f"{day}T12:00", f"{day}T14:00"], "на часовых — свеча своего часа; старше загруженных не показываем"
     live.check_clean()
 
 
 def test_symbol_without_news_has_no_block(live):
     live.news = []
-    live.goto("", "#/symbol/SBER")
-    page = live.page
-    page.wait_for_selector("#sym-chart canvas", timeout=TIMEOUT)
+    page = _open_symbol(live, blocks=8)
+    assert _price(page)["markers"] == "0"
     page.wait_for_load_state("networkidle")
     page.wait_for_function(IDLE, timeout=TIMEOUT)
-    assert page.locator("#sym-news").count() == 0 and page.locator(".news-mark").count() == 0
+    assert page.locator("#sym-news").count() == 0 and page.locator("#sym-chart .price-news").is_hidden()
     live.check_clean()
 
 

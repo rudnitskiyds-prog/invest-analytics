@@ -5,15 +5,15 @@
 
 import { fact, registerFacts } from "./assistant.js";
 import { assetBadge } from "./logo.js";
-import { barChart, candleChart, colorOf, destroyChart, heatStyle, lineChart, priceDigits } from "./charts.js";
+import { barChart, colorOf, destroyChart, heatStyle, lineChart, priceDigits } from "./charts.js";
 import { DATA_BASE } from "./config.js";
-import { aggregateCandles, candleStep } from "../lib/candles.js";
 import { INDICATORS } from "../lib/data.js";
 import { $, h, notice, put, tableWrap } from "./dom.js";
 import { assetLabel, engine, libFn, requireSymbol, toSet, UserError } from "./engine.js";
 import { FREQ_LABELS } from "./fields.js";
 import { fmtDate, fmtMetric, fmtNum, fmtPct, fmtRub } from "./format.js";
-import { fillChanges, loadNews, newsFeed, newsMarks } from "./news.js";
+import { fillChanges, loadNews, newsFeed } from "./news.js";
+import { destroyPriceChart, priceChart } from "./price-chart.js";
 import { go, href, setQuery } from "./router.js";
 import { attachSearch, classLabel } from "./search.js";
 import { riskFree } from "./riskfree.js";
@@ -147,7 +147,7 @@ function priceUnit(cls, currency) {
   return currency;
 }
 
-const fmtPrice = (v, unit) => (isNum(v) ? `${fmtNum(v, priceDigits(v))}${unit === "₽" ? " ₽" : unit === "пунктов" ? "" : unit.startsWith("%") ? " %" : ` ${unit}`}` : "—");
+const fmtPrice = (v, unit) => (isNum(v) ? `${fmtNum(v, unit.startsWith("%") ? Math.max(2, priceDigits(v)) : priceDigits(v))}${unit === "₽" ? " ₽" : unit === "пунктов" ? "" : unit.startsWith("%") ? " %" : ` ${unit}`}` : "—");
 const metric = (key, v) => fmtMetric(key, v, toSet(engine.metrics?.PERCENT_FIELDS));
 /** Крупные суммы компактно: «6,50 трлн ₽», «12,3 млрд ₽»; точное значение — в подсказке. */
 function fmtBigRub(v) {
@@ -237,6 +237,7 @@ export function onShow(r) {
 /** Ушли со страницы: поздние ответы не должны менять заголовок другой страницы. */
 export function onHide() {
   gen++;
+  destroyPriceChart();   // догрузка часовых и поздние ответы не должны работать на чужой странице
 }
 
 export function onGlobalChange() {
@@ -324,6 +325,7 @@ function render() {
   facts = [];
   const root = $("#sym-root");
   root.querySelectorAll("canvas").forEach(destroyChart);
+  destroyPriceChart();
   const t = route.ticker;
   $("#sym-title").textContent = t;
   $("#sym-lead").textContent = "";
@@ -533,7 +535,7 @@ function buildBlocks(root, ctx) {
     put(body, h("div", { class: "kpis" },
       kpi("Цена", fmtPrice(s.last, unit), s.prevClose != null ? `цена накануне ${fmtPrice(s.prevClose, unit)}` : ""),
       kpi("Изменение за день", h("span", { class: signClass(s.changePct) }, signed(s.changePct, 2)),
-        isNum(s.change) ? `${s.change > 0 ? "+" : ""}${fmtNum(s.change, Math.abs(s.change) < 0.01 ? 4 : priceDigits(s.last))} ${unit.startsWith("%") ? "п. п." : unit === "пунктов" ? "" : unit}` : ""),
+        isNum(s.change) ? `${s.change > 0 ? "+" : ""}${fmtNum(s.change, Math.abs(s.change) < 0.01 ? 4 : Math.max(2, priceDigits(s.last)))} ${unit.startsWith("%") ? "п. п." : unit === "пунктов" ? "" : unit}` : ""),
       h("div", { class: "kpi" }, h("div", { class: "kpi-name", title: "Минимум и максимум внутридневных цен (свечи ISS) за 52 недели" }, "Диапазон 52 недель"),
         h("div", { class: "kpi-value kpi-range" }, `${fmtPrice(s.low52, unit)} — ${fmtPrice(s.high52, unit)}`), range),
       kpi("Оборот за день", fmtBigRub(s.valueRub)),
@@ -561,55 +563,83 @@ function buildBlocks(root, ctx) {
     if (!live()) return;
     let per = route.query.get("p") || "1Y";
     if (!CHART_PERIODS.some(([k]) => k === per)) per = "1Y";
-    let mode = route.query.get("m") === "price" ? "price" : "growth";
-    let kind = route.query.get("k") === "candles" ? "candles" : "line";
+    let picked = route.query.get("p") === per;   // период выбран явно (адрес или кнопка), а не по умолчанию
+    // при сравнении с бумагой по умолчанию «Рост 100 ₽», иначе свечи цены
+    const defaultMode = c ? "growth" : "price";
+    let mode = ["price", "growth"].includes(route.query.get("m")) ? route.query.get("m") : defaultMode;
+    let kind = route.query.get("k") === "line" ? "line" : "candles";
+    let tf = ["h", "w", "m"].includes(route.query.get("tf")) ? route.query.get("tf") : "d";
+    let view = tf === "d" || (picked && tf !== "h") ? per : null;   // период, выставленный на графике цены
+    let price = null;                     // интерактивный график; null — ещё не создан или не загрузился
     const { canvas, box } = chartCard(`График ${t}`);
-    const { canvas: volCanvas, box: volBox } = chartCard(`Объём торгов ${t}`, "vol");
-    const stepNote = h("p", { class: "hint" });
     const kindGroup = h("div", { class: "seg", role: "group", "aria-label": "Тип графика" });
     const perGroup = h("div", { class: "seg", role: "group", "aria-label": "Период графика" });
     const modeGroup = h("div", { class: "seg", role: "group", "aria-label": "Что показывать" });
     const caption = h("p", { class: "card-sub" });
+    const growthBox = h("div", {}, caption, box);
+    const priceBox = h("div", {}, skeleton(6));
     let news = [];
+    let creating = false;
+    let stale = false;   // период выбран, пока графика цены не было на экране
+
+    // скрытый график не знает своей ширины: период ставим, когда он уже виден и получил размеры (два кадра)
+    const applyPeriod = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!stale || !price || mode !== "price" || !live()) return;
+      stale = false;
+      if (tf === "h" && ["5Y", "10Y", "ALL"].includes(per)) { view = null; buttons(); }   // на часовых таких нет
+      else price.setPeriod(per);
+    }));
+
+    const query = (key, value, def) => {
+      setQuery({ [key]: value === def ? "" : value });
+      if (value === def) route.query.delete(key);
+      else route.query.set(key, value);
+    };
+    const press = (group, value) => [...group.children].forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === value)));
+    const buttons = () => {
+      press(perGroup, mode === "price" ? view : per);
+      press(modeGroup, mode);
+      press(kindGroup, price && !price.hasOhlc ? "line" : kind);
+      kindGroup.hidden = !!price && !price.hasOhlc;
+      // часовых на годы вперёд не грузим: длинные периоды — на дневных и крупнее
+      [...perGroup.children].forEach((x) => { x.disabled = mode === "price" && tf === "h" && ["5Y", "10Y", "ALL"].includes(x.dataset.v); });
+    };
+
+    const showPrice = async () => {
+      if (price || creating) return;
+      creating = true;
+      try {
+        price = await priceChart(priceBox, {
+          ticker: t, ohlc: p.ohlc, unit, volUnit: ["share", "fund", "bond"].includes(cls) ? "Объём, шт." : "Объём",
+          kind, tf, period: picked ? per : null, startOf: (code) => periodStart(p.close.dates, code),
+          changeNote: cls === "share" || cls === "fund" ? "Изменение цены — без дивидендов."
+            : cls === "bond" ? "Изменение цены — без купонов." : "",
+          // «1Г» не пишется в адрес только на дневных — там это вид по умолчанию
+          onTf: (v) => { tf = v; query("tf", v, "d"); if (picked) query("p", per, v === "d" ? "1Y" : null); buttons(); },
+          onView: (code) => { view = code; buttons(); },
+        });
+        // пока грузилась библиотека, могли нажать тип графика или период
+        price?.setKind(kind);
+        if (price && news.length) price.setNews(news);
+        buttons();
+        applyPeriod();
+      } catch (e) {
+        console.warn(e);
+        if (live()) put(priceBox, notice("warn", "График цены не загрузился. Обновите страницу; «Рост 100 ₽» доступен."));
+      } finally {
+        creating = false;
+      }
+    };
 
     const draw = () => {
-      box.querySelector(".news-marks")?.remove();
-      // свечи — только для цены одной бумаги и только если за период есть OHLC
-      let k = null;
-      let step = null;
-      if (mode === "price" && !c && p.ohlc) {
-        const from = periodStart(p.close.dates, per);
-        const first = p.ohlc.dates.findIndex((d) => d >= from);
-        const cut = Object.fromEntries(["dates", "open", "high", "low", "close", "volume"].map((x) => [x, p.ohlc[x]?.slice(first)]));
-        step = candleStep(cut.dates[0], cut.dates.at(-1));
-        k = aggregateCandles(cut, step);
-        if (!k.dates.length) k = null;
-      }
-      const candles = k && kind === "candles";
-      const hasVolume = candles && k.volume.some((v) => v > 0);
-      // переключатель виден и на «Росте 100 ₽»: выбор свечей сам переключает на цену
-      kindGroup.hidden = !!c || !p.ohlc?.dates.length || (mode === "price" && !k);
-      volBox.hidden = !hasVolume;
-      stepNote.hidden = !candles;
-      if (!hasVolume) destroyChart(volCanvas);
-      canvas.setAttribute("aria-label", `${candles ? "Свечной график" : "График"} ${t}`);
-      [...kindGroup.children].forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === (candles ? "candles" : "line") ? "true" : "false"));
-      const plugins = news.length ? [newsMarks(news, candles ? k.from[0] : undefined)] : [];
-      [...perGroup.children].forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === per ? "true" : "false"));
-      [...modeGroup.children].forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === mode ? "true" : "false"));
-      const xDays = per === "1M" || per === "6M";
-      if (candles) {
-        caption.textContent = `Цена, ${fmtDate(k.from[0])} — ${fmtDate(k.dates.at(-1))}`;
-        stepNote.textContent = `Свечи ${{ D: "дневные: одна свеча — торговый день", W: "недельные: одна свеча — неделя", M: "месячные: одна свеча — месяц" }[step]}.`;
-        candleChart(canvas, hasVolume ? volCanvas : null, { candles: k, step, yTitle: `Цена, ${unit}`,
-          volTitle: ["share", "fund", "bond"].includes(cls) ? "Объём, шт." : "Объём", plugins });
-        return;
-      }
+      growthBox.hidden = mode !== "growth";
+      priceBox.hidden = mode !== "price";
+      buttons();
       if (mode === "price") {
-        const from = periodStart(p.close.dates, per);
-        const s = engine.data.sliceSeries(p.close, from, null);
-        caption.textContent = `Цена закрытия, ${fmtDate(s.dates[0])} — ${fmtDate(s.dates.at(-1))}`;
-        lineChart(canvas, { series: [{ name: t, ...s }], yTitle: `Цена, ${unit}`, yFormat: "price", xDays, plugins });
+        destroyChart(canvas);
+        // создаём, только когда блок виден: график берёт размеры контейнера
+        showPrice();
+        applyPeriod();
         return;
       }
       const cols = { [t]: p.ret };
@@ -624,34 +654,40 @@ function buildBlocks(root, ctx) {
       caption.textContent = `Рост 100 ₽ вложений, ${fmtDate(reb.dates[0])} — ${fmtDate(reb.dates.at(-1))}. ` +
         `${p.withDivs ? `${t} — с учётом дивидендов. ` : ""}${c?.withDivs ? `${cmp} — с учётом дивидендов. ` : ""}` +
         (b ? `Бенчмарк — ${assetLabel(benchKey)}.` : "");
-      lineChart(canvas, { series, yTitle: "Стоимость, база = 100", yFormat: "num", xDays, plugins });
+      lineChart(canvas, { series, yTitle: "Стоимость, база = 100", yFormat: "num", xDays: per === "1M" || per === "6M" });
     };
+    const setMode = (v) => { mode = v; query("m", v, defaultMode); draw(); };
     perGroup.append(...CHART_PERIODS.map(([k, label, full]) => h("button", {
       type: "button", class: "seg-btn", "data-v": k, "aria-label": full, title: full,
-      onclick: () => { per = k; setQuery({ p: k === "1Y" ? "" : k }); route.query.set("p", k); draw(); },
+      onclick: () => {
+        per = k;
+        view = k;
+        picked = true;
+        query("p", k, tf === "d" ? "1Y" : null);
+        stale = true;
+        draw();
+      },
     }, label)));
-    modeGroup.append(
-      h("button", { type: "button", class: "seg-btn", "data-v": "growth", onclick: () => { mode = "growth"; setQuery({ m: "" }); route.query.delete("m"); draw(); } }, "Рост 100 ₽"),
-      h("button", { type: "button", class: "seg-btn", "data-v": "price", onclick: () => { mode = "price"; setQuery({ m: "price" }); route.query.set("m", "price"); draw(); } }, "Цена"));
+    modeGroup.append(...[["growth", "Рост 100 ₽"], ["price", "Цена"]].map(([v, label]) =>
+      h("button", { type: "button", class: "seg-btn", "data-v": v, onclick: () => setMode(v) }, label)));
     kindGroup.append(...[["line", "Линия"], ["candles", "Свечи"]].map(([v, label]) => h("button", {
       type: "button", class: "seg-btn", "data-v": v,
       onclick: () => {
         kind = v;
-        if (v === "candles" && mode !== "price") { mode = "price"; setQuery({ m: "price" }); route.query.set("m", "price"); }
-        setQuery({ k: v === "line" ? "" : v });
-        if (v === "line") route.query.delete("k");
-        else route.query.set("k", v);
-        draw();
+        query("k", v, "candles");
+        price?.setKind(v);
+        if (mode !== "price") setMode("price");
+        else buttons();
       },
     }, label)));
     setSub("");
     if (p.ohlc?.splitAdjusted === false) notes.push(h("p", { class: "hint" }, "Цены без корректировки на сплиты."));
-    put(body, ...notes, h("div", { class: "chart-head" }, perGroup, modeGroup, kindGroup), caption, box, volBox, stepNote);
+    put(body, ...notes, h("div", { class: "chart-head" }, perGroup, modeGroup, kindGroup), growthBox, priceBox);
     draw();
     // метки новостей дорисовываются, когда придёт news.json: график его не ждёт
     loadNews().then((all) => {
       news = all.filter((x) => x.tickers.includes(t));
-      if (news.length && live()) draw();
+      if (news.length && live()) price?.setNews(news);
     }).catch((e) => console.warn(e));
   });
 
