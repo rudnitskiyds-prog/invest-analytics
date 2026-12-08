@@ -8,12 +8,11 @@ from pathlib import Path
 
 import pytest
 
+from tests import iss_fake
 from tests.test_web_smoke import IDLE, ROOT, TIMEOUT, Session, browser, demo, server  # noqa: F401  (фикстуры)
 
 DATA = ROOT / "public" / "data"
-N_STRATEGIES = len(json.loads((DATA / "portfolios.json").read_text(encoding="utf-8"))["items"])
-INDICES = json.loads((DATA / "indices.json").read_text(encoding="utf-8"))["items"]
-RET_INDICES = [i for i in INDICES if isinstance(i.get("ret_1y"), (int, float))]
+N_STRATEGIES = sum(1 for it in json.loads((ROOT / "public/data/portfolios.json").read_text(encoding="utf-8"))["items"].values() if it.get("row", {}).get("group") != "Тематические")   # отраслевые — в «Индексах»
 
 HERO_IDX = """() => [...document.querySelectorAll('#hero-seg button')].findIndex((b) => b.getAttribute('aria-current') === 'true')"""
 # слайдшоу героя — готовые скриншоты web/img/screens по порядку: (файл, подпись, адрес в шапке окна)
@@ -296,7 +295,7 @@ def test_tape_and_facts(demo):
     assert page.evaluate("() => getComputedStyle(document.querySelector('#home-tape-track')).animationPlayState") == "running"
     facts = page.locator("#home-facts li").all_inner_texts()
     assert len(facts) == 4 and facts[0].startswith("20+"), facts
-    assert page.locator("#fact-idx").inner_text() == str(len(INDICES))
+    assert page.locator("#fact-idx").inner_text() == "46"   # 37 индексов и 9 индикаторов каталога
     assert page.locator("#fact-npf").inner_text() == "33"
     demo.check_clean()
 
@@ -382,8 +381,8 @@ def test_soon_card_leads_to_stub_from_home(demo):
 
 
 # ================================================================ ленты
-@pytest.mark.parametrize("track,n", [("home-portfolios", N_STRATEGIES), ("home-indices", len(INDICES))])
-def test_rails_scroll(demo, track, n):
+def test_rails_scroll(demo):
+    track, n = "home-portfolios", N_STRATEGIES
     page = _open(demo)
     cards = page.locator(f"#{track} > *")
     assert cards.count() == n and n >= 10, (cards.count(), n)
@@ -416,8 +415,8 @@ def test_rails_scroll(demo, track, n):
 
 
 # ================================================================ одинаковые плашки и текст внутри
-SIZE_GROUPS = ["#home-portfolios > *", "#home-indices > li", "#home-popular > li", "#home-covers a.cv", "#home-facts li"]
-CARD_SELECTORS = ["#home-portfolios a.pf-card", "#home-indices a.hx-idx", "#home-popular a.pop-card", "#home-covers a.cv", "#home-facts li"]
+SIZE_GROUPS = ["#home-portfolios > *", "#home-popular > li", "#home-covers a.cv", "#home-facts li"]
+CARD_SELECTORS = ["#home-portfolios a.pf-card", "#home-popular a.pop-card", "#home-covers a.cv", "#home-facts li"]
 
 
 def _rects(page, sel):
@@ -441,9 +440,8 @@ def test_cards_equal_size_and_no_overflow(browser, server, width):  # noqa: F811
             for hs in rows.values():
                 assert max(hs) - min(hs) <= 1, (sel, width, hs)
         # лента: все плашки — в одной строке и одной высоты
-        for sel in ("#home-portfolios > *", "#home-indices > li"):
-            hs = [r["h"] for r in _rects(page, sel)]
-            assert max(hs) - min(hs) <= 1, (sel, width, hs)
+        hs = [r["h"] for r in _rects(page, "#home-portfolios > *")]
+        assert max(hs) - min(hs) <= 1, (width, hs)
         # ничто внутри плашки не выходит за её края
         for sel in CARD_SELECTORS:
             bad = page.evaluate("""(sel) => { const out = []; for (const c of document.querySelectorAll(sel)) { const b = c.getBoundingClientRect();
@@ -452,7 +450,7 @@ def test_cards_equal_size_and_no_overflow(browser, server, width):  # noqa: F811
                 return out.slice(0, 5); }""", sel)
             assert not bad, (sel, width, bad)
         # текст плашек не обрезан по ширине (кроме намеренного многоточия у ticker/name/price)
-        wide = page.evaluate("""() => [...document.querySelectorAll('.pf-name, .pf-stats > span, .idx-ret, .cv-t b, .cv-d, .hx-facts-grid b, .hx-facts-grid span')]
+        wide = page.evaluate("""() => [...document.querySelectorAll('.pf-name, .pf-stats > span, .pf-legend > span, .cv-t b, .cv-d, .hx-facts-grid b, .hx-facts-grid span')]
             .filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => [e.className, e.textContent.slice(0, 40), e.scrollWidth, e.clientWidth])""")
         assert not wide, (width, wide)
         assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"), \
@@ -465,7 +463,7 @@ def test_cards_equal_size_and_no_overflow(browser, server, width):  # noqa: F811
         s.close()
 
 
-VERT_JS = """() => [...document.querySelectorAll('#hero-fit > div, #home-portfolios > a, #home-indices a.hx-idx, #home-popular a.pop-card, #home-covers a.cv, #home-facts li')]
+VERT_JS = """() => [...document.querySelectorAll('#hero-fit > div, #home-portfolios > a, #home-popular a.pop-card, #home-covers a.cv, #home-facts li')]
     .filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)
     .map((e) => [e.id || e.className, e.scrollWidth, e.clientWidth, e.scrollHeight, e.clientHeight])"""
 
@@ -483,32 +481,23 @@ def test_stress_long_names_and_big_font(browser, server, width):  # noqa: F811
         long = "СверхдлинноеНазваниеБезПробеловДляПроверкиПереносаСтроки1234"   # 60 символов
         assert len(long) == 60
 
-        def mutate(name):
-            def handler(route):
-                data = json.loads((DATA / name).read_text(encoding="utf-8"))
-                if name == "portfolios.json":
-                    for i, (_, it) in enumerate(data["items"].items()):
-                        it["row"]["name"] = long if i % 2 else "Короткий " + str(i)
-                else:
-                    for i, it in enumerate(data["items"]):
-                        it["short"], it["name"] = (long, long) if i % 2 else ("Ко " + str(i), "Ко " + str(i))
-                route.fulfill(status=200, content_type="application/json", body=json.dumps(data, ensure_ascii=False))
-            return handler
+        def mutate(route):
+            data = json.loads((DATA / "portfolios.json").read_text(encoding="utf-8"))
+            for i, (_, it) in enumerate(data["items"].items()):
+                it["row"]["name"] = long if i % 2 else "Короткий " + str(i)
+            route.fulfill(status=200, content_type="application/json", body=json.dumps(data, ensure_ascii=False))
 
-        for n in ("portfolios.json", "indices.json"):
-            s.page.route(f"**/public/data/{n}", mutate(n))
+        s.page.route("**/public/data/portfolios.json", mutate)
         s.goto("?demo=1")
         s.page.add_style_tag(content="html { font-size: 125%; }")
         s.page.wait_for_selector("#home-portfolios a.pf-card", timeout=TIMEOUT)
-        s.page.wait_for_selector("#home-indices li", timeout=TIMEOUT)
         s.page.wait_for_timeout(500)
         names = s.page.evaluate("() => [...document.querySelectorAll('#home-portfolios .pf-name')].map((e) => e.textContent.length)")
         assert len(set(names)) > 1 and max(names) == 60, names   # длины разные: без stretch высоты бы разошлись
-        for sel in ("#home-portfolios > *", "#home-indices > li"):
-            hs = [r["h"] for r in _rects(s.page, sel)]
-            assert max(hs) - min(hs) <= 1, (sel, width, hs)
+        hs = [r["h"] for r in _rects(s.page, "#home-portfolios > *")]
+        assert max(hs) - min(hs) <= 1, (width, hs)
         _assert_no_vertical_overflow(s.page, width)
-        wide = s.page.evaluate("""() => [...document.querySelectorAll('#home-portfolios a.pf-card, #home-indices a.hx-idx')].flatMap((c) => { const b = c.getBoundingClientRect();
+        wide = s.page.evaluate("""() => [...document.querySelectorAll('#home-portfolios a.pf-card')].flatMap((c) => { const b = c.getBoundingClientRect();
             return [...c.querySelectorAll('*')].filter((e) => !e.closest('svg') && e.getBoundingClientRect().width && e.getBoundingClientRect().right > b.right + 1).map((e) => e.className); })""")
         assert not wide, wide
         assert s.page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
@@ -526,16 +515,21 @@ CONTRAST_JS = """() => { const lum = (c) => { const f = (v) => (v <= 0.03928 ? v
     fg = lum(parse(getComputedStyle(td).color)); return [td.textContent, (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05), td.className]; }); }"""
 
 
-def test_corr_heatmap_contrast(demo):
-    """Текст каждой ячейки (тёмный или белый) читается: WCAG-контраст по вычисленным цветам ≥ 4,4 (шрифт 12,5 px)."""
-    page = _open(demo)
-    page.wait_for_selector("#home-corr table.heatmap tbody tr", timeout=TIMEOUT)
-    cells = page.evaluate(CONTRAST_JS)
-    assert len(cells) >= 25
-    assert any("hm-dark" in c[2] for c in cells), "есть яркие ячейки с белым текстом"
-    low = [c for c in cells if c[1] < 4.4]
-    assert not low, low
-    demo.check_clean()
+def test_corr_heatmap_contrast(browser, server):  # noqa: F811
+    """Текст каждой ячейки (тёмный или белый) читается: WCAG-контраст по вычисленным цветам ≥ 4,4 (шрифт 12,5 px). Корреляции — по свечам ISS (поддельным)."""
+    s = Session(browser, server, live=True)
+    try:
+        s.goto("")
+        page = s.page
+        page.wait_for_selector("#home-corr table.heatmap tbody tr", timeout=TIMEOUT)
+        cells = page.evaluate(CONTRAST_JS)
+        assert len(cells) >= 25
+        assert any("hm-dark" in c[2] for c in cells), "есть яркие ячейки с белым текстом"
+        low = [c for c in cells if c[1] < 4.4]
+        assert not low, low
+        s.check_clean(allow=(r"404.*bond_quotes",))
+    finally:
+        s.close()
 
 
 COVERS = [("nx-learn.jpg", "#/blog", "Блог", False), ("nx-simulator.jpg", "#/simulator", "Симулятор инвестиций", True),
@@ -743,9 +737,9 @@ def test_popular_has_no_dashes_and_bond_shows_price_and_yield(demo):
     text = page.locator("#home-popular").inner_text()
     assert "—" not in text and "-:" not in text, text
     bond = page.locator("#home-popular a[href*=SU26238RMFS4] .pop-side").inner_text().replace("\xa0", " ")
-    assert "Цена 508,43 ₽" in bond and "Доходность 16,5 %" in bond and "6 мес." not in bond and "50,84" not in bond, bond
+    assert "Цена 508,43 ₽" in bond and "Доходность 16,5 %" in bond and "За день" not in bond and "50,84" not in bond, bond
     sber = page.locator("#home-popular a[href*=SBER] .pop-side").inner_text()
-    assert (sber.startswith("6 мес.") or "нет данных" in sber) and "Цена" not in sber, sber   # в демо symbol_stats синтетический
+    assert (sber.startswith("За день") or "нет данных" in sber) and "Цена" not in sber, sber   # изменение за день — из ISS, в демо его может не быть
     demo.check_clean()
 
 
@@ -771,25 +765,78 @@ def test_popular_bond_without_quotes_file_is_no_data(demo):
 
 
 def test_popular_live_sber_and_ydex_show_numbers(browser, server):  # noqa: F811
-    """Живой режим с настоящим symbol_stats.json: у SBER и YDEX есть «6 мес.» с числом (не «нет данных», не прочерк)."""
+    """Живой режим: у SBER и YDEX есть «За день» с числом из marketdata ISS (не «нет данных», не прочерк)."""
     s = Session(browser, server, live=True)
     try:
-        real = (DATA / "symbol_stats.json").read_text(encoding="utf-8")
-        s.page.route("**/public/data/symbol_stats.json", lambda r: r.fulfill(status=200, content_type="application/json", body=real))
+        md = {"marketdata": {"columns": ["SECID", "BOARDID", "LASTTOPREVPRICE"],
+                             "data": [["SBER", "TQBR", -1.25], ["YDEX", "TQBR", 0.8], ["SBER", "SMAL", 5.0]]}}
+        s.page.route("**/engines/stock/markets/shares/securities.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(md)))
         s.goto("")
         s.page.wait_for_selector("#home-popular a.pop-card", timeout=TIMEOUT)
         s.page.wait_for_function("() => [...document.querySelectorAll('#home-popular .pop-price')].every((e) => e.textContent.trim())", timeout=TIMEOUT)
         for t in ("SBER", "YDEX"):
             txt = s.page.locator(f"#home-popular a[href*={t}] .pop-side").inner_text()
-            assert txt.startswith("6 мес.") and any(ch.isdigit() for ch in txt) and "нет данных" not in txt and "—" not in txt, (t, txt)
+            assert txt.startswith("За день") and any(ch.isdigit() for ch in txt) and "нет данных" not in txt and "—" not in txt, (t, txt)
         s.check_clean(allow=(r"404.*bond_quotes",))
     finally:
         s.close()
 
 
-def test_index_cards_have_no_badges(demo):
+@pytest.mark.parametrize("width", [1440, 1024, 768, 375])
+def test_home_index_rows_equal_and_inside_card(browser, server, width):  # noqa: F811
+    """Строки индексов и индикаторов: одинаковые ширина и высота, ничего не выходит за строку даже с названием в 60 символов."""
+    s = Session(browser, server, live=True, width=width)
+    try:
+        long = "СверхдлинноеНазваниеБезПробеловДляПроверкиПереносаСтроки1234"
+
+        def board(route):
+            body = iss_fake.respond(route.request.url)[1]
+            cols = body["securities"]["columns"]
+            for row in body["securities"]["data"]:
+                if row[cols.index("SECID")] in ("IMOEX", "RUSFAR"):
+                    row[cols.index("NAME")] = long
+            route.fulfill(json=body, headers={"Access-Control-Allow-Origin": "*"})
+
+        s.page.route("**/engines/stock/markets/index/securities.json*", board)
+        s.goto("")
+        for sel in ("#home-indices", "#home-indicators"):
+            s.page.wait_for_selector(f"{sel} a.ix-line", timeout=TIMEOUT)
+        for sel in ("#home-indices a.ix-line", "#home-indicators a.ix-line"):
+            rs = _rects(s.page, sel)
+            assert len(rs) == 5 and max(r["w"] for r in rs) - min(r["w"] for r in rs) <= 1, (sel, width, rs)
+            assert max(r["h"] for r in rs) - min(r["h"] for r in rs) <= 20, (sel, width, rs)   # название — не больше двух строк (line-clamp)
+        bad = s.page.evaluate("""() => [...document.querySelectorAll('#home-idx a.ix-line')].flatMap((c) => { const b = c.getBoundingClientRect();
+            return [...c.querySelectorAll('*')].filter((e) => { if (e.closest('svg')) return false; const r = e.getBoundingClientRect();
+              return r.width && (r.right > b.right + 1 || r.left < b.left - 1); }).map((e) => e.className); })""")
+        assert not bad, (width, bad)
+        assert s.page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        s.check_clean(allow=(r"404.*bond_quotes",))
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("live_mode", [True, False])
+def test_corr_has_no_horizontal_scroll_375(browser, server, live_mode):  # noqa: F811
+    s = Session(browser, server, live=live_mode, width=375)
+    try:
+        s.goto("" if live_mode else "?demo=1")
+        s.page.wait_for_selector("#home-corr table.heatmap tbody tr", timeout=TIMEOUT)
+        if live_mode:
+            assert s.page.locator("#home-corr tbody tr").count() == 9   # все отрасли — самый широкий случай
+        m = s.page.evaluate("""() => { const f = document.querySelector('#home-corr'), b = f.getBoundingClientRect();
+            return {scroll: [f, ...f.querySelectorAll('div')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
+                    out: [...f.querySelectorAll('table, th, td')].filter((e) => e.getBoundingClientRect().right > b.right + 1 || e.getBoundingClientRect().left < b.left - 1).length,
+                    page: document.documentElement.scrollWidth - document.documentElement.clientWidth}; }""")
+        assert m == {"scroll": [], "out": 0, "page": 0}, m
+        s.check_clean(allow=(r"404.*bond_quotes",))
+    finally:
+        s.close()
+
+
+def test_corr_notes_button_opens_correlations_tool(demo):
     page = _open(demo)
-    assert page.locator("#home-indices li").count() >= 10 and page.locator("#home-indices .asset-badge").count() == 0
+    page.locator("#home-corr-block .note-card", has_text="Что видно").get_by_role("link", name="Корреляции активов").click()
+    page.wait_for_function("() => location.hash.startsWith('#/tools/correlations') && !document.querySelector('#panel-correlations').hidden", timeout=TIMEOUT)
     demo.check_clean()
 
 

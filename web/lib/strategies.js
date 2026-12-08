@@ -57,3 +57,19 @@ export function allAssetKeys() {
   for (const s of Object.values(STRATEGIES)) for (const k of Object.keys(s.weights)) keys.add(k);
   return [...keys].sort();
 }
+
+// класс актива портфеля: [по тикеру, подпись, код цвета]; порядок долей на кольце — CLASS_ORDER
+const ASSET_CLASSES = [[/GOLD/, 'Золото', 'gold'], [/CORP|CBTR|CBITR/, 'Корп. облигации', 'corp'], [/GB/, 'Гособлигации', 'gov'],
+  [/RUONIA|RUSFAR/, 'Денежный рынок', 'cash'], [/./, 'Акции', 'eq']];
+const CLASS_ORDER = ['eq', 'gov', 'corp', 'gold', 'cash'];
+
+/** Веса {тикер: доля} → доли по классам активов [{name, slug, w}]. */
+export function classShares(weights) {
+  const parts = new Map();
+  for (const [key, w] of Object.entries(weights || {})) {
+    if (!(w > 0)) continue;
+    const [, name, slug] = ASSET_CLASSES.find(([re]) => re.test(key));
+    parts.set(slug, { name, slug, w: w + (parts.get(slug)?.w || 0) });
+  }
+  return [...parts.values()].sort((a, b) => CLASS_ORDER.indexOf(a.slug) - CLASS_ORDER.indexOf(b.slug));
+}

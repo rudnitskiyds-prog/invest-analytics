@@ -24,13 +24,17 @@ const HERO_SHOTS = [
 ];
 import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
 import { coverEl, loadBlog } from "./page-blog.js";
-import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indices.js";
+import { rowSummary } from "./page-indices.js";
+import { miniChart } from "./minichart.js";
+import { GROUPS, loadRows } from "../lib/indices-catalog.js";
+import { classShares } from "../lib/strategies.js";
 import { go, href, symbolHref } from "./router.js";
+import { loadSectorMonthly, loadShareDayChanges, SECTORS } from "../lib/sectors.js";
+import { isDemo } from "./state.js";
 import { attachSearch, classLabel, POPULAR } from "./search.js";
 
 const PAIRS = [["SBER", "GAZP"], ["TMOS", "EQMX"], ["LKOH", "ROSN"], ["YDEX", "T"], ["GOLD", "LQDT"]];
 const HERO_SLUG = "60-40";
-const CORR_MAX = 6;
 const NS = "http://www.w3.org/2000/svg";
 
 let inited = false;
@@ -55,7 +59,7 @@ export function init() {
   for (const img of panel.querySelectorAll("img[data-optional][src]")) if (img.complete && !img.naturalWidth) img.remove();
   buildHero();
   $("#home-tape").addEventListener("click", (e) => e.currentTarget.classList.toggle("is-paused"));   // касание: пауза/продолжить
-  for (const id of ["home-portfolios", "home-indices"]) rails[id] = setupRail(id);
+  for (const id of ["home-portfolios"]) rails[id] = setupRail(id);
 
   $("#home-popular").replaceChildren(...POPULAR.filter((p) => p.cls !== "index").map((p) => h("li", {},
     h("a", { class: "pop-card card", href: symbolHref(p.secid), title: `${p.secid} — ${p.name}` },
@@ -222,26 +226,31 @@ function fillTape() {
 
 function showIndices() {
   idxShown = true;
-  Promise.all([loadIndices(), loadMacro()]).then(([d, macro]) => {
-    const items = d?.items || [];
+  loadMacro().then((macro) => {
     tapeItems = macro;
     if (macro.length) {
       $("#home-tape").hidden = false;
       fillTape();
       $("#home-tape-sr").replaceChildren(...macro.map((it) => h("li", {}, `${it.label}: ${macroValue(it)}${macroDelta(it) ? `, изменение ${macroDelta(it)}` : ""}`)));
     }
-    if (!items.length) { idxShown = false; return; }
-    $("#fact-idx").textContent = String(items.length);
-    $("#home-indices").replaceChildren(...items.map((it) => h("li", { "data-idx": IDX_SLUG[it.class] || "eq" },
-      h("a", { class: "hx-idx", href: symbolHref(it.key), title: `${it.name || it.short || it.key}` },
-        h("span", { class: "idx-top" },
-          h("span", { class: "idx-names" }, h("span", { class: "idx-name" }, it.short || it.name || it.key),
-            h("span", { class: "idx-sub muted" }, it.class || ""))),
-        h("span", { class: "idx-ret" }, h("span", { class: "idx-ret-val" }, idxPct(it.ret_1y)), h("span", { class: "idx-ret-lbl muted" }, "за 1 год")),
-        idxSpark(it.series)))));
-    $("#home-idx").hidden = false;
-    rails["home-indices"]();
   });
+  $("#fact-idx").textContent = String(new Set(Object.values(GROUPS).flat().flatMap((g) => g.keys)).size);
+  const none = (ulId, text) => $(ulId).replaceChildren(h("li", { class: "muted hx-wait" }, text));
+  if (isDemo()) {   // котировки индексов — только из ISS
+    for (const id of ["#home-indices", "#home-indicators"]) none(id, "В демо-режиме котировки не загружаются.");
+    return;
+  }
+  const fill = (ulId, keys, kind) => loadRows(keys, { base: DATA_BASE }).then((rows) => {
+    if (!rows.length) return none(ulId, "Котировки сейчас недоступны.");
+    const today = rows.map((r) => r.date).filter(Boolean).sort().at(-1);
+    $(ulId).replaceChildren(...rows.map((row) => {
+      const line = rowSummary(row, today, "a");
+      line.href = href(`/screener/indices?k=${kind}&g=${GROUPS[kind].find((g) => g.keys.includes(row.key))?.id || ""}`);
+      return h("li", {}, line);
+    }));
+  }).catch((e) => { console.warn(e); none(ulId, "Котировки сейчас недоступны."); });
+  fill("#home-indices", ["IMOEX", "RTSI", "MOEXBC", "RGBITR", "RUCBTRNS"], "index");
+  fill("#home-indicators", ["RUSFAR", "RUONIA", "GOLD_CBR", "GLDRUB_TOM", "SLVRUB_TOM"], "indicator");
 }
 
 function initCompare() {
@@ -309,8 +318,8 @@ export function onHide() {
 
 // ---------------------------------------------------------------- общие мелочи
 
-const signed = (x) => (Number.isFinite(x)
-  ? h("span", { class: x > 0 ? "pos" : x < 0 ? "neg" : null }, (x > 0 ? "+" : "") + fmtPct(x, 1))
+const signed = (x, digits = 1) => (Number.isFinite(x)
+  ? h("span", { class: x > 0 ? "pos" : x < 0 ? "neg" : null }, (x > 0 ? "+" : "") + fmtPct(x, digits))
   : h("span", { class: "muted" }, "—"));
 
 /** Линия без заливки по значениям (только масштабирование для рисования). */
@@ -334,19 +343,44 @@ function sparkline(values, { w = 240, h: hh = 56, cls = "spark", tone = null } =
 }
 const vals = (series) => (series || []).map((p) => p[1]);
 
-/** Доходность за 6 мес.: row.ret_6m → report.returns["6M"] → YTD. */
-function ret6(it) {
-  const r6 = it.row?.ret_6m ?? it.report?.returns?.portfolio?.["6M"]?.ret;
-  return Number.isFinite(r6) ? { v: r6, tag: "6М" } : { v: it.row?.ytd, tag: "YTD" };
+/** Кольцо структуры и подписи долей по классам активов (целевые веса из portfolios.json). */
+function structure(weights) {
+  const list = classShares(weights);
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 42 42");
+  svg.setAttribute("class", "pf-donut");
+  svg.setAttribute("aria-hidden", "true");
+  let from = 25;   // старт с «12 часов»: длина окружности r=15.915 равна 100
+  for (const p of list) {
+    const c = document.createElementNS(NS, "circle");
+    for (const [k, v] of Object.entries({ cx: 21, cy: 21, r: 15.915, "stroke-dasharray": `${p.w * 100} ${100 - p.w * 100}`, "stroke-dashoffset": from })) c.setAttribute(k, v);
+    c.setAttribute("style", `stroke: var(--idx-${p.slug})`);
+    svg.append(c);
+    from -= p.w * 100;
+  }
+  return h("span", { class: "pf-struct" }, svg,
+    h("span", { class: "pf-legend" }, list.map((p) => h("span", {}, h("i", { style: `background: var(--idx-${p.slug})` }), p.name, h("b", {}, fmtPct(p.w, 0))))));
 }
 
-// ---------------------------------------------------------------- популярные: только статические данные (без запросов к ISS)
+/** График за 3 года: серый до конца прошлого года, дальше — цветом изменения с начала года. */
+function ytdChart(series, ytd) {
+  const all = series || [];
+  const last = all.at(-1)?.[0] || "";
+  const shown = all.filter(([d]) => d >= `${Number(last.slice(0, 4)) - 3}${last.slice(4)}`);
+  const split = shown.findIndex(([d]) => d >= `${last.slice(0, 4)}-01-01`) - 1;
+  return miniChart(vals(shown), { split, change: ytd, w: 240, h: 64 });
+}
+
+// Отраслевые индексы — в разделе «Индексы и индикаторы», не среди готовых портфелей.
+const THEME = "Тематические";
+
+// ---------------------------------------------------------------- популярные: облигации — статические данные, акции и фонды — изменение за день (ISS)
 
 let statsP = null;
 const loadStats = () => (statsP ||= (engine.symbol?.loadSymbolStats?.({ base: DATA_BASE }) ?? Promise.resolve(null)).catch(() => null));
 
 const NODATA = () => h("span", { class: "nodata" }, "нет данных");
-const withVal = (label, x) => [`${label} `, signed(x)];
+const withVal = (label, x) => [`${label} `, signed(x, 2)];
 
 /** Облигация: цена (price_rub — чистая цена в ₽ от сборщика; нет её — price_pct, % номинала) и доходность из лёгкого bond_quotes.json; файла нет — null. */
 async function bondRow(secid) {
@@ -357,9 +391,9 @@ async function bondRow(secid) {
 async function showPrices() {
   if (typeof engine.symbol?.loadSymbolStats !== "function") return;   // lib ещё не загружен — повторим при следующем показе
   pricesShown = true;
-  const stats = await loadStats();
   const bonds = await Promise.all(POPULAR.filter((p) => p.cls === "bond").map(async (p) => [p.secid, await bondRow(p.secid)]));
   const bond = Object.fromEntries(bonds);
+  const dayChg = isDemo() ? {} : await loadShareDayChanges(POPULAR.filter((p) => p.cls !== "bond" && p.cls !== "index").map((p) => p.secid)).catch(() => ({}));
   for (const p of POPULAR) {
     const box = $(`#pop-${CSS.escape(p.secid)}`);
     if (!box) continue;   // индексы в блоке не показываются (полоса «Индексы рынка»)
@@ -372,9 +406,8 @@ async function showPrices() {
         continue;
       }
     } else {
-      const it = stats?.items?.[p.secid];
-      if (Number.isFinite(it?.ret_6m)) {
-        top.replaceChildren(...withVal("6 мес.", it.ret_6m));
+      if (Number.isFinite(dayChg[p.secid])) {
+        top.replaceChildren(...withVal("За день", dayChg[p.secid]));
         bot.replaceChildren(classLabel(p.cls));   // вторая строка — вид бумаги: высота плашек та же, что у облигации (две метрики)
         continue;
       }
@@ -398,23 +431,20 @@ async function showPortfolios() {
   } catch {
     pfShown = false;
     put(strip, notice("warn", "Готовые портфели сейчас недоступны. Обновите страницу позже."));
-    for (const id of ["#home-corr"]) put($(id), h("span", { class: "muted" }, "Нет данных."));
+    showCorr(null);   // корреляции — из ISS, файл портфелей им не обязателен
     rails["home-portfolios"]();
     return;
   }
-  const items = Object.entries(data.items || {}).filter(([, it]) => it?.row);
+  const items = Object.entries(data.items || {}).filter(([, it]) => it?.row && it.row.group !== THEME);
   put(strip, ...items.map(([slug, it]) => {
     const row = it.row;
-    const r = ret6(it);
     return h("a", { class: "pf-card card", href: href(`/portfolio/${encodeURIComponent(slug)}`), title: row.name || slug },
-      h("span", { class: "pf-top" },
-        h("span", { class: "pf-group" }, row.group || ""),
-        h("span", { class: "badge badge-sand" }, r.tag)),
       h("span", { class: "pf-name" }, row.name || slug),
-      sparkline(vals(data.series?.[slug]), { tone: r.v < 0 ? "neg" : "pos" }),
+      structure(it.report?.weights),
+      ytdChart(data.series?.[slug], row.ytd),
       h("span", { class: "pf-stats" },
-        h("span", {}, h("small", {}, r.tag === "6М" ? "За 6 месяцев" : "С начала года"), signed(r.v)),
-        h("span", {}, h("small", {}, "CAGR, 10 лет"), signed(row.cagr_10y ?? row.cagr_all))));
+        h("span", {}, h("small", {}, "С начала года"), signed(row.ytd)),
+        h("span", {}, h("small", {}, "CAGR, 10 лет"), signed(row.cagr_10y))));
   }));
   rails["home-portfolios"]();
   heroBacktest(data);
@@ -446,33 +476,48 @@ function heroBacktest(data) {
   refreshScreens();
 }
 
-// ---------------------------------------------------------------- корреляции тематических портфелей
+// ---------------------------------------------------------------- корреляции отраслевых индексов (свечи ISS)
 
-function showCorr(data) {
+/** Месячные ряды отраслей: 10 ценовых индексов из свечей ISS; в демо или без ответа ISS — индексы полной доходности из portfolios.json (8 отраслей). */
+async function sectorSeries(data) {
+  if (!isDemo()) {
+    try {
+      const m = await loadSectorMonthly();
+      if (Object.keys(m).length >= 3) return { monthly: m, keys: SECTORS.map(([k]) => k).filter((k) => m[k]), label: Object.fromEntries(SECTORS), live: true };
+    } catch (e) { console.warn(e); }
+  }
+  const keys = Object.keys(data?.items || {}).filter((s) => data.items[s].row?.group === THEME && data.series?.[s]?.length > 3);
+  return { monthly: Object.fromEntries(keys.map((s) => [s, { dates: data.series[s].map((p) => p[0]), values: vals(data.series[s]) }])),
+    keys, label: Object.fromEntries(keys.map((s) => [s, data.items[s].row.name])), live: false };
+}
+
+async function showCorr(data) {
   const box = $("#home-corr");
   const M = engine.metrics;
-  const slugs = Object.keys(data.items || {}).filter((s) => data.items[s].row?.group === "Тематические" && data.series?.[s]?.length > 3)
-    .slice(0, CORR_MAX);
-  if (typeof M?.correlation !== "function" || slugs.length < 3) {
+  const empty = () => {
     put(box, h("p", { class: "muted" }, "Корреляции сейчас недоступны."));
     put($("#corr-seen"), h("p", { class: "muted" }, "Нет данных."));
     put($("#corr-means"), h("p", { class: "muted" }, "Нет данных."));
-    return;
-  }
-  const ret = Object.fromEntries(slugs.map((s) => [s, M.toReturns({ dates: data.series[s].map((p) => p[0]), values: vals(data.series[s]) })]));
-  const name = (s) => data.items[s].row.name || s;
+  };
+  if (typeof M?.correlation !== "function") return empty();
+  const { monthly, keys, label, live } = await sectorSeries(data);
+  if (keys.length < 3) return empty();
+  const ret = Object.fromEntries(keys.map((k) => [k, M.toReturns(monthly[k])]));
+  const name = (k) => label[k] || k;
   const pairs = [];
-  const table = corrTable(slugs, name, (i, j) => {
-    const c = i === j ? 1 : M.correlation(ret[slugs[i]], ret[slugs[j]]);
-    if (j > i && Number.isFinite(c)) pairs.push({ a: slugs[i], b: slugs[j], c });
+  const table = corrTable(keys, name, (i, j) => {
+    const c = i === j ? 1 : M.correlation(ret[keys[i]], ret[keys[j]]);
+    if (j > i && Number.isFinite(c)) pairs.push({ a: keys[i], b: keys[j], c });
     return c;
-  }, "Портфель");
-  const span = (data.series[slugs[0]][0]?.[0] || "").slice(0, 4);
+  }, "Отрасль");
+  const first = monthly[keys[0]].dates[0].slice(0, 4);
+  const late = keys.filter((k) => monthly[k].dates[0].slice(0, 4) > first).map((k) => `${name(k).toLowerCase()} — с ${monthly[k].dates[0].slice(0, 4)}`);
+  const stop = keys.filter((k) => monthly[k].dates.at(-1) < monthly[keys[0]].dates.at(-1)).map((k) => `${name(k).toLowerCase()} — до ${monthly[k].dates.at(-1).slice(0, 7).split("-").reverse().join(".")}`);
   put(box,
     table,
     h("figcaption", { class: "hm-legend" },
       h("span", {}, "−1"), h("i", { class: "hm-scale" }), h("span", {}, "+1"),
-      h("span", { class: "muted" }, ` Месячные доходности с ${span} г. Расчёт FinServ по готовым портфелям.`)));
+      h("span", { class: "muted" }, ` Месячные изменения ${keys.length} отраслевых индексов Мосбиржи${live ? "" : " (полной доходности)"} с ${first} г.${[...late, ...stop].length ? ` (${[...late, ...stop].join("; ")})` : ""}. Источник: ISS Мосбиржи, расчёт FinServ.`)));
   pairs.sort((x, y) => y.c - x.c);
   const hi = pairs[0];
   const lo = pairs[pairs.length - 1];
@@ -482,7 +527,7 @@ function showCorr(data) {
       hi.c >= 0.8 ? " (сильная связь)." : "."),
     h("p", {}, "Наименьшая — ", h("b", {}, name(lo.a)), " и ", h("b", {}, name(lo.b)), ": ", h("b", { class: "num" }, fmtNum(lo.c, 2)), "."));
   put($("#corr-means"),
-    h("p", {}, `Корреляция ${fmtNum(hi.c, 2)}: портфели чаще движутся в одну сторону. При ${fmtNum(lo.c, 2)} связь слабее. ` +
+    h("p", {}, `Корреляция ${fmtNum(hi.c, 2)}: отрасли чаще движутся в одну сторону. При ${fmtNum(lo.c, 2)} связь слабее, и их сочетание лучше снижает риск. ` +
       "Доли смеси подбирает граница Марковица, результат на истории показывает бэктест."));
 }
 

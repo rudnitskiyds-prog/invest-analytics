@@ -239,6 +239,79 @@ def _bondization(secid: str, q: dict) -> dict:
             "offers": block(["secid", "offerdate", "offertype"], [])}
 
 
+SECTOR_KEYS = ("MOEXOG", "MOEXEU", "MOEXMM", "MOEXFN", "MOEXCN", "MOEXCH", "MOEXIT", "MOEXRE", "MOEXTN")
+
+
+def _sector_candles(key: str) -> dict:
+    """Месячные свечи отраслевого индекса (детерминированная синусоида: общий рынок + своя часть)."""
+    import math
+    k = sum(map(ord, key))
+    v, rows = 1000.0, []
+    for i in range(72):
+        v *= 1 + 0.04 * math.sin(i * 1.3) + 0.03 * math.sin(i * (0.5 + k % 7))
+        rows.append((f"{2019 + i // 12}-{i % 12 + 1:02d}-01 00:00:00", round(v, 2)))
+    return {"candles": block(["begin", "close"], rows)}
+
+
+# коды табло индексов из web/lib/indices-catalog.js (всё, кроме файлов ЦБ и металлов валютного рынка)
+BOND_KEYS = ("RGBI", "RGBITR", "RUABITR", "RUGBITR1Y", "RUGBITR3Y", "RUGBITR5Y", "RUGBITR5+", "RUGBITR10Y",
+             "RUCBTRNS", "RUCBHYTR", "RUMBTRNS")
+RATE_KEYS = ("RUSFAR", "RUSFAR1W", "RUSFAR1M")
+BOARD_KEYS = SECTOR_KEYS + ("IMOEX", "RTSI", "MOEXBC", "MOEXBMI", "MCXSM", "MCFTR", "MCFTRR", "MEBCTR", "MOEX10", "MRBC",
+                            "MIPO", "MOEXINN", "MXSHAR", "RUPCI", "RUPMI", "RUPAI", "IRDIVTR") + BOND_KEYS + RATE_KEYS
+METAL_KEYS = ("GLDRUB_TOM", "SLVRUB_TOM", "PLTRUB_TOM", "PLDRUB_TOM")
+
+
+def _columns(q: dict, blocks: dict) -> dict:
+    out = {}
+    for name, rows in blocks.items():
+        cols = (q.get(f"{name}.columns") or ",".join(rows[0])).split(",")
+        out[name] = block(cols, [tuple(r.get(c) for c in cols) for r in rows])
+    return out
+
+
+def _index_board(q: dict) -> dict:
+    """Табло рынка index. Особые строки: RUSFAR* — ставка 13,75 (−0,08 п. п.); IRDIVTR — без значения внутри дня
+    (LASTVALUE = 0, изменение −1,12 % в PREV_DAY_CLOSE_CHANGEPRC)."""
+    sec, md = [], []
+    for i, k in enumerate(BOARD_KEYS):
+        chg = round(0.3 * (i % 10) - 1.2, 2)
+        row = {"SECID": k, "BOARDID": "SNDX", "CURRENTVALUE": 1000.0 + i, "LASTVALUE": 999.0, "LASTCHANGE": 1.0,
+               "LASTCHANGEPRC": chg, "PREV_DAY_CLOSE_CHANGEPRC": chg, "UPDATETIME": "18:50:00",
+               "TRADEDATE": str(LAST_DAY.date())}
+        if k in RATE_KEYS:
+            row.update(CURRENTVALUE=13.75, LASTVALUE=13.83, LASTCHANGE=-0.08, LASTCHANGEPRC=-0.58)
+        if k == "IRDIVTR":
+            row.update(LASTVALUE=0, LASTCHANGE=0, LASTCHANGEPRC=0, PREV_DAY_CLOSE_CHANGEPRC=-1.12)
+        sec.append({"SECID": k, "BOARDID": "SNDX", "NAME": f"Индекс {k}", "SHORTNAME": k})
+        md.append(row)
+    return _columns(q, {"securities": sec, "marketdata": md})
+
+
+def _closes(key: str) -> pd.Series:
+    """Дневные закрытия за два года для рядов, которых нет в SECURITIES."""
+    idx = pd.bdate_range(end=LAST_DAY, periods=520)
+    rng = np.random.default_rng(zlib.crc32(key.encode()))
+    return pd.Series(1000.0 * np.cumprod(1 + rng.normal(0.0002, 0.01, len(idx))), index=idx).round(2)
+
+
+def _recent_candles(key: str, q: dict) -> dict:
+    s = _window(_closes(key), q)
+    return {"candles": block(["begin", "close"], [(f"{d.date()} 00:00:00", v) for d, v in s.items()])}
+
+
+def _members(key: str) -> dict:
+    """Состав: у индексов облигаций — облигации, у MOEXBMI — 25 бумаг (кнопка «Показать ещё»), у прочих SBER и GAZP."""
+    if key in BOND_KEYS:
+        rows = [("SU26238RMFS4", "ОФЗ 26238", 100.0)]
+    elif key == "MOEXBMI":
+        rows = [(f"AA{i:02d}", f"Бумага {i}", 4.0) for i in range(25)]
+    else:
+        rows = [("SBER", "Сбербанк", 60.0), ("GAZP", "ГАЗПРОМ ао", 40.0)]
+    return {"analytics": block(["indexid", "tradedate", "ticker", "shortnames", "secids", "weight"],
+                               [(key, str(LAST_DAY.date()), t, n, t, w) for t, n, w in rows])}
+
+
 def respond(url: str):
     """(status, body | None) для URL iss.moex.com; None — маршрут не знаком (тест должен упасть)."""
     u = urlparse(url)
@@ -261,6 +334,23 @@ def respond(url: str):
     m = re.fullmatch(r"/iss/engines/stock/markets/index/securities/([^/]+)/candles\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, _candles(m.group(1), q)
+    if m and m.group(1) in BOARD_KEYS:
+        monthly = q.get("interval") == "31" and m.group(1) in SECTOR_KEYS
+        return 200, _sector_candles(m.group(1)) if monthly else _recent_candles(m.group(1), q)
+    if path == "/iss/engines/stock/markets/index/securities.json" and not q.get("securities"):
+        return 200, _index_board(q)
+    m = re.fullmatch(r"/iss/statistics/engines/stock/markets/index/analytics/([^/]+)\.json", path)
+    if m and m.group(1) in BOARD_KEYS:
+        return 200, _members(m.group(1))
+    m = re.fullmatch(r"/iss/engines/currency/markets/selt/boards/CETS/securities/([^/]+)/candles\.json", path)
+    if m and m.group(1) in METAL_KEYS:
+        return 200, _recent_candles(m.group(1), q)
+    m = re.fullmatch(r"/iss/engines/currency/markets/selt/boards/CETS/securities/([^/]+)\.json", path)
+    if m and m.group(1) in METAL_KEYS:
+        return 200, _columns(q, {"marketdata": [{"LAST": 7500.0, "LASTTOPREVPRICE": 0.5, "SYSTIME": f"{LAST_DAY.date()} 18:50:00"}]})
+    if re.fullmatch(r"/iss/securitygroups/stock_index/collections/stock_index_\w+/securities\.json", path):
+        return 200, {"securities": block(["SECID"], [("IMOEX",)]),
+                     "securities.cursor": block(["INDEX", "TOTAL", "PAGESIZE"], [(0, 40, 1)])}
     m = re.fullmatch(r"/iss/engines/stock/markets/index/securities/([^/]+)/candleborders\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, {"borders": block(["begin", "end", "interval", "board_group_id"], [
@@ -278,6 +368,11 @@ def respond(url: str):
     m = re.fullmatch(r"/iss/history/engines/stock/markets/index/securities/([^/]+)\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, _history(m.group(1), q)
+    if m and m.group(1) in BOARD_KEYS:
+        c = _window(_closes(m.group(1)), q)
+        start = int(q.get("start") or 0)
+        return 200, {"history": block(["TRADEDATE", "CLOSE"], [(d.date().isoformat(), v) for d, v in c.iloc[start:start + PAGE_HISTORY].items()]),
+                     "history.cursor": block(["INDEX", "TOTAL", "PAGESIZE"], [(start, len(c), PAGE_HISTORY)])}
     m = re.fullmatch(r"/iss/history/engines/stock/markets/bonds/boards/[^/]+/securities/([^/]+)\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, _history(m.group(1), q)

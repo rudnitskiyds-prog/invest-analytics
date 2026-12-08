@@ -21,64 +21,72 @@
 
 #indices-root { text-align: left; }
 #indices-root .lead { max-width: 70ch; color: var(--text-muted); margin: 0 0 6px; }
-.idx-meta { font-size: 13px; margin: 0; }
-.idx-sort { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 22px; background: var(--surface-2); border-radius: 999px; }
-.idx-sort-btn { border: 0; background: transparent; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--text-muted); padding: 7px 16px; border-radius: 999px; cursor: pointer; }
-.idx-sort-btn[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-.idx-group { margin: 0 0 30px; }
-.idx-group-title { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; margin: 0 0 14px; text-align: left; }
-.idx-group-title i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
-.idx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; align-items: stretch; }
-.idx-card { align-self: stretch; margin: 0; min-width: 0; position: relative; display: flex; flex-direction: column; gap: 10px; padding: 18px; border-top: 3px solid var(--c); transition: border-color .15s, transform .15s; }
-.idx-card:hover { transform: translateY(-2px); }
-.idx-top { display: flex; align-items: center; gap: 12px; }
-.idx-names { min-width: 0; }
-.idx-name { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.25; }
-.idx-link { color: var(--text); text-decoration: none; }
-.idx-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }   /* вся карточка — ссылка */
-.idx-link:focus-visible::after { outline: 2px solid var(--focus); outline-offset: 2px; }
-.idx-sub { font-size: 12px; }
-.idx-spark { width: 100%; height: 56px; display: block; }
-.idx-spark path { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.idx-ret { display: flex; align-items: baseline; gap: 8px; }
-.idx-ret-val { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
-.idx-ret-lbl { font-size: 13px; }
-.idx-cagr { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; font-size: 12.5px; }
-.idx-risk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--border); }
-.idx-risk dt small { font-size: 10.5px; }
-.idx-note { margin: 6px 0 0; font-size: 11.5px; line-height: 1.4; }
-.idx-risk dt { font-size: 11.5px; color: var(--text-muted); }
-.idx-risk dd { margin: 0; font-weight: 700; font-size: 14px; }
-.idx-desc { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
-.idx-repeat { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); position: relative; z-index: 1; }
-.idx-repeat-lbl { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
-.idx-repeat li { min-width: 0; }
-.idx-repeat ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.idx-fund { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text); text-decoration: none; font-size: 13px; }
-.idx-fund:hover b { color: var(--brand-strong); }
-.idx-fund span { min-width: 0; overflow-wrap: anywhere; }
 
-/* главная: полоса «Индексы рынка» */
-.idx-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 14px; list-style: none; margin: 0; padding: 0; overflow-x: auto; scroll-snap-type: x proximity; padding: 6px 2px 8px; margin: -6px -2px -8px; }
-.idx-strip li { scroll-snap-align: start; }
-.idx-mini { padding: 14px 16px; gap: 8px; height: 100%; }
-.idx-mini { text-decoration: none; color: var(--text); }
-.idx-mini .idx-name { display: block; font-size: 14px; font-weight: 700; }
-.idx-mini .idx-sub { display: block; }
-.idx-mini .idx-ret-val { font-size: 22px; }
-.idx-mini .idx-spark { height: 40px; }
-/* как в «Готовых стратегиях» (.pf-name { min-height: 2 строки }): шапка карточки фиксированной высоты — график и «% за 1 год»
-   у всех плашек на одном уровне, независимо от длины названия */
-.idx-mini { display: flex; flex-direction: column; }
-.idx-mini .idx-top { align-items: flex-start; height: 62px; overflow: hidden; }
-.idx-mini .idx-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; }
-.idx-mini .idx-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.idx-mini .idx-ret { margin-top: auto; }
+/* мини-график (minichart.js): серый, участок за период — цветом изменения */
+.mini { display: block; width: 100%; height: 36px; }
+.mini path { fill: none; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.mini .mini-past { stroke: #A9B4BD; }
+.mini .mini-now { stroke: #6B7883; }
+.mini.up .mini-now, .mini.up .mini-dot { stroke: #2E8B57; }
+.mini.down .mini-now, .mini.down .mini-dot { stroke: #C0392B; }
+.mini .mini-dot { stroke: #6B7883; stroke-width: 6; }
+
+/* раздел: вид (индексы/индикаторы) → группа → список строк одного вида */
+.ix-kinds { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 10px; background: var(--surface-2); border-radius: 999px; }
+.ix-kind, .ix-group { border: 0; font: inherit; font-weight: 600; cursor: pointer; min-height: 44px; }
+.ix-kind { background: transparent; color: var(--text-muted); padding: 8px 26px; border-radius: 999px; font-size: 15px; }
+.ix-kind[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.ix-groups { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 20px; }
+.ix-group { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); padding: 8px 16px; border-radius: 999px; font-size: 13.5px; }
+.ix-group[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand-strong); color: var(--text); }
+.ix-title { font-size: 20px; margin: 0 0 12px; text-align: left; }
+.ix-list { list-style: none; margin: 0; padding: 4px 0; }
+.ix-list > li + li { border-top: 1px solid var(--border); }
+.ix-line { display: grid; grid-template-columns: 64px minmax(0, 1fr) 110px 116px; align-items: center; gap: 20px; padding: 12px 18px; min-height: 44px; list-style: none; color: var(--text); text-decoration: none; }
+summary.ix-line { cursor: pointer; }
+summary.ix-line::-webkit-details-marker { display: none; }
+.ix-line:hover { background: var(--surface-2); color: var(--text); }
+.ix-line:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ix-logos { display: flex; }
+.ix-logos .asset-badge { border: 2px solid var(--surface); border-radius: 50%; }
+.ix-logos .asset-badge + .asset-badge { margin-left: -12px; }
+/* знаки индикаторов: «монета» металла или процент ставки */
+.ix-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font: 700 13px var(--font); color: #29333A; }
+.ix-mark.is-au { background: linear-gradient(135deg, #F6E3A1, #D6B567); }
+.ix-mark.is-ag { background: linear-gradient(135deg, #F1F3F5, #BCC5CD); }
+.ix-mark.is-pt { background: linear-gradient(135deg, #E6EEF2, #9FB4C2); }
+.ix-mark.is-pd { background: linear-gradient(135deg, #EFE9E4, #C3B4A6); }
+.ix-mark.is-rate { background: var(--brand-soft); color: var(--brand-strong); font-size: 17px; }
+.ix-names { display: grid; gap: 2px; min-width: 0; }
+.ix-names b { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+.ix-names small { font-size: 12.5px; }
+.ix-num { display: grid; gap: 2px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ix-num b { font-size: 16px; }
+.ix-num small { font-size: 12.5px; }
+.ix-body { display: grid; gap: 18px; padding: 6px 18px 18px; }
+.ix-body h4 { margin: 0 0 8px; font-size: 15px; }
+.ix-body table { width: 100%; }
+.ix-stats { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-bottom: 8px; }
+.ix-stats span { display: grid; }
+.ix-stats b { font-size: 18px; }
+.ix-year .mini { height: 120px; }
+.ix-member, .ix-funds a { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; min-width: 0; }
+.ix-member span, .ix-funds span { font-weight: 400; overflow-wrap: anywhere; }
+.ix-funds { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+
+/* главная: две колонки — индексы и индикаторы */
+.hx-ix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.hx-ix > .card { margin: 0; padding: 8px 0; min-width: 0; }
+.hx-ix h3 { margin: 8px 18px 4px; font-size: 17px; text-align: left; }
+.hx-ix ul { list-style: none; margin: 0; padding: 0; }
+.hx-ix li + li { border-top: 1px solid var(--border); }
+.hx-ix .ix-line { grid-template-columns: 52px minmax(0, 1fr) 84px 96px; gap: 12px; padding: 10px 18px; }
+.hx-ix .ix-names b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; }
+@media (max-width: 900px) { .hx-ix { grid-template-columns: minmax(0, 1fr); } }
 
 @media (max-width: 640px) {
-  .idx-grid { grid-template-columns: 1fr; gap: 12px; }
-  .idx-sort { display: flex; }
-  .idx-sort-btn { flex: 1; padding: 8px 6px; }
-  .idx-strip { grid-auto-columns: 72%; }
+  .ix-line, .hx-ix .ix-line { grid-template-columns: 48px minmax(0, 1fr) 92px; gap: 10px; padding: 10px 12px; }
+  .ix-line > .mini { display: none; }
+  .ix-kinds { display: flex; }
+  .ix-kind { flex: 1; padding: 8px; }
 }
-@media (prefers-reduced-motion: reduce) { .idx-card { transition: none; } .idx-card:hover { transform: none; } }

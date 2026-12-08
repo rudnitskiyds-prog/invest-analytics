@@ -156,6 +156,7 @@
   .npf-timeline select { width: 100%; }
 }
 .npf-heat thead .npf-dot { display: block; margin: 0 auto 3px; }
+.npf-heat thead th { vertical-align: top; }   /* точки на одном уровне при разной высоте подписей */
 
 /* фокус после смены раздела приходит на панель вкладки: тонкая рамка и только при работе с клавиатуры */
 .npf-pane:focus-visible { outline: 2px solid var(--focus); outline-offset: 6px; border-radius: var(--radius); }

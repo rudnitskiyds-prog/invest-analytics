@@ -200,11 +200,12 @@ def test_demo_home(demo):
     assert page.locator("#h-home .hl").count() == 1, "выделенное слово в заголовке героя"
     # 2–10 блоки по порядку (подвал — после main)
     order = page.evaluate("() => [...document.querySelectorAll('#panel-home > *')].map((e) => e.id || (e.querySelector('[id^=home-]') || e).id)")
-    assert order == ["home-hero", "home-tape", "home-facts", "home-journey", "home-strategies", "home-corr-block", "home-compare-block",
-                     "home-pop-block", "home-idx"], order
+    assert order == ["home-hero", "home-tape", "home-facts", "home-journey", "home-strategies", "home-idx", "home-corr-block",
+                     "home-compare-block", "home-pop-block"], order
     assert page.locator("footer").count() >= 1, "нет подвала"
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
     assert page.locator("#home-covers a.cv").count() == 6 and page.locator("#home-hero #hero-fit > div").count() == 7
+    assert page.locator("#panel-home .divers a[href='#/tools/correlations']").count() == 1
     assert page.locator("#panel-home .divers a[href='#/tools/frontier']").count() == 1
     assert page.locator("#panel-home .divers a[href='#/tools/backtest']").count() == 1
     assert page.locator("#home-compare #cmp-a").is_visible() and page.locator("#home-pairs button.pair").count() >= 3
@@ -219,16 +220,22 @@ def test_demo_home(demo):
 
 
 def test_demo_home_strategies_strip(demo):
-    """Лента стратегий: все стратегии из portfolios.json, у каждой SVG-спарклайн и бейдж 6М/YTD."""
+    """Лента стратегий: все портфели из portfolios.json (без отраслевых), у каждой кольцо структуры, мини-график и одна цифра «С начала года»."""
     demo.goto("?demo=1")
     page = demo.page
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
     cards = page.evaluate("""() => [...document.querySelectorAll('#home-portfolios a.pf-card')].map((c) => ({
-        spark: !!c.querySelector('svg.spark'), badge: (c.querySelector('.badge') || {}).textContent || ''}))""")
-    n_items = len(json.loads((ROOT / "public" / "data" / "portfolios.json").read_text(encoding="utf-8"))["items"])
+        donut: c.querySelectorAll('svg.pf-donut circle').length,
+        shares: [...c.querySelectorAll('.pf-legend b')].map((b) => parseFloat(b.textContent.replace(',', '.'))),
+        past: c.querySelectorAll('svg.mini path.mini-past').length, now: c.querySelectorAll('svg.mini path.mini-now').length,
+        stats: [...c.querySelectorAll('.pf-stats > span small')].map((e) => e.textContent)}))""")
+    n_items = sum(1 for it in json.loads((ROOT / "public" / "data" / "portfolios.json").read_text(encoding="utf-8"))["items"].values()
+                  if it.get("row", {}).get("group") != "Тематические")   # отраслевые — в «Индексах и индикаторах»
     assert len(cards) >= 10 and len(cards) == n_items, (len(cards), n_items)
-    assert all(c["spark"] for c in cards), "у карточки нет спарклайна"
-    assert all(c["badge"].strip() in ("6М", "YTD") for c in cards), [c["badge"] for c in cards]
+    for c in cards:
+        assert c["donut"] == len(c["shares"]) >= 1 and abs(sum(c["shares"]) - 100) <= 2, c   # доли округлены до процента
+        assert c["past"] == 1 and c["now"] == 1, c
+        assert c["stats"] == ["С начала года"], c
     demo.check_clean()
 
 
@@ -253,7 +260,7 @@ def test_demo_home_correlation_heatmap(demo):
     m = page.evaluate("""() => [...document.querySelectorAll('#home-corr table.heatmap tbody tr')]
         .map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()))""")
     n = len(m)
-    assert 5 <= n <= 6 and all(len(r) == n for r in m), m
+    assert n >= 5 and all(len(r) == n for r in m), m   # все отраслевые индексы (в демо — 8 из portfolios.json)
     v = [[float(x.replace("−", "-").replace(",", ".")) for x in r] for r in m]
     assert all(-1 <= x <= 1 for r in v for x in r), v
     assert all(v[i][i] == 1 for i in range(n)), "диагональ не 1"

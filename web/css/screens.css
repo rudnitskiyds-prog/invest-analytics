@@ -42,6 +42,13 @@
 /* Портфели */
 .pf-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; margin-top: 16px; }
 .pf-grid > .card { margin-top: 0; }
+/* левая колонка — состав и правила друг под другом, справа график на всю высоту: без пустых полей */
+.pf-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pf-col > .card { margin-top: 0; }
+.pf-grid > .card:last-child { display: flex; flex-direction: column; }
+.pf-grid > .card:last-child .chart-box { flex: 1 1 0; height: auto; min-height: 320px; }
+.periods-row { width: 100%; }
+.periods-row th, .periods-row td { white-space: nowrap; }
 .pf-bar { display: block; height: 6px; margin-top: 4px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
 .pf-bar > span { display: block; height: 100%; background: var(--brand-strong); }
 .pf-repl + .pf-repl { margin-top: 12px; }

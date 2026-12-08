@@ -80,7 +80,7 @@ def body_of(r):
 # ---------------------------------------------------------------- белый список
 @pytest.mark.parametrize("path", [
     "engines/stock/markets/shares/boards/TQBR/securities.json", "history/engines/stock/markets/index/securities/IMOEX.json",
-    "securities.json", "securities/SBER.json", "statistics/engines/stock/markets/bonds/bondization/SU26238RMFS4.json",
+    "securities.json", "securities/SBER.json", "securitygroups/stock_index/collections/stock_index_mmix/securities.json", "statistics/engines/stock/markets/bonds/bondization/SU26238RMFS4.json",
     "index.json", "markets/", "engines/stock/markets/shares/securities/RUGBITR5%2B/candles.json",
 ])
 def test_iss_allowed_paths(proxy, path):

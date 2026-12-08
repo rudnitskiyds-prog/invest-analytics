@@ -218,15 +218,28 @@
     <div class="rail" role="region" aria-label="Готовые стратегии: прокручиваемая лента"><div class="rail-track" id="home-portfolios" tabindex="0"></div></div>
   </section>
 
+  <section class="home-block" id="home-idx" aria-labelledby="h-home-idx">
+    <div class="block-head">
+      <h2 id="h-home-idx" class="block-title">Индексы и индикаторы <span class="hl">рынка</span></h2>
+      <div class="block-tools"><a class="more" href="#/screener/indices">Все индексы и индикаторы →</a></div>
+    </div>
+    <div class="hx-ix">
+      <div class="card"><h3>Индексы</h3><ul id="home-indices"><li class="muted hx-wait">Загружаем котировки…</li></ul></div>
+      <div class="card"><h3>Индикаторы</h3><ul id="home-indicators"><li class="muted hx-wait">Загружаем котировки…</li></ul></div>
+    </div>
+  </section>
+
   <section class="home-block divers" id="home-corr-block" aria-labelledby="h-home-div">
     <div class="block-head block-head-c">
       <h2 id="h-home-div" class="block-title"><span class="hl">Корреляции</span></h2>
-      <p class="block-sub">Корреляция месячных доходностей тематических портфелей: 1 — движутся вместе, 0 — независимо.</p>
+      <p class="block-sub">Корреляция месячных изменений отраслевых индексов Мосбиржи: 1 — движутся вместе, 0 — независимо.</p>
     </div>
     <div class="corr-grid">
       <figure class="card corr-card" id="home-corr"><div class="skeleton"><span></span><span></span><span></span></div></figure>
       <div class="corr-notes">
-        <div class="card note-card"><span class="note-n">Что видно</span><div id="corr-seen"><p class="muted">Загрузка…</p></div></div>
+        <div class="card note-card"><span class="note-n">Что видно</span><div id="corr-seen"><p class="muted">Загрузка…</p></div>
+          <div class="hero-actions"><a class="btn btn-primary" href="#/tools/correlations">Корреляции активов</a></div>
+        </div>
         <div class="card note-card"><span class="note-n">Что это значит</span><div id="corr-means"><p class="muted">Загрузка…</p></div>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#/tools/frontier">Подобрать доли</a>
@@ -258,14 +271,6 @@
       <a class="more" href="#/screener/stocks">Скринер акций →</a>
     </div>
     <ul class="pop-grid" id="home-popular"></ul>
-  </section>
-
-  <section class="home-block" id="home-idx" aria-labelledby="h-home-idx" hidden>
-    <div class="block-head">
-      <h2 id="h-home-idx" class="block-title">Индексы и индикаторы <span class="hl">рынка</span></h2>
-      <div class="block-tools"><div class="rail-arrows" data-rail="home-indices"></div><a class="more" href="#/screener/indices">Все индексы и индикаторы →</a></div>
-    </div>
-    <div class="rail" role="region" aria-label="Индексы и индикаторы рынка: прокручиваемая лента"><ul class="rail-track" id="home-indices" tabindex="0"></ul></div>
   </section>
 
 </section>
