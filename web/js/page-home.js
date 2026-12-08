@@ -304,7 +304,9 @@ export function onShow() {
 /** До 5 новостей: сначала важные, внутри групп — свежие. Нет файла или новостей — блок скрыт. */
 async function showNews() {
   const all = await loadNews().catch((e) => { console.warn(e); return []; });
-  const top = [...all].sort((a, b) => !!b.important - !!a.important).slice(0, 5);
+  // важные — впереди только двое суток: дивиденды хранятся 90 дней и иначе вытеснили бы свежее
+  const rank = (x) => (x.important && Date.now() - Date.parse(x.time) < 48 * 3600_000 ? 1 : 0);
+  const top = [...all].sort((a, b) => rank(b) - rank(a)).slice(0, 5);
   const feed = newsFeed(top);   // на главной все плашки одинаковые
   $("#home-news").hidden = !top.length;
   $("#home-news-list").replaceChildren(feed);

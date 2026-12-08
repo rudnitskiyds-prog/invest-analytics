@@ -36,7 +36,7 @@ def test_clean_title(text, title):
 
 
 def test_clean_title_keeps_long_post_whole():
-    text = "слово " * 200
+    text = "Слово " + "слово " * 200
     assert news.clean_title(text) == text.strip()
 
 
@@ -156,12 +156,12 @@ def test_merge_duplicates():
     assert _ids(news.merge([], day_apart, NOW)) == ["b", "a"]
 
 
-def test_merge_keeps_7_days_and_400():
-    old = [_item("edge", "ровно неделя", 7 * 24), _item("gone", "старше недели", 7 * 24 + 1)]
+def test_merge_age_and_count_limits():
+    edge = news.KEEP_DAYS * 24
+    old = [_item("edge", "ровно срок", edge), _item("gone", "старше срока", edge + 1)]
     assert _ids(news.merge(old, [], NOW)) == ["edge"]
-    many = [_item(i, f"новость номер {i}", i / 60) for i in range(450)]
-    out = news.merge(many, [], NOW)
-    assert len(out) == 400 and out[0]["id"] == "0" and out[-1]["id"] == "399"
+    many = [_item(f"n{i}", f"новость номер {i}", i / 1000) for i in range(news.MAX_ITEMS + 5)]
+    assert len(news.merge(many, [], NOW)) == news.MAX_ITEMS
 
 
 # ---------------------------------------------------------------- scripts.collect_news
@@ -210,3 +210,31 @@ def test_collect_previous_file_with_wrong_types(monkeypatch, tmp_path, bad):
     prev = json.dumps({"items": [{**_fresh("old", "прежняя"), **bad}]})
     code, out = _run(monkeypatch, tmp_path, lambda *a: [_fresh("new", "свежая")], lambda: [], prev)
     assert code == 0 and "new" in _ids(json.loads(out.read_text(encoding="utf-8"))["items"])
+
+
+@pytest.mark.parametrize("text, title", [
+    ("ДОХОДЫ БЮДЖЕТА РФ МОГУТ ПРЕВЫСИТЬ ПЛАН\n— ПУТИН", "Доходы бюджета РФ могут превысить план\n— В.В. Путин"),
+    ("— ЧЕМЕЗОВ\n10 РУБ/АКЦ", "— Чемезов\n10 руб/акц"),
+    ("Владимир Путин и В.В. Путин, поручение Путина", "Владимир Путин и В.В. Путин, поручение В.В. Путина"),
+    ("Позволить Эльвире Набиуллиной остаться", "Позволить Эльвире Набиуллиной остаться"),
+    ("АКЦИИ РОССИЙСКОЙ ДОЧКИ И КИТАЙСКИЙ СПРОС В РОССИИ", "Акции российской дочки и китайский спрос в России"),
+    ("SBER: прибыль по МСФО выросла", "SBER: прибыль по МСФО выросла"),
+    ("акционеры Инарктика одобрили дивиденды\nотсечка", "Акционеры Инарктика одобрили дивиденды\nотсечка"),
+    ("iPhone подорожал", "iPhone подорожал"),
+    ("ПРЕЗИДЕНТ ВЛАДИМИР ПУТИН ПОДПИСАЛ УКАЗ", "Президент Владимир Путин подписал указ"),
+    ("ГЛАВА ЦБ ЭЛЬВИРА НАБИУЛЛИНА ЗАЯВИЛА", "Глава ЦБ Эльвира Набиуллина заявила"),
+    ("Путин В.В. подписал, Силуанов Антон тоже", "Путин В.В. подписал, Силуанов Антон тоже"),
+    ("Владимир Владимирович Путин", "Владимир Владимирович Путин"),
+    ("Павел Лавров, Анна Новак и Новак Джокович", "Павел Лавров, Анна Новак и Новак Джокович"),
+    ("Президент Путин заявил: ставка высока, считает Силуанов", "Президент В.В. Путин заявил: ставка высока, считает А.Г. Силуанов"),
+])
+def test_clean_title_caps_and_initials(text, title):
+    assert news.clean_title(text) == title
+
+
+def test_merge_keeps_company_news_longer():
+    now = dt.datetime(2026, 12, 8, tzinfo=dt.timezone.utc)
+    old = (now - dt.timedelta(days=60)).isoformat()
+    items = [{"id": "a", "time": old, "title": "про бумагу", "tickers": ["SBER"]},
+             {"id": "b", "time": old, "title": "общая новость", "tickers": []}]
+    assert [i["id"] for i in news.merge([], items, now=now)] == ["a"]

@@ -54,7 +54,8 @@ def test_news_page_unavailable_and_home_block_hidden(demo):
 
 def test_home_block_important_first_max_five(demo):
     demo.news = ([news_item(f"n{i}", f"Обычная {i}", i) for i in range(1, 7)]
-                 + [news_item("imp", "Важная и старая", 50, important=True)])
+                 + [news_item("imp", "Важная и старая", 40, important=True),
+                    news_item("old", "Важная старше двух суток", 50, important=True)])
     demo.goto("?demo=1")
     page = demo.page
     page.wait_for_selector("#home-news .news-item", timeout=TIMEOUT)

@@ -87,7 +87,7 @@ jobs:
           unset ak
           s3() { aws --endpoint-url https://storage.yandexcloud.net "$@"; }
           out="$RUNNER_TEMP/news.json"
-          # сбой связи с бакетом должен остановить шаг (иначе перезапишем недельную историю), отсутствие файла — нет;
+          # сбой связи с бакетом должен остановить шаг (иначе перезапишем накопленную историю), отсутствие файла — нет;
           # новый статический ключ начинает действовать не сразу — повторяем
           for i in 1 2 3 4 5; do
             n=$(s3 s3api list-objects-v2 --bucket "$YC_BUCKET" --prefix live/news.json --query 'length(Contents || `[]`)') && break

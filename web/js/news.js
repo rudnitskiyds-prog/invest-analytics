@@ -116,13 +116,14 @@ export async function fillChanges(root) {
 
 /**
  * Разложить новости по датам графика (отсортированные ISO-даты): выходной — на следующий торговый день,
- * позже последней свечи — на неё, раньше начала периода — не показываем. → Map(индекс даты → [item]).
+ * позже последней свечи — на неё, раньше начала периода (from) — не показываем. → Map(индекс даты → [item]).
+ * На недельных и месячных свечах dates — последние дни свечей, from — первый день первой.
  */
-export function newsByIndex(items, dates) {
+export function newsByIndex(items, dates, from = dates[0]) {
   const out = new Map();
   for (const x of items) {
     const day = MSK_DAY.format(new Date(x.time));
-    if (!dates.length || day < dates[0]) continue;
+    if (!dates.length || day < from) continue;
     let i = dates.findIndex((d) => d >= day);
     if (i < 0) i = dates.length - 1;
     (out.get(i) || out.set(i, []).get(i)).push(x);
@@ -131,7 +132,7 @@ export function newsByIndex(items, dates) {
 }
 
 /** Плагин Chart.js: ссылки-метки поверх графика у оси X, подсказка — по наведению и фокусу. */
-export function newsMarks(items) {
+export function newsMarks(items, from) {
   let drawn = "";
   return {
     id: "newsMarks",
@@ -143,7 +144,7 @@ export function newsMarks(items) {
       const box = chart.canvas.parentElement;
       box.querySelector(".news-marks")?.remove();
       const groups = [];   // близкие метки сливаются в одну, чтобы не накладываться
-      for (const [i, list] of [...newsByIndex(items, chart.data.labels)].sort((a, b) => a[0] - b[0])) {
+      for (const [i, list] of [...newsByIndex(items, chart.data.labels, from)].sort((a, b) => a[0] - b[0])) {
         const x = chart.scales.x.getPixelForValue(i);
         const g = groups.at(-1);
         if (g && x - g.x < 18) g.list.push(...list);

@@ -647,7 +647,7 @@ def test_live_symbol_share(live):
     _assert_blocks_ok(page, SHARE_BLOCKS)
     head = page.locator("#sym-root .sym-head").inner_text()
     assert "RU0009029540" in head and "ПАО Сбербанк" in head and "1997" in head, head
-    assert page.locator("#sym-chart canvas").count() == 1
+    assert page.locator("#sym-chart canvas:visible").count() == 1   # объём скрыт, пока не выбраны свечи
     assert page.locator("#sym-periods tbody tr").count() == 10
     assert page.locator("#sym-monthly tbody tr").count() >= 10
     assert "из 100" in page.locator("#sym-rating").inner_text()
@@ -679,6 +679,69 @@ def test_live_symbol_chart_controls_and_benchmark(live):
     _wait_blocks(page, len(SHARE_BLOCKS))
     assert "IMOEX" in page.locator("#sym-relative .card-title").inner_text()
     _assert_blocks_ok(page, SHARE_BLOCKS)
+    _assert_no_bad_text(page)
+    live.check_clean()
+
+
+def _kind_state(page) -> dict:
+    return page.evaluate("""() => {
+        const g = document.querySelector('#sym-chart [aria-label="Тип графика"]');
+        const [price, vol] = document.querySelectorAll('#sym-chart canvas');
+        return { shown: !g.hidden, pressed: g.querySelector('[aria-pressed=true]')?.dataset.v,
+                 type: Chart.getChart(price).config.type, yMin: Chart.getChart(price).scales.y.min,
+                 volume: !vol.parentElement.hidden && !!Chart.getChart(vol),
+                 note: document.querySelector('#sym-chart .chart-box.vol + .hint')?.checkVisibility()
+                       ? document.querySelector('#sym-chart .chart-box.vol + .hint').textContent : '' };
+    }""")
+
+
+def test_live_symbol_candles(live):
+    """CONTRACT «Свечи»: по умолчанию линия; выбор свечей переживает смену периода и перерисовку; в сравнении его нет."""
+    live.goto("", "#/symbol/SBER")
+    page = live.page
+    _wait_blocks(page, len(SHARE_BLOCKS))
+    s = _kind_state(page)
+    assert s["shown"] and s["pressed"] == "line", s
+    page.locator("#sym-chart button[data-v=candles]").click()   # с «Роста 100 ₽» — сразу на цену
+    assert "m=price" in live.hash() and _kind_state(page)["type"] == "bar"
+    page.locator("#sym-chart button[data-v=line]").click()
+    s = _kind_state(page)
+    assert s["shown"] and s["pressed"] == "line" and s["type"] == "line" and not s["volume"] and not s["note"], s
+    assert "k=" not in live.hash()
+
+    page.locator("#sym-chart button[data-v=candles]").click()
+    assert "k=candles" in live.hash()
+    for period, word in (("1M", "дневные"), ("1Y", "недельные"), ("ALL", "месячные")):
+        page.locator(f"#sym-chart button[data-v='{period}']").click()
+        s = _kind_state(page)
+        assert s["pressed"] == "candles" and s["type"] == "bar" and s["volume"] and word in s["note"], (period, s)
+        if period == "1M":   # на длинных периодах 0 может получиться из «круглых» делений
+            assert s["yMin"] > 0, "ось цены свечей не должна начинаться с нуля"
+
+    page.select_option("#sym-bench", "IMOEX")   # полная перерисовка карточки
+    page.wait_for_function("() => location.hash.includes('b=IMOEX')", timeout=TIMEOUT)
+    _wait_blocks(page, len(SHARE_BLOCKS))
+    assert _kind_state(page)["type"] == "bar"
+    page.locator("#sym-chart button[data-v=line]").click()
+    s = _kind_state(page)
+    assert s["type"] == "line" and not s["volume"] and not s["note"] and "k=" not in live.hash(), s
+    _assert_no_bad_text(page)
+    live.check_clean()
+
+    live.goto("", "#/symbol/SBER?m=price&k=candles&cmp=LQDT")
+    page.reload()
+    _wait_blocks(page, len(SHARE_BLOCKS))
+    s = _kind_state(page)
+    assert not s["shown"] and s["type"] == "line" and not s["volume"] and not s["note"], s
+    live.check_clean()
+
+
+def test_live_index_candles_without_volume(live):
+    live.goto("", "#/symbol/IMOEX?m=price&k=candles")
+    page = live.page
+    _wait_blocks(page, 8)
+    s = _kind_state(page)
+    assert s["shown"] and s["pressed"] == "candles" and s["type"] == "bar" and not s["volume"] and s["note"], s
     _assert_no_bad_text(page)
     live.check_clean()
 

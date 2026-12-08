@@ -5,8 +5,9 @@
 
 import { fact, registerFacts } from "./assistant.js";
 import { assetBadge } from "./logo.js";
-import { barChart, colorOf, destroyChart, heatStyle, lineChart, priceDigits } from "./charts.js";
+import { barChart, candleChart, colorOf, destroyChart, heatStyle, lineChart, priceDigits } from "./charts.js";
 import { DATA_BASE } from "./config.js";
+import { aggregateCandles, candleStep } from "../lib/candles.js";
 import { INDICATORS } from "../lib/data.js";
 import { $, h, notice, put, tableWrap } from "./dom.js";
 import { assetLabel, engine, libFn, requireSymbol, toSet, UserError } from "./engine.js";
@@ -561,7 +562,11 @@ function buildBlocks(root, ctx) {
     let per = route.query.get("p") || "1Y";
     if (!CHART_PERIODS.some(([k]) => k === per)) per = "1Y";
     let mode = route.query.get("m") === "price" ? "price" : "growth";
+    let kind = route.query.get("k") === "candles" ? "candles" : "line";
     const { canvas, box } = chartCard(`График ${t}`);
+    const { canvas: volCanvas, box: volBox } = chartCard(`Объём торгов ${t}`, "vol");
+    const stepNote = h("p", { class: "hint" });
+    const kindGroup = h("div", { class: "seg", role: "group", "aria-label": "Тип графика" });
     const perGroup = h("div", { class: "seg", role: "group", "aria-label": "Период графика" });
     const modeGroup = h("div", { class: "seg", role: "group", "aria-label": "Что показывать" });
     const caption = h("p", { class: "card-sub" });
@@ -569,10 +574,37 @@ function buildBlocks(root, ctx) {
 
     const draw = () => {
       box.querySelector(".news-marks")?.remove();
-      const plugins = news.length ? [newsMarks(news)] : [];
+      // свечи — только для цены одной бумаги и только если за период есть OHLC
+      let k = null;
+      let step = null;
+      if (mode === "price" && !c && p.ohlc) {
+        const from = periodStart(p.close.dates, per);
+        const first = p.ohlc.dates.findIndex((d) => d >= from);
+        const cut = Object.fromEntries(["dates", "open", "high", "low", "close", "volume"].map((x) => [x, p.ohlc[x]?.slice(first)]));
+        step = candleStep(cut.dates[0], cut.dates.at(-1));
+        k = aggregateCandles(cut, step);
+        if (!k.dates.length) k = null;
+      }
+      const candles = k && kind === "candles";
+      const hasVolume = candles && k.volume.some((v) => v > 0);
+      // переключатель виден и на «Росте 100 ₽»: выбор свечей сам переключает на цену
+      kindGroup.hidden = !!c || !p.ohlc?.dates.length || (mode === "price" && !k);
+      volBox.hidden = !hasVolume;
+      stepNote.hidden = !candles;
+      if (!hasVolume) destroyChart(volCanvas);
+      canvas.setAttribute("aria-label", `${candles ? "Свечной график" : "График"} ${t}`);
+      [...kindGroup.children].forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === (candles ? "candles" : "line") ? "true" : "false"));
+      const plugins = news.length ? [newsMarks(news, candles ? k.from[0] : undefined)] : [];
       [...perGroup.children].forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === per ? "true" : "false"));
       [...modeGroup.children].forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === mode ? "true" : "false"));
       const xDays = per === "1M" || per === "6M";
+      if (candles) {
+        caption.textContent = `Цена, ${fmtDate(k.from[0])} — ${fmtDate(k.dates.at(-1))}`;
+        stepNote.textContent = `Свечи ${{ D: "дневные: одна свеча — торговый день", W: "недельные: одна свеча — неделя", M: "месячные: одна свеча — месяц" }[step]}.`;
+        candleChart(canvas, hasVolume ? volCanvas : null, { candles: k, step, yTitle: `Цена, ${unit}`,
+          volTitle: ["share", "fund", "bond"].includes(cls) ? "Объём, шт." : "Объём", plugins });
+        return;
+      }
       if (mode === "price") {
         const from = periodStart(p.close.dates, per);
         const s = engine.data.sliceSeries(p.close, from, null);
@@ -601,9 +633,20 @@ function buildBlocks(root, ctx) {
     modeGroup.append(
       h("button", { type: "button", class: "seg-btn", "data-v": "growth", onclick: () => { mode = "growth"; setQuery({ m: "" }); route.query.delete("m"); draw(); } }, "Рост 100 ₽"),
       h("button", { type: "button", class: "seg-btn", "data-v": "price", onclick: () => { mode = "price"; setQuery({ m: "price" }); route.query.set("m", "price"); draw(); } }, "Цена"));
+    kindGroup.append(...[["line", "Линия"], ["candles", "Свечи"]].map(([v, label]) => h("button", {
+      type: "button", class: "seg-btn", "data-v": v,
+      onclick: () => {
+        kind = v;
+        if (v === "candles" && mode !== "price") { mode = "price"; setQuery({ m: "price" }); route.query.set("m", "price"); }
+        setQuery({ k: v === "line" ? "" : v });
+        if (v === "line") route.query.delete("k");
+        else route.query.set("k", v);
+        draw();
+      },
+    }, label)));
     setSub("");
     if (p.ohlc?.splitAdjusted === false) notes.push(h("p", { class: "hint" }, "Цены без корректировки на сплиты."));
-    put(body, ...notes, h("div", { class: "chart-head" }, perGroup, modeGroup), caption, box);
+    put(body, ...notes, h("div", { class: "chart-head" }, perGroup, modeGroup, kindGroup), caption, box, volBox, stepNote);
     draw();
     // метки новостей дорисовываются, когда придёт news.json: график его не ждёт
     loadNews().then((all) => {

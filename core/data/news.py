@@ -22,8 +22,9 @@ import requests
 CHANNEL = "markettwits"
 TG_URL = f"https://t.me/s/{CHANNEL}"
 CBR_RSS = "https://www.cbr.ru/rss/RssNews"
-KEEP_DAYS = 7
-MAX_ITEMS = 400
+KEEP_DAYS = 14             # общие новости
+KEEP_DAYS_TICKERS = 90     # новости о бумагах: метки на графике за месяцы
+MAX_ITEMS = 3000           # ≈1,5 МБ: файл читает браузер, ответ шлюза ограничен 3,5 МБ
 
 
 def _rx(pattern: str) -> re.Pattern:
@@ -38,6 +39,54 @@ _EMOJI = re.compile("[\U0001F000-\U0001FAFF\U000E0000-\U000E007F←-⇿⌀-⏿"
 _HASHTAG = re.compile(r"#(\w+)")
 
 
+# сокращения, которые остаются заглавными в строке, набранной капсом
+_UPPER = set("РФ ЦБ США ЕС ОАЭ КНР ОФЗ ВВП ФРС ЕЦБ ОПЕК МВФ ФНС ФНБ ФАС МСФО РСБУ СД ГОСА ВОСА НДФЛ НДС ИИС СПГ НПЗ ПАО АО ООО "
+             "МСК СМИ ТАСС РИА МИД МВД ФСБ СВО РЖД ОАО ЧП МРОТ ЖКХ ГК ММК НЛМК ТМК МТС АФК ВТБ ПСБ ЦФА БПИФ ПИФ НПФ ИИ ИТ ВСУ НАТО ООН СНГ БРИКС".split())
+# имена собственные: основа -> написание с заглавной
+_PROPER = re.compile(r"\b(росси(?!йск|ян)|госдум|дум[аыуе]\b|минфин|минэнерго|минэк|минцифр|мосбирж|банк[ае]? росси|правительство рф|"
+                     r"кремл|москв|петербург|кита(?:й|я|ю|е|ем)\b|европ[аыеу]\b|евросоюз|украин(?!ск|ц)|иран(?!ск|ц)|инди[ияю]\b|трамп|путин|набиуллин|"
+                     r"силуанов|мишустин|песков|новак|решетников|чемезов|сбер(?!ег|еж)|газпром|лукойл|роснефт|новатэк|норникел|яндекс|"
+                     r"ozon|аэрофлот|татнефт|полюс|алрос|северстал)", re.I)
+# подпись и упоминание без инициалов: фамилия -> (инициалы, имя)
+_PEOPLE = {"Путин": ("В.В.", "Владимир"), "Мишустин": ("М.В.", "Михаил"), "Набиуллин": ("Э.С.", "Эльвира"),
+           "Силуанов": ("А.Г.", "Антон"), "Решетников": ("М.Г.", "Максим"), "Новак": ("А.В.", "Александр"),
+           "Песков": ("Д.С.", "Дмитрий"), "Заботкин": ("А.Б.", "Алексей"), "Орешкин": ("М.С.", "Максим"),
+           "Мантуров": ("Д.В.", "Денис"), "Лавров": ("С.В.", "Сергей"), "Греф": ("Г.О.", "Герман"),
+           "Аксаков": ("А.Г.", "Анатолий"), "Моисеев": ("А.В.", "Алексей")}
+_PERSON = re.compile(r"(?<![\w.])(" + "|".join(_PEOPLE) + r")(а|у|ым|ой|е)?(?!\w)")
+# перед фамилией — должность; другое слово с заглавной считаем именем («Анна Новак»), инициалы не ставим
+_TITLES = {"Президент", "Глава", "Премьер", "Премьер-министр", "Министр", "Вице-премьер", "Помощник", "Зампред"}
+# имя (и отчество после него) в строке из капса
+_NAMES = re.compile(r"\b((?:владимир|михаил|антон|максим|александр|дмитри|алекс[ей]|денис|серге|герман|анатоли|дональд|эльвир)"
+                    r"(?:а|у|ом|ем|ой|й|я|ю|е|ы|и)?)\b(\s+\w+(?:ович|евич|ьевич|овна|евна)(?:а|у|ем|ы|е)?\b)?")
+
+
+def _unshout(line: str) -> str:
+    """Строка, набранная капсом, — обычным регистром; остальные не меняются."""
+    letters = [c for c in line if c.isalpha()]
+    if len(letters) < 4 or sum(c.islower() for c in letters) > 0.2 * len(letters):
+        return line
+    # латиница (тикеры, бренды) и сокращения из списка остаются как есть
+    out = re.sub(r"[А-ЯЁ]+", lambda m: m[0] if m[0] in _UPPER else m[0].lower(), line)
+    out = _NAMES.sub(lambda m: m[1].capitalize() + (" " + m[2].strip().capitalize() if m[2] else ""), out)
+    out = _PROPER.sub(lambda m: m[0].capitalize(), out)
+    out = out.replace("Банк россии", "Банк России").replace("банк России", "Банк России")
+    # заглавная в начале фразы и подписи «— Фамилия»; строка с цифры («10 руб/акц») начинается не словом
+    return re.sub(r"(^[^\w]*|[.!?]\s+|[—–]\s*(?=\w+$))([а-яё])", lambda m: m[1] + m[2].upper(), out)
+
+
+def _initials(line: str) -> str:
+    """«Путин» → «В.В. Путин», только где фамилия стоит одна: без инициалов, имени и отчества рядом."""
+    def add(m):
+        before, after = line[:m.start()].rstrip(), line[m.end():]
+        prev = re.search(r"[\w-]+$", before)
+        named = (re.search(r"[А-ЯЁ]\.$", before)
+                 or (prev and prev[0][0].isupper() and not prev[0].isupper() and prev[0] not in _TITLES)
+                 or re.match(r"\s+(?:[А-ЯЁ]\.|[А-ЯЁ][а-яё]+)", after))
+        return m[0] if named else f"{_PEOPLE[m[1]][0]} {m[0]}"
+    return _PERSON.sub(add, line)
+
+
 def clean_title(text: str) -> str:
     """Пост целиком, абзацы разделены переводом строки: строки только из хэштегов и эмодзи выброшены, у хэштега внутри фразы убрана «#»."""
     lines = []
@@ -46,8 +95,9 @@ def clean_title(text: str) -> str:
             continue
         # два и больше хэштегов перед словами — рубрики; один — обычно предмет фразы («#SBER отчитался»)
         line = re.sub(r"^\s*(?:#\w+\s+){2,}(?=[^\W\d_]{2,}|[«\"])", "", line)
-        lines.append(" ".join(_HASHTAG.sub(r"\1", line).split()))
-    return "\n".join(lines)
+        lines.append(_initials(_unshout(" ".join(_HASHTAG.sub(r"\1", line).split()))))
+    # новость начинается с заглавной («акционеры…»); латиницу не трогаем (iPhone)
+    return re.sub(r"^([^\w]*)([а-яё])", lambda m: m[1] + m[2].upper(), "\n".join(lines))
 
 
 def _http_url(url) -> str | None:
@@ -318,7 +368,7 @@ _CBR_MARKET = _rx(r"ценн\w+ бумаг|инвестор|эмитент|бр�
 
 def cbr_item(title: str, link: str, guid: str, pub: str, category: str) -> dict | None:
     """Элемент RSS ЦБ -> запись news.json или None (служебное)."""
-    title = " ".join(title.split())
+    title = _initials(_unshout(" ".join(title.split())))
     strong = bool(_CBR_STRONG.search(title))
     if (category in _CBR_SKIP_CATEGORIES or _CBR_JUNK.search(title) or not _http_url(link)
             or not (strong or (category != "Статистика" and _CBR_MARKET.search(title)))):
@@ -396,13 +446,13 @@ def _tokens(title: str) -> tuple[set, set]:
 
 def merge(old: list[dict], new: list[dict], now: dt.datetime | None = None) -> list[dict]:
     """Объединение: дубли по id (новая версия поста заменяет) и по почти тому же тексту в пределах
-    суток (остаётся ранний); не старше KEEP_DAYS, не больше MAX_ITEMS, новые первыми."""
+    суток (остаётся ранний); общие не старше KEEP_DAYS, о бумагах — KEEP_DAYS_TICKERS, не больше MAX_ITEMS, новые первыми."""
     now = now or dt.datetime.now(dt.timezone.utc)
     by_id = {i["id"]: i for i in [*old, *new]}
     kept: list[tuple] = []
     for item in sorted(by_id.values(), key=lambda i: (i["time"], i["id"])):
         when = dt.datetime.fromisoformat(item["time"])
-        if when < now - dt.timedelta(days=KEEP_DAYS):
+        if when < now - dt.timedelta(days=KEEP_DAYS_TICKERS if item.get("tickers") else KEEP_DAYS):
             continue
         words, numbers = _tokens(item["title"])
         # разные числа — разные новости («IMOEX = -0.3%» и «IMOEX = +1.2%»)
