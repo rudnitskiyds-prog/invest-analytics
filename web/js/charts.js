@@ -159,7 +159,7 @@ export function priceDigits(v) {
  * series: [{name, dates, values, bench?, color?}] — общий календарь строится объединением дат.
  * yFormat: rub | pct | num; yTitle — с единицами («Стоимость, млн ₽»).
  */
-export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false, fill = false, xDays = false, y2Title = null, y2Format = "num" }) {
+export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false, fill = false, xDays = false, y2Title = null, y2Format = "num", plugins = [] }) {
   const all = new Set();
   series.forEach((s) => s.dates.forEach((d) => all.add(d)));
   const labels = [...all].sort();
@@ -240,7 +240,7 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
         ticks: { color: t.muted, maxTicksLimit: 8, callback: (v) => f2.tick(Number(v)) },
       };
     }
-    return { type: "line", data: { labels, datasets }, options: opts };
+    return { type: "line", data: { labels, datasets }, options: opts, plugins };
   });
 }
 

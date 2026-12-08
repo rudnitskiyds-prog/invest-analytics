@@ -11,6 +11,7 @@ import * as correlations from "./page-correlations.js";
 import * as deposits from "./page-deposits.js";
 import * as home from "./page-home.js";
 import * as indices from "./page-indices.js";
+import * as news from "./page-news.js";
 import * as npf from "./page-npf.js";
 import * as myportfolio from "./page-myportfolio.js";
 import * as rebalance from "./page-rebalance.js";
@@ -28,7 +29,7 @@ import * as frontier from "./tab-frontier.js";
 import * as method from "./tab-method.js";
 import * as security from "./tab-security.js";
 
-const PAGES = { home, blog, budget, tools, compare, correlations, backtest, frontier, security, method, symbol, stub, screener, deposits, portfolios, indices, npf, myportfolio, rebalance };
+const PAGES = { home, blog, budget, tools, compare, correlations, backtest, frontier, security, method, symbol, stub, screener, deposits, portfolios, indices, news, npf, myportfolio, rebalance };
 const BENCH_KEYS = ["MCFTR", "IMOEX", "MEBCTR", "RGBITR", "RUONIA", "GOLD_CBR"];
 let ready = false;
 let active = null;     // текущий маршрут

@@ -1,0 +1,100 @@
+name: Новости (MarketTwits, Банк России)
+
+# Раз в 30 минут собирает news.json и кладёт его прямо в бакет (s3://$YC_BUCKET/live/news.json), без коммитов.
+# Выкладка deploy-yc префикс live/ не трогает. Секреты и переменные — те же, что у выкладки (infra/README.md).
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      YC_BUCKET: ${{ vars.YC_BUCKET }}
+    steps:
+      - name: Проверка настройки
+        id: cfg
+        env:
+          HAS_KEY: ${{ secrets.YC_SA_JSON_CREDENTIALS != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ] || [ -z "$YC_BUCKET" ]; then
+            echo "Yandex Cloud не настроен, см. infra/README.md"
+            echo "enabled=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.enabled == 'true'
+
+      - uses: actions/setup-python@v5
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Зависимости
+        if: steps.cfg.outputs.enabled == 'true'
+        run: pip install requests
+
+      - name: Установка и авторизация yc
+        if: steps.cfg.outputs.enabled == 'true'
+        env:
+          YC_SA_JSON: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
+          YC_CLOUD_ID: ${{ secrets.YC_CLOUD_ID }}
+          YC_FOLDER_ID: ${{ secrets.YC_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -i "$HOME/yandex-cloud" -n
+          echo "$HOME/yandex-cloud/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/yandex-cloud/bin:$PATH"
+          key="$RUNNER_TEMP/sa-key.json"
+          trap 'rm -f "$key"' EXIT
+          ( umask 077; printf '%s' "$YC_SA_JSON" > "$key" )
+          echo "::add-mask::$(jq -r .id "$key")"
+          # id сервисного аккаунта ключа — для временного статического ключа Object Storage ниже
+          echo "DEPLOY_SA_ID=$(jq -r .service_account_id "$key")" >> "$GITHUB_ENV"
+          yc config profile create ci >/dev/null
+          yc config set service-account-key "$key"   # yc копирует ключ в свой конфиг, файл удаляется trap'ом
+          yc config set cloud-id "$YC_CLOUD_ID"
+          yc config set folder-id "$YC_FOLDER_ID"
+
+      - name: Сбор и загрузка
+        if: steps.cfg.outputs.enabled == 'true'
+        env:
+          AWS_DEFAULT_REGION: ru-central1
+        run: |
+          set -euo pipefail
+          # API Яндекса с GitHub-раннеров иногда не отвечает вовремя (DeadlineExceeded) — повторяем
+          ak=""
+          for i in 1 2 3 4 5; do
+            ak=$(yc iam access-key create --service-account-id "$DEPLOY_SA_ID" --description "news ${GITHUB_RUN_ID}" --format json) && break
+            [ "$i" = 5 ] && exit 1
+            echo "::warning::yc не ответил (попытка $i), повтор"; sleep $((i * 15))
+          done
+          ak_id=$(jq -r .access_key.id <<<"$ak")
+          trap 'yc iam access-key delete --id "$ak_id" >/dev/null || echo "::warning::Не удалён временный ключ $ak_id"' EXIT
+          export AWS_ACCESS_KEY_ID=$(jq -r .access_key.key_id <<<"$ak")
+          export AWS_SECRET_ACCESS_KEY=$(jq -r .secret <<<"$ak")
+          echo "::add-mask::$AWS_ACCESS_KEY_ID"; echo "::add-mask::$AWS_SECRET_ACCESS_KEY"
+          unset ak
+          s3() { aws --endpoint-url https://storage.yandexcloud.net "$@"; }
+          out="$RUNNER_TEMP/news.json"
+          # сбой связи с бакетом должен остановить шаг (иначе перезапишем недельную историю), отсутствие файла — нет;
+          # новый статический ключ начинает действовать не сразу — повторяем
+          for i in 1 2 3 4 5; do
+            n=$(s3 s3api list-objects-v2 --bucket "$YC_BUCKET" --prefix live/news.json --query 'length(Contents || `[]`)') && break
+            [ "$i" = 5 ] && exit 1
+            sleep $((i * 5))
+          done
+          if [ "$n" != "0" ]; then s3 s3 cp "s3://$YC_BUCKET/live/news.json" "$out" --only-show-errors; fi
+          python -m scripts.collect_news --out "$out"
+          s3 s3 cp "$out" "s3://$YC_BUCKET/live/news.json" --only-show-errors \
+            --content-type "application/json; charset=utf-8" --cache-control "private, no-cache"

@@ -183,6 +183,13 @@ jobs:
         timeout-minutes: 10
         run: python -m scripts.collect_fund_tracking
 
+      - name: Новости
+        # public/data/news.json: MarketTwits и RSS Банка России — снимок для локального запуска и запасного
+        # варианта; свежий поток сайт получает из live/news.json (news.yml). Сбой не трогает прежний файл
+        if: success() || failure()
+        timeout-minutes: 5
+        run: python -m scripts.collect_news
+
       - name: Сохранить изменения
         if: always()          # уже записанные файлы (ЦБ, status.json) коммитим и при сбое/таймауте сбора и рейтингов
         run: |

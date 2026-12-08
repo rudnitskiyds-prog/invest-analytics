@@ -12,6 +12,7 @@ import { $, h, notice, put, tableWrap } from "./dom.js";
 import { assetLabel, engine, libFn, requireSymbol, toSet, UserError } from "./engine.js";
 import { FREQ_LABELS } from "./fields.js";
 import { fmtDate, fmtMetric, fmtNum, fmtPct, fmtRub } from "./format.js";
+import { fillChanges, loadNews, newsFeed, newsMarks } from "./news.js";
 import { go, href, setQuery } from "./router.js";
 import { attachSearch, classLabel } from "./search.js";
 import { riskFree } from "./riskfree.js";
@@ -564,8 +565,11 @@ function buildBlocks(root, ctx) {
     const perGroup = h("div", { class: "seg", role: "group", "aria-label": "Период графика" });
     const modeGroup = h("div", { class: "seg", role: "group", "aria-label": "Что показывать" });
     const caption = h("p", { class: "card-sub" });
+    let news = [];
 
     const draw = () => {
+      box.querySelector(".news-marks")?.remove();
+      const plugins = news.length ? [newsMarks(news)] : [];
       [...perGroup.children].forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === per ? "true" : "false"));
       [...modeGroup.children].forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === mode ? "true" : "false"));
       const xDays = per === "1M" || per === "6M";
@@ -573,7 +577,7 @@ function buildBlocks(root, ctx) {
         const from = periodStart(p.close.dates, per);
         const s = engine.data.sliceSeries(p.close, from, null);
         caption.textContent = `Цена закрытия, ${fmtDate(s.dates[0])} — ${fmtDate(s.dates.at(-1))}`;
-        lineChart(canvas, { series: [{ name: t, ...s }], yTitle: `Цена, ${unit}`, yFormat: "price", xDays });
+        lineChart(canvas, { series: [{ name: t, ...s }], yTitle: `Цена, ${unit}`, yFormat: "price", xDays, plugins });
         return;
       }
       const cols = { [t]: p.ret };
@@ -588,7 +592,7 @@ function buildBlocks(root, ctx) {
       caption.textContent = `Рост 100 ₽ вложений, ${fmtDate(reb.dates[0])} — ${fmtDate(reb.dates.at(-1))}. ` +
         `${p.withDivs ? `${t} — с учётом дивидендов. ` : ""}${c?.withDivs ? `${cmp} — с учётом дивидендов. ` : ""}` +
         (b ? `Бенчмарк — ${assetLabel(benchKey)}.` : "");
-      lineChart(canvas, { series, yTitle: "Стоимость, база = 100", yFormat: "num", xDays });
+      lineChart(canvas, { series, yTitle: "Стоимость, база = 100", yFormat: "num", xDays, plugins });
     };
     perGroup.append(...CHART_PERIODS.map(([k, label, full]) => h("button", {
       type: "button", class: "seg-btn", "data-v": k, "aria-label": full, title: full,
@@ -601,10 +605,24 @@ function buildBlocks(root, ctx) {
     if (p.ohlc?.splitAdjusted === false) notes.push(h("p", { class: "hint" }, "Цены без корректировки на сплиты."));
     put(body, ...notes, h("div", { class: "chart-head" }, perGroup, modeGroup), caption, box);
     draw();
+    // метки новостей дорисовываются, когда придёт news.json: график его не ждёт
+    loadNews().then((all) => {
+      news = all.filter((x) => x.tickers.includes(t));
+      if (news.length && live()) draw();
+    }).catch((e) => console.warn(e));
   });
 
   // Состав индекса — после графика; по ссылке «Состав» (?s=comp) остаётся первым
   if (ctx.comp && route.query.get("s") !== "comp") root.append(ctx.comp);
+
+  block(root, { id: "news", title: "Новости компании" }, async (body, live) => {
+    const list = (await loadNews().catch((e) => { console.warn(e); return []; })).filter((x) => x.tickers.includes(t)).slice(0, 5);
+    if (!list.length) return "skip";
+    if (!live()) return;
+    const feed = newsFeed(list, { level: "h4" });
+    put(body, feed);
+    fillChanges(feed);
+  });
 
   // Доходность по периодам
   block(root, { id: "periods", title: "Доходность по периодам" }, async (body, live, setSub) => {

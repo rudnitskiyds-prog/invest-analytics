@@ -13,6 +13,7 @@
 """
 from __future__ import annotations
 
+import datetime as dt
 import functools
 import json
 import re
@@ -73,6 +74,13 @@ def browser():
             b.close()
 
 
+def news_item(id_: str, title: str, hours: float = 1, **kw) -> dict:
+    """Запись news.json возрастом hours часов (формат — web/CONTRACT.md, «Новости»)."""
+    time = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=hours)).isoformat(timespec="seconds")
+    return {"id": id_, "time": time, "title": title, "url": f"https://t.me/markettwits/{id_}", "source": "MarketTwits",
+            "origin_url": None, "tickers": [], "topic": "market", "photo": "market", "important": False, **kw}
+
+
 class Session:
     """Страница с журналами: ошибки консоли, внешние запросы, незнакомые запросы к ISS."""
 
@@ -86,6 +94,8 @@ class Session:
         self.external: list[str] = []
         self.unknown_iss: list[str] = []
         self.iss_calls: list[str] = []
+        # живой public/data/news.json в тестах не читается; None — «файла нет» (404)
+        self.news: list | None = [news_item("1", "Сбер рекомендовал дивиденды", tickers=["SBER"], topic="companies")]
         # web/img/promo/*.jpg — необязательные картинки «Куда дальше» (нет файла → остаётся градиент): только их 404 не ошибка
         self.page.on("console", lambda m: self.errors.append(f"console: {m.text} @ {m.location.get('url', '')}")
                      if m.type == "error" and not ("/web/img/promo/" in m.location.get("url", "") and "404" in m.text) else None)
@@ -94,7 +104,13 @@ class Session:
         def route(r):
             url = r.request.url
             if url.startswith(server):
-                if urlparse(url).path.endswith("/public/data/symbol_stats.json"):
+                if urlparse(url).path.endswith("/news.json"):
+                    if self.news is None:
+                        r.fulfill(status=404, content_type="text/plain", body="not found")
+                    else:
+                        r.fulfill(status=200, content_type="application/json",
+                                  body=json.dumps({"items": self.news}, ensure_ascii=False))
+                elif urlparse(url).path.endswith("/public/data/symbol_stats.json"):
                     # файл от сборщика в репозитории не используется: синтетический или «файла нет» (404)
                     if stats:
                         r.fulfill(status=200, content_type="application/json",
@@ -200,8 +216,8 @@ def test_demo_home(demo):
     assert page.locator("#h-home .hl").count() == 1, "выделенное слово в заголовке героя"
     # 2–10 блоки по порядку (подвал — после main)
     order = page.evaluate("() => [...document.querySelectorAll('#panel-home > *')].map((e) => e.id || (e.querySelector('[id^=home-]') || e).id)")
-    assert order == ["home-hero", "home-tape", "home-facts", "home-journey", "home-strategies", "home-idx", "home-corr-block",
-                     "home-compare-block", "home-pop-block"], order
+    assert order == ["home-hero", "home-tape", "home-facts", "home-journey", "home-strategies", "home-idx", "home-news",
+                     "home-corr-block", "home-compare-block", "home-pop-block"], order
     assert page.locator("footer").count() >= 1, "нет подвала"
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
     assert page.locator("#home-covers a.cv").count() == 6 and page.locator("#home-hero #hero-fit > div").count() == 7
@@ -220,7 +236,7 @@ def test_demo_home(demo):
 
 
 def test_demo_home_strategies_strip(demo):
-    """Лента стратегий: все портфели из portfolios.json (без отраслевых), у каждой кольцо структуры, мини-график и одна цифра «С начала года»."""
+    """Лента стратегий: все портфели из portfolios.json (без отраслевых), у каждой кольцо структуры, мини-график и две цифры: «С начала года» и «CAGR, 10 лет»."""
     demo.goto("?demo=1")
     page = demo.page
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
@@ -235,7 +251,7 @@ def test_demo_home_strategies_strip(demo):
     for c in cards:
         assert c["donut"] == len(c["shares"]) >= 1 and abs(sum(c["shares"]) - 100) <= 2, c   # доли округлены до процента
         assert c["past"] == 1 and c["now"] == 1, c
-        assert c["stats"] == ["С начала года"], c
+        assert c["stats"] == ["С начала года", "CAGR, 10 лет"], c
     demo.check_clean()
 
 
@@ -597,7 +613,7 @@ def _assert_blocks_ok(page, ids):
         assert loc.locator(".notice-error, .notice-warn").count() == 0, f"#sym-{i}: {body[:600]}"
 
 
-SHARE_BLOCKS = ["key", "chart", "periods", "momentum", "monthly", "rating", "relative", "riskret", "summers", "tail", "divs", "drawdowns", "vol"]
+SHARE_BLOCKS = ["key", "chart", "news", "periods", "momentum", "monthly", "rating", "relative", "riskret", "summers", "tail", "divs", "drawdowns", "vol"]
 
 
 def test_live_home_leaders_and_search(live):
