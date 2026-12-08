@@ -497,3 +497,5 @@
 .home .pf-legend i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .home .pf-legend b { margin-left: auto; padding-left: 6px; white-space: nowrap; }
 .home .pf-card { --idx-gov: #29333A; --idx-cash: #7FB29B; }   /* на кольце соседние доли должны различаться */
+.home .corr-notes .note-card { display: flex; flex-direction: column; }
+.home .corr-notes .note-card .hero-actions { margin-top: auto; padding-top: 12px; }
