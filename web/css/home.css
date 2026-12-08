@@ -259,7 +259,7 @@
 .home .pf-stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: auto; font: 700 clamp(14px, 1.3vw, 16px) var(--font); }
 .home .pf-stats > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .home .pf-stats small { font: 500 12px/1.3 var(--font); color: var(--text-muted, #55646E); }
-.home .pf-card.skeleton { min-height: 230px; }
+.home .pf-card.skeleton { min-height: 320px; }
 
 /* карточка индекса */
   border: 1px solid var(--border); border-top: 3px solid var(--c, var(--hx-acc)); border-radius: 12px; transition: border-color .15s, transform .15s; }
@@ -487,3 +487,24 @@
   .home #home-corr .hm-n { display: none; }
   .home #home-corr .heatmap tbody th::before { content: none; }
 }
+
+/* витрина «Что есть на сайте»: вкладки вместо пяти блоков подряд */
+.home .show-tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 20px; }
+.home .show-tab { min-height: 44px; padding: 10px 20px; border: 1px solid var(--border, #E3E8EC); border-radius: 999px; background: var(--surface, #fff); color: var(--text-muted, #55646E); font: 600 14.5px var(--font); cursor: pointer; }
+.home .show-tab[aria-pressed="true"] { background: var(--text, #29333A); border-color: var(--text, #29333A); color: #fff; }
+.home .show-panel { min-width: 0; }
+.home .show-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-bottom: 16px; text-align: left; }
+.home .show-head > div:first-child { min-width: 0; flex: 1 1 320px; }
+.home .show-head h3 { margin: 0 0 4px; font-size: 20px; }
+.home .show-head p { margin: 0; color: var(--text-muted, #55646E); }
+.home #home-securities .cmp-card { margin-bottom: 16px; }
+
+/* структура на плашке стратегии */
+.home .pf-struct { display: flex; align-items: center; gap: 14px; min-height: 80px; }
+.home .pf-donut { flex: none; width: 72px; height: 72px; }
+.home .pf-donut circle { fill: none; stroke-width: 8; }
+.home .pf-legend { flex: 1; display: grid; gap: 2px; min-width: 0; font-size: 12.5px; }
+.home .pf-legend > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.home .pf-legend i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+.home .pf-legend b { margin-left: auto; padding-left: 6px; white-space: nowrap; }
+.home .pf-card { --idx-gov: #29333A; --idx-cash: #7FB29B; }   /* на кольце соседние доли должны различаться */

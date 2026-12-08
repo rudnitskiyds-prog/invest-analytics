@@ -59,6 +59,14 @@ export function init() {
   buildHero();
   $("#home-tape").addEventListener("click", (e) => e.currentTarget.classList.toggle("is-paused"));   // касание: пауза/продолжить
   for (const id of ["home-portfolios"]) rails[id] = setupRail(id);
+  const tabs = [...panel.querySelectorAll(".show-tab")];
+  for (const tab of tabs) tab.addEventListener("click", () => {
+    for (const t of tabs) {
+      t.setAttribute("aria-pressed", String(t === tab));
+      $(`#${t.dataset.show}`).hidden = t !== tab;
+    }
+    for (const upd of Object.values(rails)) upd();   // у скрытой ленты ширина была нулевой
+  });
 
   $("#home-popular").replaceChildren(...POPULAR.filter((p) => p.cls !== "index").map((p) => h("li", {},
     h("a", { class: "pop-card card", href: symbolHref(p.secid), title: `${p.secid} — ${p.name}` },
@@ -235,17 +243,20 @@ function showIndices() {
     }
     if (items.length) $("#fact-idx").textContent = String(items.length);
   });
-  if (isDemo()) return;   // котировки индексов — только из ISS
+  const none = (ulId, text) => $(ulId).replaceChildren(h("li", { class: "muted hx-wait" }, text));
+  if (isDemo()) {   // котировки индексов — только из ISS
+    for (const id of ["#home-indices", "#home-indicators"]) none(id, "В демо-режиме котировки не загружаются.");
+    return;
+  }
   const fill = (ulId, keys, kind) => loadRows(keys, { base: DATA_BASE }).then((rows) => {
-    if (!rows.length) return;
+    if (!rows.length) return none(ulId, "Котировки сейчас недоступны.");
     const today = rows.map((r) => r.date).filter(Boolean).sort().at(-1);
     $(ulId).replaceChildren(...rows.map((row) => {
       const line = rowSummary(row, today, "a");
       line.href = href(`/screener/indices?k=${kind}`);
       return h("li", {}, line);
     }));
-    $("#home-idx").hidden = false;
-  }).catch((e) => console.warn(e));
+  }).catch((e) => { console.warn(e); none(ulId, "Котировки сейчас недоступны."); });
   fill("#home-indices", ["IMOEX", "RTSI", "MOEXBC", "RGBITR", "RUCBTRNS"], "index");
   fill("#home-indicators", ["RUSFAR", "RUONIA", "GOLD_CBR", "GLDRUB_TOM", "SLVRUB_TOM"], "indicator");
 }
@@ -340,6 +351,35 @@ function sparkline(values, { w = 240, h: hh = 56, cls = "spark", tone = null } =
 }
 const vals = (series) => (series || []).map((p) => p[1]);
 
+// класс актива портфеля → подпись и цвет (те же токены, что у индексов)
+const CLASSES = [[/GOLD/, "Золото", "gold"], [/CORP|CBTR|CBITR/, "Корп. облигации", "corp"], [/GB/, "Гособлигации", "gov"], [/RUONIA|RUSFAR/, "Денежный рынок", "cash"], [/./, "Акции", "eq"]];
+const ORDER = ["eq", "gov", "corp", "gold", "cash"];
+
+/** Кольцо структуры и подписи долей по классам активов (целевые веса из portfolios.json). */
+function structure(weights) {
+  const parts = new Map();
+  for (const [key, w] of Object.entries(weights || {})) {
+    if (!(w > 0)) continue;
+    const [, name, slug] = CLASSES.find(([re]) => re.test(key));
+    parts.set(slug, { name, slug, w: w + (parts.get(slug)?.w || 0) });
+  }
+  const list = [...parts.values()].sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug));
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 42 42");
+  svg.setAttribute("class", "pf-donut");
+  svg.setAttribute("aria-hidden", "true");
+  let from = 25;   // старт с «12 часов»: длина окружности r=15.915 равна 100
+  for (const p of list) {
+    const c = document.createElementNS(NS, "circle");
+    for (const [k, v] of Object.entries({ cx: 21, cy: 21, r: 15.915, "stroke-dasharray": `${p.w * 100} ${100 - p.w * 100}`, "stroke-dashoffset": from })) c.setAttribute(k, v);
+    c.setAttribute("style", `stroke: var(--idx-${p.slug})`);
+    svg.append(c);
+    from -= p.w * 100;
+  }
+  return h("span", { class: "pf-struct" }, svg,
+    h("span", { class: "pf-legend" }, list.map((p) => h("span", {}, h("i", { style: `background: var(--idx-${p.slug})` }), p.name, h("b", {}, fmtPct(p.w, 0))))));
+}
+
 /** График за 3 года: серый до конца прошлого года, дальше — цветом изменения с начала года. */
 function ytdChart(series, ytd) {
   const all = series || [];
@@ -418,6 +458,7 @@ async function showPortfolios() {
     const row = it.row;
     return h("a", { class: "pf-card card", href: href(`/portfolio/${encodeURIComponent(slug)}`), title: row.name || slug },
       h("span", { class: "pf-name" }, row.name || slug),
+      structure(it.report?.weights),
       ytdChart(data.series?.[slug], row.ytd),
       h("span", { class: "pf-stats" }, h("span", {}, h("small", {}, "С начала года"), signed(row.ytd))));
   }));

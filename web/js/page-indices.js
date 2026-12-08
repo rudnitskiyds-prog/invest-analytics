@@ -33,8 +33,14 @@ export const signedPct = (x, digits = 2) => (Number.isFinite(x)
 const isBond = (m) => /^(SU|RU)\d|^RU000/.test(m.ticker);
 const badge = (m, size) => assetBadge(m.ticker, size, isBond(m) ? "bond" : "share");
 
-/** Лицо строки: два крупнейших участника состава или значок группы. */
+// у строк без состава (индикаторы) — свой знак: символ металла или процент ставки
+const MARKS = { GOLD_CBR: ["Au", "au"], GLDRUB_TOM: ["Au", "au"], SLVRUB_TOM: ["Ag", "ag"], PLTRUB_TOM: ["Pt", "pt"], PLDRUB_TOM: ["Pd", "pd"],
+  RUSFAR: ["%", "rate"], RUSFAR1W: ["%", "rate"], RUSFAR1M: ["%", "rate"], RUONIA: ["%", "rate"], IRDIVTR: ["₽", "rate"] };
+
+/** Лицо строки: два крупнейших участника состава или знак индикатора. */
 function face(row) {
+  const mark = MARKS[row.key];
+  if (mark) return h("span", { class: "ix-logos" }, h("span", { class: `ix-mark is-${mark[1]}`, "aria-hidden": "true" }, mark[0]));
   const top = (row.members || []).filter((m) => m.weight > 0).slice(0, 2);
   return h("span", { class: "ix-logos" }, top.length ? top.map((m) => badge(m, 36)) : assetBadge(row.key, 36, { kind: "index" }));
 }
