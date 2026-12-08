@@ -15,11 +15,14 @@ const HERO_SCREENS = ["kb", "sc", "bt"].map((k) => JOURNEY.find((s) => s.k === k
 // Слайдшоу героя: реальные скриншоты платформы (как в презентации), web/img/screens/*.jpg
 const HERO_SHOTS = [
   { img: "bt-chart", name: "Бэктест: стоимость портфелей", u: "/tools/backtest" },
+  { img: "chart", name: "Карточка бумаги: свечной график", u: "/symbol/SBER" },
   { img: "frontier", name: "Граница эффективности Марковица", u: "/tools/frontier" },
-  { img: "my-cmp", name: "Мой портфель: сравнение со стратегиями", u: "/my" },
+  { img: "my-cmp", name: "Мой портфель: доходность по месяцам", u: "/my" },
   { img: "screener", name: "Скринер акций", u: "/screener/stocks" },
   { img: "bt-metrics", name: "Бэктест: показатели эффективности", u: "/tools/backtest" },
-  { img: "my-pos", name: "Мой портфель: позиции", u: "/my" },
+  { img: "my-pos", name: "Мой портфель: обзор", u: "/my" },
+  { img: "news", name: "Новости рынка", u: "/news" },
+  { img: "indices", name: "Индексы и индикаторы", u: "/indices" },
   { img: "blog", name: "Блог", u: "/blog" },
 ];
 import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
@@ -301,12 +304,10 @@ export function onShow() {
   for (const upd of Object.values(rails)) upd();
 }
 
-/** До 5 новостей: сначала важные, внутри групп — свежие. Нет файла или новостей — блок скрыт. */
+/** До 5 новостей, свежие сверху. Нет файла или новостей — блок скрыт. */
 async function showNews() {
   const all = await loadNews().catch((e) => { console.warn(e); return []; });
-  // важные — впереди только двое суток: дивиденды хранятся 90 дней и иначе вытеснили бы свежее
-  const rank = (x) => (x.important && Date.now() - Date.parse(x.time) < 48 * 3600_000 ? 1 : 0);
-  const top = [...all].sort((a, b) => rank(b) - rank(a)).slice(0, 5);
+  const top = [...all].sort((a, b) => Date.parse(b.time) - Date.parse(a.time)).slice(0, 5);
   const feed = newsFeed(top);   // на главной все плашки одинаковые
   $("#home-news").hidden = !top.length;
   $("#home-news-list").replaceChildren(feed);

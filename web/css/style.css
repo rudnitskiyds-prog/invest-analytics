@@ -732,9 +732,9 @@ body.has-ai { padding-bottom: calc(72px + env(safe-area-inset-bottom)); } /* ÐºÐ
 .corr-card { margin: 0; min-width: 0; }
 .corr-notes { display: grid; gap: 16px; }
 .corr-notes .card + .card { margin-top: 0; }
-.note-n { display: inline-block; margin-bottom: 10px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+.note-n { display: inline-block; align-self: flex-start; margin-bottom: 10px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
   text-transform: uppercase; letter-spacing: .05em; background: var(--brand-soft); color: var(--brand-strong); }
-.note-card + .note-card .note-n { background: var(--rose-soft); color: var(--neg-text); }
+.note-card + .note-card .note-n { background: var(--sand-soft); color: var(--sand-strong); }
 .note-card .hero-actions { margin-top: 14px; }
 .hm-scroll { overflow-x: auto; }
 .heatmap { border-collapse: separate; border-spacing: 3px; font-size: 13px; }

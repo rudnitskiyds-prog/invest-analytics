@@ -221,7 +221,7 @@ def test_demo_home(demo):
                      "home-corr-block", "home-compare-block", "home-pop-block"], order
     assert page.locator("footer").count() >= 1, "нет подвала"
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
-    assert page.locator("#home-covers a.cv").count() == 6 and page.locator("#home-hero #hero-fit > div").count() == 7
+    assert page.locator("#home-covers a.cv").count() == 6 and page.locator("#home-hero #hero-fit > div").count() == 10
     assert page.locator("#panel-home .divers a[href='#/tools/correlations']").count() == 1
     assert page.locator("#panel-home .divers a[href='#/tools/frontier']").count() == 1
     assert page.locator("#panel-home .divers a[href='#/tools/backtest']").count() == 1

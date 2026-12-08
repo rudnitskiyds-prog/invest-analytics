@@ -54,14 +54,14 @@ def test_news_page_unavailable_and_home_block_hidden(demo):
     demo.check_clean(allow=[r"news\.json"])
 
 
-def test_home_block_important_first_max_five(demo):
+def test_home_block_newest_first_max_five(demo):
     demo.news = ([news_item(f"n{i}", f"Обычная {i}", i) for i in range(1, 7)]
                  + [news_item("imp", "Важная и старая", 40, important=True),
                     news_item("old", "Важная старше двух суток", 50, important=True)])
     demo.goto("?demo=1")
     page = demo.page
     page.wait_for_selector("#home-news .news-item", timeout=TIMEOUT)
-    assert _titles(page, "#home-news") == ["Важная и старая", "Обычная 1", "Обычная 2", "Обычная 3", "Обычная 4"]
+    assert _titles(page, "#home-news") == ["Обычная 1", "Обычная 2", "Обычная 3", "Обычная 4", "Обычная 5"]
     assert page.locator("#home-news a.more").get_attribute("href") == "#/news"
     demo.check_clean()
 
