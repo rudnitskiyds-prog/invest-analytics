@@ -10,6 +10,7 @@ import { screenerTabs } from "./page-screener.js";
 import { symbolHref } from "./router.js";
 import { INDICATORS } from "../lib/data.js";
 import { loadDayChanges, loadSectors } from "../lib/sectors.js";
+import { isDemo } from "./state.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const CLASSES = Object.keys(IDX_SLUG);   // порядок групп
@@ -111,11 +112,11 @@ function sectorRow(x, last) {
 
 function sectorsBlock() {
   const box = h("div", { class: "sec-box" }, h("p", { class: "muted", role: "status" }, "Загружаем отраслевые индексы…"));
-  (sectorsP ||= loadSectors().catch((e) => { sectorsP = null; throw e; })).then((rows) => {
+  (sectorsP ||= (isDemo() ? Promise.reject(new Error("демо: без ISS")) : loadSectors()).catch((e) => { sectorsP = null; throw e; })).then((rows) => {
     const last = rows.map((r) => r.date).filter(Boolean).sort().at(-1);
     put(box, h("ul", { class: "sec-list card" }, rows.map((r) => sectorRow(r, last))),
       h("p", { class: "hint" }, "Ценовые отраслевые индексы Мосбиржи. Изменение — к закрытию предыдущего торгового дня; нажмите на отрасль, чтобы увидеть состав и веса. Источник: ISS Мосбиржи."));
-  }).catch((e) => { console.warn(e); put(box, notice("warn", "Отраслевые индексы сейчас недоступны: нет ответа ISS Мосбиржи. Обновите страницу позже.")); });
+  }).catch((e) => { if (!isDemo()) console.warn(e); put(box, notice("warn", isDemo() ? "В демо-режиме отраслевые индексы не загружаются: они берутся из ISS Мосбиржи." : "Отраслевые индексы сейчас недоступны: нет ответа ISS Мосбиржи. Обновите страницу позже.")); });
   return h("section", { class: "idx-group", "data-idx": "eq", "aria-label": "Отраслевые индексы" },
     h("h4", { class: "idx-sub-title" }, "Отраслевые"), box);
 }
@@ -184,7 +185,7 @@ export async function onShow() {
   drawn = data;
   render(root, data);
   // изменение за день приходит позже: перерисовываем тело с тем же порядком
-  (dayP ||= loadDayChanges(data.items.map((it) => it.key), { base: DATA_BASE }).catch(() => ({}))).then((ch) => {
+  (dayP ||= (isDemo() ? Promise.resolve({}) : loadDayChanges(data.items.map((it) => it.key), { base: DATA_BASE })).catch(() => ({}))).then((ch) => {
     if (ch === day || drawn !== data) return;
     day = ch;
     for (const el of root.querySelectorAll(".idx-card")) {

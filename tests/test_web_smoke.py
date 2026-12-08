@@ -219,16 +219,17 @@ def test_demo_home(demo):
 
 
 def test_demo_home_strategies_strip(demo):
-    """Лента стратегий: все стратегии из portfolios.json, у каждой SVG-спарклайн и бейдж 6М/YTD."""
+    """Лента стратегий: все портфели из portfolios.json (без отраслевых), у каждой SVG-спарклайн и изменение за день."""
     demo.goto("?demo=1")
     page = demo.page
     page.wait_for_selector("#home-portfolios a.pf-card[href^='#/portfolio/']", timeout=TIMEOUT)
     cards = page.evaluate("""() => [...document.querySelectorAll('#home-portfolios a.pf-card')].map((c) => ({
-        spark: !!c.querySelector('svg.spark'), badge: (c.querySelector('.badge') || {}).textContent || ''}))""")
-    n_items = len(json.loads((ROOT / "public" / "data" / "portfolios.json").read_text(encoding="utf-8"))["items"])
+        spark: !!c.querySelector('svg.spark'), stats: (c.querySelector('.pf-stats') || {}).textContent || ''}))""")
+    n_items = sum(1 for it in json.loads((ROOT / "public" / "data" / "portfolios.json").read_text(encoding="utf-8"))["items"].values()
+                  if it.get("row", {}).get("group") != "Тематические")   # отраслевые — в «Индексах и индикаторах»
     assert len(cards) >= 10 and len(cards) == n_items, (len(cards), n_items)
     assert all(c["spark"] for c in cards), "у карточки нет спарклайна"
-    assert all(c["badge"].strip() in ("6М", "YTD") for c in cards), [c["badge"] for c in cards]
+    assert all(c["stats"].startswith("За день") for c in cards), [c["stats"] for c in cards]
     demo.check_clean()
 
 
@@ -253,7 +254,7 @@ def test_demo_home_correlation_heatmap(demo):
     m = page.evaluate("""() => [...document.querySelectorAll('#home-corr table.heatmap tbody tr')]
         .map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()))""")
     n = len(m)
-    assert 5 <= n <= 6 and all(len(r) == n for r in m), m
+    assert n >= 5 and all(len(r) == n for r in m), m   # все отраслевые индексы (в демо — 8 из portfolios.json)
     v = [[float(x.replace("−", "-").replace(",", ".")) for x in r] for r in m]
     assert all(-1 <= x <= 1 for r in v for x in r), v
     assert all(v[i][i] == 1 for i in range(n)), "диагональ не 1"

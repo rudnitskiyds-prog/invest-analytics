@@ -42,7 +42,7 @@ def _cards(page):
         sparks: c.querySelectorAll('svg.idx-spark path').length,
         imgs: c.querySelectorAll('.idx-top img').length,
         basket: !!c.querySelector('.idx-top .asset-badge.is-basket'),
-        ret: (c.querySelector('.idx-ret-val') || {}).textContent || '',
+        ret: (c.querySelector('.idx-cagr') || {}).textContent || '',   // «1 год: …»; главная цифра — изменение за день из ISS (в демо — «—»)
         repeat: !!c.querySelector('.idx-repeat'),
         funds: [...c.querySelectorAll('.idx-repeat a.idx-fund b')].map((b) => b.textContent),
         fundLinks: [...c.querySelectorAll('.idx-repeat a.idx-fund')].map((a) => a.getAttribute('href')),
@@ -60,7 +60,7 @@ def test_indices_page_groups_and_cards(demo):
     assert page.locator("#nav-screeners a").all_inner_texts() == ["Акции", "Фонды", "Облигации", "Вклады", "Индексы и индикаторы", "НПФ"]
     tabs = page.evaluate("() => [...document.querySelectorAll('#indices-root .scr-tab')].map((a) => [a.textContent, a.getAttribute('aria-current')])")
     assert tabs == [["Акции", None], ["Фонды", None], ["Облигации", None], ["Вклады", None], ["Индексы и индикаторы", "page"], ["НПФ", None]], tabs
-    assert page.locator("#indices-root h2").inner_text() == "Индексы и индикаторы"
+    assert page.locator("#indices-root .panel-head h2").inner_text() == "Индексы и индикаторы"
     assert INDICES["as_of"][:4] in page.locator("#indices-root .idx-meta").inner_text() or "Данные на" in page.locator("#indices-root .idx-meta").inner_text()
     groups = page.evaluate("() => [...document.querySelectorAll('#indices-root .idx-group')].map((g) => g.getAttribute('aria-label'))")
     assert len(groups) >= 4, groups

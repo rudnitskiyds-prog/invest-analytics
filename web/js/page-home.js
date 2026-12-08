@@ -27,6 +27,7 @@ import { coverEl, loadBlog } from "./page-blog.js";
 import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indices.js";
 import { go, href, symbolHref } from "./router.js";
 import { loadDayChanges, loadSectorMonthly, loadShareDayChanges, SECTORS } from "../lib/sectors.js";
+import { isDemo } from "./state.js";
 import { attachSearch, classLabel, POPULAR } from "./search.js";
 
 const PAIRS = [["SBER", "GAZP"], ["TMOS", "EQMX"], ["LKOH", "ROSN"], ["YDEX", "T"], ["GOLD", "LQDT"]];
@@ -35,7 +36,6 @@ const NS = "http://www.w3.org/2000/svg";
 
 let inited = false;
 let pfShown = false;
-let corrShown = false;
 let statsShown = false;
 let pricesShown = false;
 let idxShown = false;
@@ -242,7 +242,7 @@ function showIndices() {
         idxSpark(it.series)))));
     $("#home-idx").hidden = false;
     rails["home-indices"]();
-    loadDayChanges(items.map((it) => it.key), { base: DATA_BASE }).then((ch) => {
+    if (!isDemo()) loadDayChanges(items.map((it) => it.key), { base: DATA_BASE }).then((ch) => {
       for (const el of $("#home-indices").querySelectorAll("[data-day]")) el.replaceChildren(idxPct(ch[el.dataset.day]?.change, 2));
     });
   });
@@ -287,7 +287,6 @@ export function onShow() {
   loadHeroPhoto();
   heroCycle.start();
   if (!pfShown) showPortfolios();
-  if (!corrShown && typeof engine.metrics?.correlation === "function") { corrShown = true; showCorr(); }
   if (!statsShown) showLeaders();
   if (!pricesShown) showPrices();
   if (!idxShown) showIndices();
@@ -361,7 +360,7 @@ async function showPrices() {
   pricesShown = true;
   const bonds = await Promise.all(POPULAR.filter((p) => p.cls === "bond").map(async (p) => [p.secid, await bondRow(p.secid)]));
   const bond = Object.fromEntries(bonds);
-  const dayChg = await loadShareDayChanges(POPULAR.filter((p) => p.cls !== "bond" && p.cls !== "index").map((p) => p.secid)).catch(() => ({}));
+  const dayChg = isDemo() ? {} : await loadShareDayChanges(POPULAR.filter((p) => p.cls !== "bond" && p.cls !== "index").map((p) => p.secid)).catch(() => ({}));
   for (const p of POPULAR) {
     const box = $(`#pop-${CSS.escape(p.secid)}`);
     if (!box) continue;   // индексы в блоке не показываются (полоса «Индексы рынка»)
@@ -399,6 +398,7 @@ async function showPortfolios() {
   } catch {
     pfShown = false;
     put(strip, notice("warn", "Готовые портфели сейчас недоступны. Обновите страницу позже."));
+    showCorr(null);   // корреляции — из ISS, файл портфелей им не обязателен
     rails["home-portfolios"]();
     return;
   }
@@ -415,6 +415,7 @@ async function showPortfolios() {
   }));
   rails["home-portfolios"]();
   heroBacktest(data);
+  showCorr(data);
 }
 
 /** Экран «Бэктест»: цифры и линия — из строки и отчёта портфеля 60/40 (или первого в файле). Не построен график — экран остаётся примером. */
@@ -444,7 +445,20 @@ function heroBacktest(data) {
 
 // ---------------------------------------------------------------- корреляции отраслевых индексов (свечи ISS)
 
-async function showCorr() {
+/** Месячные ряды отраслей: 10 ценовых индексов из свечей ISS; в демо или без ответа ISS — индексы полной доходности из portfolios.json (8 отраслей). */
+async function sectorSeries(data) {
+  if (!isDemo()) {
+    try {
+      const m = await loadSectorMonthly();
+      if (Object.keys(m).length >= 3) return { monthly: m, keys: SECTORS.map(([k]) => k).filter((k) => m[k]), label: Object.fromEntries(SECTORS), live: true };
+    } catch (e) { console.warn(e); }
+  }
+  const keys = Object.keys(data?.items || {}).filter((s) => data.items[s].row?.group === THEME && data.series?.[s]?.length > 3);
+  return { monthly: Object.fromEntries(keys.map((s) => [s, { dates: data.series[s].map((p) => p[0]), values: vals(data.series[s]) }])),
+    keys, label: Object.fromEntries(keys.map((s) => [s, data.items[s].row.name])), live: false };
+}
+
+async function showCorr(data) {
   const box = $("#home-corr");
   const M = engine.metrics;
   const empty = () => {
@@ -452,12 +466,10 @@ async function showCorr() {
     put($("#corr-seen"), h("p", { class: "muted" }, "Нет данных."));
     put($("#corr-means"), h("p", { class: "muted" }, "Нет данных."));
   };
-  let monthly;
-  try { monthly = await loadSectorMonthly(); } catch (e) { console.warn(e); monthly = {}; }
-  const keys = SECTORS.map(([k]) => k).filter((k) => monthly[k]);
-  if (typeof M?.correlation !== "function" || keys.length < 3) return empty();
+  if (typeof M?.correlation !== "function") return empty();
+  const { monthly, keys, label, live } = await sectorSeries(data);
+  if (keys.length < 3) return empty();
   const ret = Object.fromEntries(keys.map((k) => [k, M.toReturns(monthly[k])]));
-  const label = Object.fromEntries(SECTORS);
   const name = (k) => label[k] || k;
   const pairs = [];
   const table = corrTable(keys, name, (i, j) => {
@@ -465,13 +477,14 @@ async function showCorr() {
     if (j > i && Number.isFinite(c)) pairs.push({ a: keys[i], b: keys[j], c });
     return c;
   }, "Отрасль");
-  const late = keys.filter((k) => monthly[k].dates[0] > "2010-12-31").map((k) => `${name(k).toLowerCase()} — с ${monthly[k].dates[0].slice(0, 4)}`);
+  const first = monthly[keys[0]].dates[0].slice(0, 4);
+  const late = keys.filter((k) => monthly[k].dates[0].slice(0, 4) > first).map((k) => `${name(k).toLowerCase()} — с ${monthly[k].dates[0].slice(0, 4)}`);
   const stop = keys.filter((k) => monthly[k].dates.at(-1) < monthly[keys[0]].dates.at(-1)).map((k) => `${name(k).toLowerCase()} — до ${monthly[k].dates.at(-1).slice(0, 7).split("-").reverse().join(".")}`);
   put(box,
     table,
     h("figcaption", { class: "hm-legend" },
       h("span", {}, "−1"), h("i", { class: "hm-scale" }), h("span", {}, "+1"),
-      h("span", { class: "muted" }, ` Месячные изменения ${keys.length} отраслевых индексов Мосбиржи с 2010 г.${[...late, ...stop].length ? ` (${[...late, ...stop].join("; ")})` : ""}. Источник: ISS Мосбиржи, расчёт FinServ.`)));
+      h("span", { class: "muted" }, ` Месячные изменения ${keys.length} отраслевых индексов Мосбиржи${live ? "" : " (полной доходности)"} с ${first} г.${[...late, ...stop].length ? ` (${[...late, ...stop].join("; ")})` : ""}. Источник: ISS Мосбиржи, расчёт FinServ.`)));
   pairs.sort((x, y) => y.c - x.c);
   const hi = pairs[0];
   const lo = pairs[pairs.length - 1];

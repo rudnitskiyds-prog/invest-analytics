@@ -239,6 +239,32 @@ def _bondization(secid: str, q: dict) -> dict:
             "offers": block(["secid", "offerdate", "offertype"], [])}
 
 
+SECTOR_KEYS = ("MOEXOG", "MOEXEU", "MOEXTL", "MOEXMM", "MOEXFN", "MOEXCN", "MOEXCH", "MOEXIT", "MOEXRE", "MOEXTN")
+
+
+def _sector_candles(key: str) -> dict:
+    """Месячные свечи отраслевого индекса (детерминированная синусоида: общий рынок + своя часть)."""
+    import math
+    k = sum(map(ord, key))
+    v, rows = 1000.0, []
+    for i in range(72):
+        v *= 1 + 0.04 * math.sin(i * 1.3) + 0.03 * math.sin(i * (0.5 + k % 7))
+        rows.append((f"{2019 + i // 12}-{i % 12 + 1:02d}-01 00:00:00", round(v, 2)))
+    return {"candles": block(["begin", "close"], rows)}
+
+
+def _index_board(q: dict) -> dict:
+    """Табло рынка index: отраслевые индексы с изменением за день."""
+    sec = [{"SECID": k, "BOARDID": "SNDX", "NAME": f"Индекс {k}", "SHORTNAME": k} for k in SECTOR_KEYS]
+    md = [{"SECID": k, "BOARDID": "SNDX", "CURRENTVALUE": 1000.0 + i, "LASTCHANGEPRC": round(0.3 * i - 1.2, 2),
+           "UPDATETIME": "18:50:00", "TRADEDATE": str(LAST_DAY.date())} for i, k in enumerate(SECTOR_KEYS)]
+    out = {}
+    for name, rows in (("securities", sec), ("marketdata", md)):
+        cols = (q.get(f"{name}.columns") or ",".join(rows[0])).split(",")
+        out[name] = block(cols, [tuple(r.get(c) for c in cols) for r in rows])
+    return out
+
+
 def respond(url: str):
     """(status, body | None) для URL iss.moex.com; None — маршрут не знаком (тест должен упасть)."""
     u = urlparse(url)
@@ -261,6 +287,17 @@ def respond(url: str):
     m = re.fullmatch(r"/iss/engines/stock/markets/index/securities/([^/]+)/candles\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, _candles(m.group(1), q)
+    if m and m.group(1) in SECTOR_KEYS:
+        return 200, _sector_candles(m.group(1))
+    if path == "/iss/engines/stock/markets/index/securities.json" and not q.get("securities"):
+        return 200, _index_board(q)
+    m = re.fullmatch(r"/iss/statistics/engines/stock/markets/index/analytics/([^/]+)\.json", path)
+    if m and m.group(1) in SECTOR_KEYS:
+        return 200, {"analytics": block(["indexid", "tradedate", "ticker", "shortnames", "secids", "weight"],
+                                        [(m.group(1), str(LAST_DAY.date()), "SBER", "Сбербанк", "SBER", 60.0),
+                                         (m.group(1), str(LAST_DAY.date()), "GAZP", "ГАЗПРОМ ао", "GAZP", 40.0)])}
+    if path == "/iss/engines/currency/markets/selt/boards/CETS/securities/GLDRUB_TOM.json" and "GLDRUB_TOM" not in SECURITIES:
+        return 200, {"marketdata": block(["LASTTOPREVPRICE", "SYSTIME"], [(0.5, f"{LAST_DAY.date()} 18:50:00")])}
     m = re.fullmatch(r"/iss/engines/stock/markets/index/securities/([^/]+)/candleborders\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, {"borders": block(["begin", "end", "interval", "board_group_id"], [

@@ -11,7 +11,7 @@ import pytest
 from tests.test_web_smoke import IDLE, ROOT, TIMEOUT, Session, browser, demo, server  # noqa: F401  (фикстуры)
 
 DATA = ROOT / "public" / "data"
-N_STRATEGIES = len(json.loads((DATA / "portfolios.json").read_text(encoding="utf-8"))["items"])
+N_STRATEGIES = sum(1 for it in json.loads((ROOT / "public/data/portfolios.json").read_text(encoding="utf-8"))["items"].values() if it.get("row", {}).get("group") != "Тематические")   # отраслевые — в «Индексах»
 INDICES = json.loads((DATA / "indices.json").read_text(encoding="utf-8"))["items"]
 RET_INDICES = [i for i in INDICES if isinstance(i.get("ret_1y"), (int, float))]
 
@@ -526,16 +526,43 @@ CONTRAST_JS = """() => { const lum = (c) => { const f = (v) => (v <= 0.03928 ? v
     fg = lum(parse(getComputedStyle(td).color)); return [td.textContent, (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05), td.className]; }); }"""
 
 
-def test_corr_heatmap_contrast(demo):
-    """Текст каждой ячейки (тёмный или белый) читается: WCAG-контраст по вычисленным цветам ≥ 4,4 (шрифт 12,5 px)."""
-    page = _open(demo)
-    page.wait_for_selector("#home-corr table.heatmap tbody tr", timeout=TIMEOUT)
-    cells = page.evaluate(CONTRAST_JS)
-    assert len(cells) >= 25
-    assert any("hm-dark" in c[2] for c in cells), "есть яркие ячейки с белым текстом"
-    low = [c for c in cells if c[1] < 4.4]
-    assert not low, low
-    demo.check_clean()
+def _fake_sector_iss(page):
+    """Поддельные ответы ISS для отраслевых индексов главной: месячные свечи (общий рынок + своя доля отрасли) и пустое табло."""
+    import math
+
+    def candles(route):
+        k = sum(map(ord, route.request.url.split("/securities/")[1].split("/")[0]))
+        v, rows = 100.0, []
+        for i in range(60):
+            v *= 1 + 0.04 * math.sin(i * 1.3) + 0.03 * math.sin(i * (0.5 + k % 7))
+            rows.append([f"{2020 + i // 12}-{i % 12 + 1:02d}-01 00:00:00", round(v, 2)])
+        route.fulfill(status=200, content_type="application/json", body=json.dumps({"candles": {"columns": ["begin", "close"], "data": rows}}))
+    page.route("**/engines/stock/markets/index/securities/*/candles.json*", candles)
+    page.route("**/engines/stock/markets/index/securities.json*", lambda r: r.fulfill(status=200, content_type="application/json",
+               body=json.dumps({"securities": {"columns": ["SECID", "BOARDID", "NAME", "SHORTNAME"], "data": []},
+                                "marketdata": {"columns": ["SECID", "BOARDID", "CURRENTVALUE", "LASTCHANGEPRC", "UPDATETIME", "TRADEDATE"], "data": []}})))
+    page.route("**/engines/currency/markets/selt/boards/CETS/securities/GLDRUB_TOM.json*", lambda r: r.fulfill(status=200, content_type="application/json",
+               body=json.dumps({"marketdata": {"columns": ["LASTTOPREVPRICE", "SYSTIME"], "data": []}})))
+
+
+def test_corr_heatmap_contrast(browser, server):  # noqa: F811
+    """Текст каждой ячейки (тёмный или белый) читается: WCAG-контраст по вычисленным цветам ≥ 4,4 (шрифт 12,5 px). Корреляции — по свечам ISS (поддельным)."""
+    s = Session(browser, server, live=True)
+    try:
+        _fake_sector_iss(s.page)
+        s.page.route("**/engines/stock/markets/shares/securities.json*", lambda r: r.fulfill(status=200, content_type="application/json",
+                     body=json.dumps({"marketdata": {"columns": ["SECID", "BOARDID", "LASTTOPREVPRICE"], "data": []}})))
+        s.goto("")
+        page = s.page
+        page.wait_for_selector("#home-corr table.heatmap tbody tr", timeout=TIMEOUT)
+        cells = page.evaluate(CONTRAST_JS)
+        assert len(cells) >= 25
+        assert any("hm-dark" in c[2] for c in cells), "есть яркие ячейки с белым текстом"
+        low = [c for c in cells if c[1] < 4.4]
+        assert not low, low
+        s.check_clean(allow=(r"404.*bond_quotes",))
+    finally:
+        s.close()
 
 
 COVERS = [("nx-learn.jpg", "#/blog", "Блог", False), ("nx-simulator.jpg", "#/simulator", "Симулятор инвестиций", True),
@@ -777,6 +804,7 @@ def test_popular_live_sber_and_ydex_show_numbers(browser, server):  # noqa: F811
         md = {"marketdata": {"columns": ["SECID", "BOARDID", "LASTTOPREVPRICE"],
                              "data": [["SBER", "TQBR", -1.25], ["YDEX", "TQBR", 0.8], ["SBER", "SMAL", 5.0]]}}
         s.page.route("**/engines/stock/markets/shares/securities.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(md)))
+        _fake_sector_iss(s.page)
         s.goto("")
         s.page.wait_for_selector("#home-popular a.pop-card", timeout=TIMEOUT)
         s.page.wait_for_function("() => [...document.querySelectorAll('#home-popular .pop-price')].every((e) => e.textContent.trim())", timeout=TIMEOUT)
