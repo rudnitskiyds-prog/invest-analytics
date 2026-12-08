@@ -131,7 +131,7 @@ function renderListing(d) {
     renderRiskReturn(chartBox, d, state, rows, seg, update);
   };
 
-  const skipped = Object.entries(d.skipped || {}).filter(([s]) => d.items[s]?.row?.group !== THEME);
+  const skipped = Object.entries(d.skipped || {});
   put(root,
     h("div", { class: "panel-head" },
       h("h2", {}, "Ленивые портфели"),

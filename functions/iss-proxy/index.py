@@ -13,7 +13,7 @@ CA_BUNDLE = str(Path(__file__).parent / "russian_trusted_ca.pem")  # УЦ Мин
 # префикс -> (хост+префикс пути, белый список путей, проверка сертификата)
 TARGETS = {
     "iss": ("https://iss.moex.com/iss/",
-            ("engines/", "history/engines/", "securities/", "statistics/engines/", "markets/"),
+            ("engines/", "history/engines/", "securities/", "statistics/engines/", "markets/", "securitygroups/"),
             ("index.json", "securities.json"), CA_BUNDLE),
     "cbr": ("https://www.cbr.ru/", (), ("scripts/XML_daily.asp", "scripts/XML_dynamic.asp"), True),
 }

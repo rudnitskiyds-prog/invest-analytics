@@ -484,8 +484,7 @@
   .home #home-corr .heatmap thead th:first-child { width: 28%; }
   .home #home-corr .heatmap th, .home #home-corr .heatmap tbody th { padding: 2px; font-size: 10px; }
   .home #home-corr .heatmap td { padding: 6px 0; font-size: 9.5px; border-radius: 3px; }
-  .home #home-corr .hm-n { display: none; }
-  .home #home-corr .heatmap tbody th::before { content: none; }
+  .home #home-corr .hm-n { width: 13px; height: 13px; margin-right: 3px; font-size: 9px; }   /* по номерам читаются столбцы */
 }
 
 /* структура на плашке стратегии */

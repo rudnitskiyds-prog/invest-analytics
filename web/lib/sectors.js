@@ -10,16 +10,18 @@ export const SECTORS = [
 ];
 
 const day = (s) => String(s || '').slice(0, 10);
+const pct = (x) => (Number.isFinite(x) ? x / 100 : null);
 
 /**
- * Все индексы рынка index: SECID → {name, short, value, change (доля), date, time}.
- * change — LASTCHANGEPRC ISS (к закрытию предыдущего дня), в долях.
+ * Все индексы рынка index: SECID → {name, short, value, change (доля), delta (в единицах значения), date}.
+ * change — LASTCHANGEPRC ISS (к закрытию предыдущего дня); если ISS не ведёт значение внутри дня (LASTVALUE = 0,
+ * тогда LASTCHANGEPRC тоже 0) — PREV_DAY_CLOSE_CHANGEPRC.
  */
 export async function loadIndexBoard({ fetchImpl } = {}) {
   const d = await getCached(`${ISS_BASE}/engines/stock/markets/index/securities.json?` + qs({
     'iss.meta': 'off', 'iss.only': 'securities,marketdata',
     'securities.columns': 'SECID,BOARDID,NAME,SHORTNAME',
-    'marketdata.columns': 'SECID,BOARDID,CURRENTVALUE,LASTCHANGEPRC,UPDATETIME,TRADEDATE',
+    'marketdata.columns': 'SECID,BOARDID,CURRENTVALUE,LASTVALUE,LASTCHANGE,LASTCHANGEPRC,PREV_DAY_CLOSE_CHANGEPRC,TRADEDATE',
   }), fetchImpl);
   const md = new Map(block(d, 'marketdata').map((r) => [`${r.SECID}|${r.BOARDID}`, r]));
   const out = new Map();
@@ -28,8 +30,9 @@ export async function loadIndexBoard({ fetchImpl } = {}) {
     out.set(s.SECID, {
       name: s.NAME, short: s.SHORTNAME,
       value: Number.isFinite(m.CURRENTVALUE) ? m.CURRENTVALUE : null,
-      change: Number.isFinite(m.LASTCHANGEPRC) ? m.LASTCHANGEPRC / 100 : null,
-      date: m.TRADEDATE || null, time: m.UPDATETIME || null,
+      change: pct(m.LASTVALUE === 0 ? m.PREV_DAY_CLOSE_CHANGEPRC : m.LASTCHANGEPRC),
+      delta: Number.isFinite(m.LASTCHANGE) && m.LASTVALUE !== 0 ? m.LASTCHANGE : null,
+      date: m.TRADEDATE || null,
     });
   }
   return out;

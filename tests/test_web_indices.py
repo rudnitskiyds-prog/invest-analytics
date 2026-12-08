@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import base64
 import json
-from urllib.parse import quote, unquote
+import re
+from urllib.parse import unquote
 
 import pytest
 
-from tests.test_web_smoke import (IDLE, TIMEOUT, Session, browser, demo, server)  # noqa: F401  (фикстуры)
+from tests.test_web_smoke import (IDLE, TIMEOUT, Session, browser, demo, live, server)  # noqa: F401  (фикстуры)
 from tests.test_web_smoke import ROOT
+from tests import iss_fake
 
 INDICES = json.loads((ROOT / "public" / "data" / "indices.json").read_text(encoding="utf-8"))
 ITEMS = INDICES["items"]
@@ -36,144 +38,222 @@ def _open(demo, hash_):
     return demo.page
 
 
-def _cards(page):
-    return page.evaluate("""() => [...document.querySelectorAll('#indices-root .idx-card')].map((c) => ({
-        href: c.querySelector('a.idx-link').getAttribute('href'),
-        sparks: c.querySelectorAll('svg.idx-spark path').length,
-        imgs: c.querySelectorAll('.idx-top img').length,
-        basket: !!c.querySelector('.idx-top .asset-badge.is-basket'),
-        ret: (c.querySelector('.idx-cagr') || {}).textContent || '',   // «1 год: …»; главная цифра — изменение за день из ISS (в демо — «—»)
-        repeat: !!c.querySelector('.idx-repeat'),
-        funds: [...c.querySelectorAll('.idx-repeat a.idx-fund b')].map((b) => b.textContent),
-        fundLinks: [...c.querySelectorAll('.idx-repeat a.idx-fund')].map((a) => a.getAttribute('href')),
-        group: (c.closest('.idx-group') || {dataset: {}}).dataset.idx || null}))""")
+# группы раздела и их строки — по порядку (web/lib/indices-catalog.js)
+GROUPS = {
+    "index": [("shares", "Основные индексы акций", ["IMOEX", "RTSI", "MOEXBC", "MOEXBMI", "MCXSM"]),
+              ("sectoral", "Отраслевые индексы акций", list(iss_fake.SECTOR_KEYS)),
+              ("total_return", "Индексы акций полной доходности", ["MCFTR", "MCFTRR", "MEBCTR"]),
+              ("thematic", "Тематические индексы акций", ["MOEX10", "MRBC", "MIPO", "MOEXINN", "MXSHAR"]),
+              ("bonds", "Основные индексы облигаций", ["RGBI", "RGBITR", "RUABITR"]),
+              ("bonds_state", "Индексы государственных облигаций", ["RUGBITR1Y", "RUGBITR3Y", "RUGBITR5Y", "RUGBITR5+", "RUGBITR10Y"]),
+              ("bonds_corporate", "Индексы корпоративных облигаций", ["RUCBTRNS", "RUCBHYTR"]),
+              ("bonds_municipal", "Индексы муниципальных облигаций", ["RUMBTRNS"]),
+              ("bonds_retiring", "Индексы активов пенсионных накоплений", ["RUPCI", "RUPMI", "RUPAI"]),
+              ("custom", "Заказные индексы", ["IRDIVTR"])],
+    "indicator": [("mmix", "Денежный рынок", ["RUSFAR", "RUSFAR1W", "RUSFAR1M", "RUONIA"]),
+                  ("metals", "Драгоценные металлы", ["GOLD_CBR", *iss_fake.METAL_KEYS])],
+}
+ROWS_JS = """(sel) => [...document.querySelectorAll(sel)].map((l) => ({
+    key: l.querySelector('.ix-names small').textContent.split(' · ')[0],
+    sub: l.querySelector('.ix-names small').textContent,
+    parts: ['.ix-logos', '.ix-names', 'svg.mini', '.ix-num'].filter((s) => l.querySelector(s)).length,
+    lines: l.querySelectorAll('svg.mini path').length,
+    change: l.querySelector('.ix-num b').textContent.replace(/ /g, ' '),
+    value: l.querySelector('.ix-num small').textContent.replace(/ /g, ' ')}))"""
+NO_BAD = "(sel) => !/\\b(NaN|undefined|null|Infinity)\\b/.test(document.querySelector(sel).innerText)"
 
 
-# ================================================================ #/indices
-def test_indices_page_groups_and_cards(demo):
+def _section(live, kind="index", group="shares"):
+    """Живой раздел с нужными видом и группой; возвращает строки списка."""
+    live.goto("", f"#/screener/indices?k={kind}&g={group}")
+    page = live.page
+    page.wait_for_selector("#indices-root .ix-list .ix-line", timeout=TIMEOUT)
+    return {r["key"]: r for r in page.evaluate(ROWS_JS, "#indices-root .ix-line")}
+
+
+def _row(page, key):
+    return page.locator("#indices-root .ix-list details", has=page.locator(".ix-names small", has_text=re.compile(rf"^{re.escape(key)}( ·|$)")))
+
+
+# ================================================================ #/screener/indices
+def test_indices_page_demo_shows_message_without_iss(demo):
     page = _open(demo, "#/screener/indices")
-    page.wait_for_selector("#indices-root .idx-card", timeout=TIMEOUT)
+    page.wait_for_selector("#indices-root .notice", timeout=TIMEOUT)
     assert demo.visible_panel() == ["panel-indices"]
     assert page.locator("a[data-nav=indices]").count() == 0, "пункта «Индексы» в верхнем меню больше нет"
     assert page.locator("#nav-sub-btn[aria-current=page]").count() == 1
-    assert page.locator("#nav-screeners a[href='#/screener/indices']").inner_text() == "Индексы и индикаторы"
     assert page.locator("#nav-screeners a").all_inner_texts() == ["Акции", "Фонды", "Облигации", "Вклады", "Индексы и индикаторы", "НПФ"]
     tabs = page.evaluate("() => [...document.querySelectorAll('#indices-root .scr-tab')].map((a) => [a.textContent, a.getAttribute('aria-current')])")
     assert tabs == [["Акции", None], ["Фонды", None], ["Облигации", None], ["Вклады", None], ["Индексы и индикаторы", "page"], ["НПФ", None]], tabs
     assert page.locator("#indices-root .panel-head h2").inner_text() == "Индексы и индикаторы"
-    assert INDICES["as_of"][:4] in page.locator("#indices-root .idx-meta").inner_text() or "Данные на" in page.locator("#indices-root .idx-meta").inner_text()
-    groups = page.evaluate("() => [...document.querySelectorAll('#indices-root .idx-group')].map((g) => g.getAttribute('aria-label'))")
-    assert len(groups) >= 4, groups
-    cards = _cards(page)
-    assert len(cards) == len(ITEMS)
-    by = {i["key"]: i for i in ITEMS}
-    for c in cards:
-        key = unquote(c["href"].removeprefix("#/symbol/"))
-        assert c["href"] == f"#/symbol/{quote(key, safe='')}" and key in by, c
-        assert c["sparks"] == 1, f"{key}: нет спарклайна"
-        assert "%" in c["ret"], f"{key}: нет доходности за год: {c['ret']!r}"
-        assert c["imgs"] == 0 and c["basket"], f"{key}: у индекса только значок-корзина, без <img>"
-        etf = by[key]["etf"]
-        assert c["repeat"] == bool(etf), key
-        if etf:
-            assert c["funds"] == [f["secid"] for f in etf][:3] and [unquote(x) for x in c["fundLinks"]] == [f"#/symbol/{f['secid']}" for f in etf][:3]
-    assert any(not by[k]["etf"] for k in by), "в демо-файле должен быть индекс без БПИФ"
-    page.wait_for_function(IDLE, timeout=TIMEOUT)
-    assert not page.evaluate("() => /\\b(NaN|undefined|null|Infinity)\\b/.test(document.querySelector('#indices-root').innerText)")
-    demo.check_clean()
+    assert page.locator(".ix-kind").all_inner_texts() == ["Индексы", "Индикаторы"]
+    assert page.locator(".ix-group").all_inner_texts() == [g[1] for g in GROUPS["index"]]
+    assert "демо-режиме" in page.locator("#indices-root .notice").inner_text()
+    assert page.locator("#indices-root .ix-line").count() == 0
+    page.wait_for_timeout(300)
+    demo.check_clean()   # в демо external == [] — ни одного запроса к ISS
 
 
 def test_old_indices_route_redirects(demo):
     page = _open(demo, "#/indices")
-    page.wait_for_selector("#indices-root .idx-card", timeout=TIMEOUT)
-    assert page.evaluate("() => location.hash") == "#/screener/indices"
+    page.wait_for_selector("#indices-root .ix-kind", timeout=TIMEOUT)
+    assert page.evaluate("() => location.hash").startswith("#/screener/indices")
     assert demo.visible_panel() == ["panel-indices"]
     demo.check_clean()
 
 
-def test_indices_card_opens_symbol(demo):
-    page = _open(demo, "#/screener/indices")
-    page.wait_for_selector("#indices-root .idx-card", timeout=TIMEOUT)
-    key = ITEMS[0]["key"]
-    page.locator(f"#indices-root a.idx-link[href='#/symbol/{quote(key, safe='')}']").click()
-    page.wait_for_function(f"() => location.hash === '#/symbol/{quote(key, safe='')}' && !document.querySelector('#panel-symbol').hidden", timeout=TIMEOUT)
-    assert demo.visible_panel() == ["panel-symbol"]
-    demo.check_clean()
+def test_indices_every_group_lists_uniform_rows(live):
+    _section(live)
+    page = live.page
+    for kind, label in (("index", "Индексы"), ("indicator", "Индикаторы")):
+        page.locator(".ix-kind", has_text=label).click()
+        for gid, title, keys in GROUPS[kind]:
+            page.get_by_role("button", name=title, exact=True).click()
+            page.wait_for_function("([t, k]) => document.querySelector('.ix-title').textContent === t && "
+                                   "[...document.querySelectorAll('#indices-root .ix-line .ix-names small')].map((e) => e.textContent.split(' · ')[0]).join() === k",
+                                   arg=[title, ",".join(keys)], timeout=TIMEOUT)
+            assert page.evaluate("() => location.hash") == f"#/screener/indices?k={kind}&g={gid}"
+            assert page.locator(".ix-group[aria-pressed=true]").all_inner_texts() == [title]
+            rows = page.evaluate(ROWS_JS, "#indices-root .ix-line")
+            assert all(r["parts"] == 4 and r["lines"] >= 2 for r in rows), (gid, rows)
+            assert page.evaluate(NO_BAD, "#indices-root"), gid
+    live.check_clean()
 
 
-def test_indices_sort_toggle_changes_order(demo):
-    page = _open(demo, "#/screener/indices")
-    page.wait_for_selector("#indices-root .idx-card", timeout=TIMEOUT)
-    keys = lambda: [unquote(c["href"].removeprefix("#/symbol/")) for c in _cards(page)]  # noqa: E731
-    pressed = lambda: page.evaluate("() => document.querySelector('.idx-sort-btn[aria-pressed=true]').textContent")  # noqa: E731
-    assert pressed() == "По классам"
-    by_class = keys()
-    order = ["Акции", "Облигации гос.", "Облигации корп.", "Золото", "Денежный рынок"]
-    cls = {i["key"]: order.index(i["class"]) for i in ITEMS}
-    assert [cls[k] for k in by_class] == sorted(cls[k] for k in by_class), "группы идут в порядке классов"
-    page.get_by_role("button", name="По доходности за год").click()
-    page.wait_for_function("() => !document.querySelector('#indices-root .idx-group')", timeout=TIMEOUT)
-    assert pressed() == "По доходности за год"
-    by_ret = keys()
-    ret = {i["key"]: i["ret_1y"] for i in ITEMS}
-    assert by_ret != by_class and sorted(by_ret) == sorted(by_class)
-    vals = [ret[k] if ret[k] is not None else float("-inf") for k in by_ret]
-    assert vals == sorted(vals, reverse=True), "по убыванию доходности за год"
-    page.get_by_role("button", name="По классам").click()
-    page.wait_for_selector("#indices-root .idx-group", timeout=TIMEOUT)
-    assert keys() == by_class
-    demo.check_clean()
+def test_indices_rates_stopped_and_daily_values(live):
+    """Ставки — в п. п.; остановленный расчёт — без изменения за день; металл — LASTTOPREVPRICE."""
+    rows = _section(live, "indicator", "mmix")
+    assert (rows["RUSFAR"]["change"], rows["RUSFAR"]["value"]) == ("−0,08 п. п.", "13,75 %"), rows["RUSFAR"]
+    assert "п. п." not in rows["RUONIA"]["change"] and "%" in rows["RUONIA"]["change"]
+    rows = _section(live, "indicator", "metals")
+    assert (rows["GLDRUB_TOM"]["change"], rows["GLDRUB_TOM"]["value"]) == ("+0,50 %", "7 500,00"), rows["GLDRUB_TOM"]
+    rows = _section(live, "index", "sectoral")
+    d = iss_fake.STOPPED_DAY
+    assert rows["MOEXTL"]["change"] == "—" and f"расчёт остановлен {d.day:02d}.{d.month:02d}.{d.year}" in rows["MOEXTL"]["sub"], rows["MOEXTL"]
+    assert "остановлен" not in rows["MOEXOG"]["sub"] and rows["MOEXOG"]["change"] == "−1,20 %", rows["MOEXOG"]
+    rows = _section(live, "index", "custom")
+    assert rows["IRDIVTR"]["change"] == "−1,12 %", rows["IRDIVTR"]   # LASTVALUE = 0 → изменение к закрытию предыдущего дня
+    live.check_clean()
 
 
-def test_indices_empty_state_when_file_missing(demo):
-    _json_route(demo.page, "indices", None, status=404)
-    page = _open(demo, "#/screener/indices")
+def test_indices_row_expands_and_opens_symbol(live):
+    _section(live)
+    page = live.page
+    row = _row(page, "IMOEX")
+    row.locator("summary").click()
+    row.locator(".ix-stats").wait_for(timeout=TIMEOUT)
+    assert row.locator(".ix-body h4").all_inner_texts() == ["Динамика", "Структура", "Похожие фонды"]
+    assert row.locator(".ix-stats small").all_inner_texts() == ["За день", "С начала года", "За год"]
+    assert row.locator(".ix-body tbody tr").count() == 2 and "60,00 %" in row.locator(".ix-body tbody tr").first.inner_text().replace("\xa0", " ")
+    funds = row.locator(".ix-funds a").evaluate_all("(es) => es.map((a) => a.getAttribute('href'))")
+    assert 1 <= len(funds) <= 5 and all(f.startswith("#/symbol/") for f in funds), funds
+    big = _row(page, "MOEXBMI")
+    big.locator("summary").click()
+    more = big.get_by_role("button", name="Показать ещё 5")
+    big.locator(".ix-body tbody tr").first.wait_for(timeout=TIMEOUT)   # событие toggle асинхронное
+    assert big.locator(".ix-body tbody tr").count() == 20
+    more.click()
+    assert big.locator(".ix-body tbody tr").count() == 25 and more.count() == 0
+    row.get_by_role("link", name="Открыть страницу →").click()
+    page.wait_for_function("() => location.hash === '#/symbol/IMOEX' && !document.querySelector('#panel-symbol').hidden", timeout=TIMEOUT)
+    assert live.visible_panel() == ["panel-symbol"]
+    live.check_clean()
+
+
+def test_indicator_row_has_no_structure(live):
+    _section(live, "indicator", "mmix")
+    row = _row(live.page, "RUSFAR")
+    assert row.locator(".ix-mark").inner_text() == "%" and row.locator(".asset-badge").count() == 0
+    row.locator("summary").click()
+    row.locator(".ix-stats").wait_for(timeout=TIMEOUT)
+    assert "Структура" not in row.locator(".ix-body h4").all_inner_texts()
+    assert all("п. п." in t for t in row.locator(".ix-stats b").all_inner_texts())
+    live.check_clean()
+
+
+def test_indices_hash_change_rerenders_and_buttons_keep_focus(live):
+    _section(live)
+    page = live.page
+    page.evaluate("() => { location.hash = '#/screener/indices?k=indicator&g=metals'; }")
+    page.wait_for_function("() => document.querySelector('.ix-title').textContent === 'Драгоценные металлы'", timeout=TIMEOUT)
+    assert page.locator(".ix-kind[aria-pressed=true]").inner_text() == "Индикаторы"
+    for label in ("Индексы", "Основные индексы облигаций"):
+        page.get_by_role("button", name=label, exact=True).focus()
+        page.keyboard.press("Enter")
+        assert page.evaluate("() => [document.activeElement.textContent, document.activeElement.getAttribute('aria-pressed')]") == [label, "true"]
+    page.wait_for_selector("#indices-root .ix-line", timeout=TIMEOUT)
+    page.wait_for_load_state("networkidle")
+    live.check_clean()
+
+
+def test_indices_without_indices_file_still_lists_rows(live):
+    _json_route(live.page, "indices", None, status=404)
+    assert list(_section(live)) == GROUPS["index"][0][2]
+    live.check_clean(allow=(r"404.*indices\.json",))
+
+
+def test_indices_board_without_numbers_renders_dashes(live):
+    body = {"securities": {"columns": ["SECID", "BOARDID", "NAME", "SHORTNAME"], "data": [["RUMBTRNS", "SNDX", "Муни", "Муни"]]},
+            "marketdata": {"columns": ["SECID", "BOARDID", "CURRENTVALUE", "LASTCHANGEPRC", "TRADEDATE"], "data": []}}
+    live.page.route("**/engines/stock/markets/index/securities.json*", lambda r: r.fulfill(json=body, headers={"Access-Control-Allow-Origin": "*"}))
+    rows = _section(live, "index", "bonds_municipal")
+    assert (rows["RUMBTRNS"]["change"], rows["RUMBTRNS"]["value"]) == ("—", "—"), rows
+    assert live.page.evaluate(NO_BAD, "#indices-root")
+    live.check_clean()
+
+
+def test_indices_iss_unavailable(live):
+    """Табло ISS не отвечает: у индексов — предупреждение; у металлов остаётся золото ЦБ из файла и пометка о неполном списке."""
+    page = live.page
+    page.route("https://iss.moex.com/**", lambda r: r.fulfill(status=503, body="", headers={"Access-Control-Allow-Origin": "*"}))
+    live.goto("", "#/screener/indices")
     page.wait_for_selector("#indices-root .notice", timeout=TIMEOUT)
-    assert page.locator("#indices-root .idx-card").count() == 0
-    assert "Данных по индексам и индикаторам пока нет" in page.locator("#indices-root").inner_text()
-    assert not [e for e in demo.errors if e.startswith("pageerror")], demo.errors
-    demo.check_clean(allow=(r"404.*indices\.json",))
-
-
-def test_indices_empty_items_gives_empty_state(demo):
-    _json_route(demo.page, "indices", {"updated": "x", "source": "s", "as_of": "2025-12-31", "items": []})
-    page = _open(demo, "#/screener/indices")
-    page.wait_for_selector("#indices-root .notice", timeout=TIMEOUT)
-    demo.check_clean()
-
-
-def test_indices_item_with_nulls_renders_dashes(demo):
-    it = {**ITEMS[0], "ret_1y": None, "cagr_5y": None, "cagr_10y": None, "max_drawdown": None, "volatility_1y": None,
-          "etf": [], "series": [["2025-01-31", 100]]}
-    _json_route(demo.page, "indices", {**INDICES, "items": [it]})
-    page = _open(demo, "#/screener/indices")
-    page.wait_for_selector("#indices-root .idx-card", timeout=TIMEOUT)
-    text = page.locator("#indices-root .idx-card").inner_text()
-    assert "—" in text and "NaN" not in text and "undefined" not in text and "null" not in text
-    assert page.locator("#indices-root .idx-repeat").count() == 0
-    demo.check_clean()
+    assert "Котировки этой группы сейчас недоступны" in page.locator("#indices-root .notice").inner_text()
+    assert page.locator("#indices-root .ix-line").count() == 0
+    page.evaluate("() => { location.hash = '#/screener/indices?k=indicator&g=metals'; }")
+    page.wait_for_selector("#indices-root .ix-line", timeout=TIMEOUT)
+    assert [r["key"] for r in page.evaluate(ROWS_JS, "#indices-root .ix-line")] == ["GOLD_CBR"]
+    assert "Часть котировок не загрузилась" in page.locator("#indices-root .notice").inner_text()
+    assert not [e for e in live.errors if e.startswith("pageerror")], live.errors
 
 
 # ================================================================ главная
-def test_home_indices_strip(demo):
-    """Лента «Индексы рынка» на главной: все индексы из файла, плашки-ссылки со спарклайном; ссылка «Все индексы»."""
-    page = _open(demo, "")
-    page.wait_for_selector("#home-indices li", timeout=TIMEOUT)
-    n = page.locator("#home-indices li").count()
-    assert n == len(ITEMS), (n, len(ITEMS))
-    hrefs = page.evaluate("() => [...document.querySelectorAll('#home-indices a.hx-idx')].map((a) => a.getAttribute('href'))")
-    keys = [unquote(h.removeprefix("#/symbol/")) for h in hrefs]
-    assert set(keys) == {i["key"] for i in ITEMS} and len(set(keys)) == n
-    assert page.locator("#home-indices svg.idx-spark").count() == n
-    assert page.locator("#home-indices .idx-top img").count() == 0
+HOME = {"#home-indices": ("index", ["IMOEX", "RTSI", "MOEXBC", "RGBITR", "RUCBTRNS"]),
+        "#home-indicators": ("indicator", ["RUSFAR", "RUONIA", "GOLD_CBR", "GLDRUB_TOM", "SLVRUB_TOM"])}
+
+
+def test_home_indices_and_indicators_lists(live):
+    live.goto("")
+    page = live.page
+    for sel, (kind, keys) in HOME.items():
+        page.wait_for_selector(f"{sel} a.ix-line", timeout=TIMEOUT)
+        rows = page.evaluate(ROWS_JS, f"{sel} a.ix-line")
+        assert [r["key"] for r in rows] == keys and all(r["parts"] == 4 for r in rows), (sel, rows)
+    assert page.locator("#home-idx .rail, #home-idx .rail-btn").count() == 0
     more = page.locator("#home-idx a.more")
     assert more.inner_text().startswith("Все индексы") and more.get_attribute("href") == "#/screener/indices"
-    # блок — после «Популярных бумаг»
-    assert page.evaluate("() => document.querySelector('#home-popular').closest('section').nextElementSibling.id") == "home-idx"
-    more.click()
-    page.wait_for_function("() => location.hash === '#/screener/indices' && !document.querySelector('#panel-indices').hidden", timeout=TIMEOUT)
-    assert demo.visible_panel() == ["panel-indices"]
-    demo.check_clean()
+    assert page.evaluate("() => [document.querySelector('#home-idx').previousElementSibling.id, document.querySelector('#home-idx').nextElementSibling.id]") \
+        == ["home-strategies", "home-corr-block"]
+    live.check_clean()
+
+
+@pytest.mark.parametrize("key,kind,group,title", [
+    ("RGBITR", "index", "bonds", "Основные индексы облигаций"),
+    ("IMOEX", "index", "shares", "Основные индексы акций"),
+    ("GLDRUB_TOM", "indicator", "metals", "Драгоценные металлы"),
+    ("RUSFAR", "indicator", "mmix", "Денежный рынок"),
+])
+def test_home_row_opens_its_kind_and_group(live, key, kind, group, title):
+    live.goto("")
+    page = live.page
+    line = page.locator(f"a.ix-line[href='#/screener/indices?k={kind}&g={group}']", has_text=key).first
+    line.click(timeout=TIMEOUT)
+    page.wait_for_selector("#indices-root .ix-list .ix-line", timeout=TIMEOUT)
+    assert live.visible_panel() == ["panel-indices"]
+    assert page.locator(".ix-kind[aria-pressed=true]").inner_text() == {"index": "Индексы", "indicator": "Индикаторы"}[kind]
+    assert page.locator(".ix-title").inner_text() == title and _row(page, key).count() == 1
+    page.wait_for_load_state("networkidle")
+    live.check_clean()
 
 
 def test_home_popular_has_no_indices(demo):
@@ -185,16 +265,6 @@ def test_home_popular_has_no_indices(demo):
     chips = page.evaluate("() => [...document.querySelectorAll('#home-popular .chip-cls')].map((e) => e.textContent.trim())")
     assert "Индекс" not in chips, chips
     demo.check_clean()
-
-
-def test_home_without_indices_file_hides_strip(demo):
-    _json_route(demo.page, "indices", None, status=404)
-    page = _open(demo, "")
-    page.wait_for_selector("#home-popular a.pop-card", timeout=TIMEOUT)
-    page.wait_for_timeout(300)
-    assert page.locator("#home-idx").is_hidden()
-    assert not [e for e in demo.errors if e.startswith("pageerror")], demo.errors
-    demo.check_clean(allow=(r"404.*indices\.json",))
 
 
 # ================================================================ поиск
@@ -397,45 +467,21 @@ def test_home_headings_left_aligned(browser, server, width):
         s.close()
 
 
-def test_indices_no_horizontal_scroll_375(browser, server):
-    s = _layout(browser, server, 375)
+@pytest.mark.parametrize("kind,group,key", [("index", "bonds_retiring", "RUPCI"), ("indicator", "mmix", "RUONIA")])
+def test_indices_no_horizontal_scroll_375(browser, server, kind, group, key):
+    s = Session(browser, server, live=True, width=375)
     try:
-        s.goto("?demo=1", "#/screener/indices")
-        s.page.wait_for_selector("#indices-root .idx-card", timeout=TIMEOUT)
+        _section(s, kind, group)
+        row = _row(s.page, key)
+        row.locator("summary").click()
+        row.locator(".ix-stats").wait_for(timeout=TIMEOUT)
         assert s.page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"), \
             s.page.evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
-        w = s.page.evaluate("() => [...document.querySelectorAll('#indices-root .idx-card')].map((c) => c.getBoundingClientRect().right)")
+        w = s.page.evaluate("() => [...document.querySelectorAll('#indices-root .ix-line')].map((c) => c.getBoundingClientRect().right)")
         assert max(w) <= 375
-        s.page.get_by_role("button", name="По доходности за год").click()
-        assert s.page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         s.check_clean()
     finally:
         s.close()
-
-
-def test_indices_card_labels_and_notes(demo):
-    page = _open(demo, "#/screener/indices")
-    page.wait_for_selector("#indices-root .idx-card", timeout=TIMEOUT)
-    assert page.locator("#indices-root").inner_text().count("Как повторить") == 0
-    assert page.locator(".idx-repeat-lbl").first.inner_text() == "Похожие БПИФ"
-    n = page.locator("#indices-root .idx-card").count()
-    assert page.locator(".idx-risk small", has_text="(по мес. данным)").count() == 2 * n
-    with_note = [i for i in ITEMS if i.get("etf_note")]
-    assert page.locator(".idx-note").count() == len(with_note)
-    assert all("etf_note" not in i for i in ITEMS if not i["etf"])
-    demo.check_clean()
-
-
-def test_indices_sort_button_keeps_focus(demo):
-    page = _open(demo, "#/screener/indices")
-    page.wait_for_selector("#indices-root .idx-card", timeout=TIMEOUT)
-    btn = page.get_by_role("button", name="По доходности за год")
-    btn.focus()
-    page.keyboard.press("Enter")
-    page.wait_for_function("() => !document.querySelector('#indices-root .idx-group')", timeout=TIMEOUT)
-    assert page.evaluate("() => document.activeElement.textContent") == "По доходности за год"
-    assert page.evaluate("() => document.activeElement.getAttribute('aria-pressed')") == "true"
-    demo.check_clean()
 
 
 def _bond_logo_routes(page):

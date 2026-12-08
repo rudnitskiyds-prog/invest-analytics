@@ -24,9 +24,10 @@ const HERO_SHOTS = [
 ];
 import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
 import { coverEl, loadBlog } from "./page-blog.js";
-import { loadIndices, rowSummary } from "./page-indices.js";
+import { rowSummary } from "./page-indices.js";
 import { miniChart } from "./minichart.js";
-import { loadRows } from "../lib/indices-catalog.js";
+import { GROUPS, loadRows } from "../lib/indices-catalog.js";
+import { classShares } from "../lib/strategies.js";
 import { go, href, symbolHref } from "./router.js";
 import { loadSectorMonthly, loadShareDayChanges, SECTORS } from "../lib/sectors.js";
 import { isDemo } from "./state.js";
@@ -225,16 +226,15 @@ function fillTape() {
 
 function showIndices() {
   idxShown = true;
-  Promise.all([loadIndices(), loadMacro()]).then(([d, macro]) => {
-    const items = d?.items || [];
+  loadMacro().then((macro) => {
     tapeItems = macro;
     if (macro.length) {
       $("#home-tape").hidden = false;
       fillTape();
       $("#home-tape-sr").replaceChildren(...macro.map((it) => h("li", {}, `${it.label}: ${macroValue(it)}${macroDelta(it) ? `, изменение ${macroDelta(it)}` : ""}`)));
     }
-    if (items.length) $("#fact-idx").textContent = String(items.length);
   });
+  $("#fact-idx").textContent = String(new Set(Object.values(GROUPS).flat().flatMap((g) => g.keys)).size);
   const none = (ulId, text) => $(ulId).replaceChildren(h("li", { class: "muted hx-wait" }, text));
   if (isDemo()) {   // котировки индексов — только из ISS
     for (const id of ["#home-indices", "#home-indicators"]) none(id, "В демо-режиме котировки не загружаются.");
@@ -245,7 +245,7 @@ function showIndices() {
     const today = rows.map((r) => r.date).filter(Boolean).sort().at(-1);
     $(ulId).replaceChildren(...rows.map((row) => {
       const line = rowSummary(row, today, "a");
-      line.href = href(`/screener/indices?k=${kind}`);
+      line.href = href(`/screener/indices?k=${kind}&g=${GROUPS[kind].find((g) => g.keys.includes(row.key))?.id || ""}`);
       return h("li", {}, line);
     }));
   }).catch((e) => { console.warn(e); none(ulId, "Котировки сейчас недоступны."); });
@@ -343,19 +343,9 @@ function sparkline(values, { w = 240, h: hh = 56, cls = "spark", tone = null } =
 }
 const vals = (series) => (series || []).map((p) => p[1]);
 
-// класс актива портфеля → подпись и цвет (те же токены, что у индексов)
-const CLASSES = [[/GOLD/, "Золото", "gold"], [/CORP|CBTR|CBITR/, "Корп. облигации", "corp"], [/GB/, "Гособлигации", "gov"], [/RUONIA|RUSFAR/, "Денежный рынок", "cash"], [/./, "Акции", "eq"]];
-const ORDER = ["eq", "gov", "corp", "gold", "cash"];
-
 /** Кольцо структуры и подписи долей по классам активов (целевые веса из portfolios.json). */
 function structure(weights) {
-  const parts = new Map();
-  for (const [key, w] of Object.entries(weights || {})) {
-    if (!(w > 0)) continue;
-    const [, name, slug] = CLASSES.find(([re]) => re.test(key));
-    parts.set(slug, { name, slug, w: w + (parts.get(slug)?.w || 0) });
-  }
-  const list = [...parts.values()].sort((a, b) => ORDER.indexOf(a.slug) - ORDER.indexOf(b.slug));
+  const list = classShares(weights);
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", "0 0 42 42");
   svg.setAttribute("class", "pf-donut");
