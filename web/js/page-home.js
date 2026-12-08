@@ -442,7 +442,9 @@ async function showPortfolios() {
       h("span", { class: "pf-name" }, row.name || slug),
       structure(it.report?.weights),
       ytdChart(data.series?.[slug], row.ytd),
-      h("span", { class: "pf-stats" }, h("span", {}, h("small", {}, "С начала года"), signed(row.ytd))));
+      h("span", { class: "pf-stats" },
+        h("span", {}, h("small", {}, "С начала года"), signed(row.ytd)),
+        h("span", {}, h("small", {}, "CAGR, 10 лет"), signed(row.cagr_10y))));
   }));
   rails["home-portfolios"]();
   heroBacktest(data);

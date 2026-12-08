@@ -295,7 +295,7 @@ def test_tape_and_facts(demo):
     assert page.evaluate("() => getComputedStyle(document.querySelector('#home-tape-track')).animationPlayState") == "running"
     facts = page.locator("#home-facts li").all_inner_texts()
     assert len(facts) == 4 and facts[0].startswith("20+"), facts
-    assert page.locator("#fact-idx").inner_text() == "47"   # 38 индексов и 9 индикаторов каталога
+    assert page.locator("#fact-idx").inner_text() == "46"   # 37 индексов и 9 индикаторов каталога
     assert page.locator("#fact-npf").inner_text() == "33"
     demo.check_clean()
 
@@ -822,7 +822,7 @@ def test_corr_has_no_horizontal_scroll_375(browser, server, live_mode):  # noqa:
         s.goto("" if live_mode else "?demo=1")
         s.page.wait_for_selector("#home-corr table.heatmap tbody tr", timeout=TIMEOUT)
         if live_mode:
-            assert s.page.locator("#home-corr tbody tr").count() == 10   # все отрасли — самый широкий случай
+            assert s.page.locator("#home-corr tbody tr").count() == 9   # все отрасли — самый широкий случай
         m = s.page.evaluate("""() => { const f = document.querySelector('#home-corr'), b = f.getBoundingClientRect();
             return {scroll: [f, ...f.querySelectorAll('div')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
                     out: [...f.querySelectorAll('table, th, td')].filter((e) => e.getBoundingClientRect().right > b.right + 1 || e.getBoundingClientRect().left < b.left - 1).length,

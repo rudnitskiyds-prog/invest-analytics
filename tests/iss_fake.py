@@ -239,7 +239,7 @@ def _bondization(secid: str, q: dict) -> dict:
             "offers": block(["secid", "offerdate", "offertype"], [])}
 
 
-SECTOR_KEYS = ("MOEXOG", "MOEXEU", "MOEXTL", "MOEXMM", "MOEXFN", "MOEXCN", "MOEXCH", "MOEXIT", "MOEXRE", "MOEXTN")
+SECTOR_KEYS = ("MOEXOG", "MOEXEU", "MOEXMM", "MOEXFN", "MOEXCN", "MOEXCH", "MOEXIT", "MOEXRE", "MOEXTN")
 
 
 def _sector_candles(key: str) -> dict:
@@ -260,7 +260,6 @@ RATE_KEYS = ("RUSFAR", "RUSFAR1W", "RUSFAR1M")
 BOARD_KEYS = SECTOR_KEYS + ("IMOEX", "RTSI", "MOEXBC", "MOEXBMI", "MCXSM", "MCFTR", "MCFTRR", "MEBCTR", "MOEX10", "MRBC",
                             "MIPO", "MOEXINN", "MXSHAR", "RUPCI", "RUPMI", "RUPAI", "IRDIVTR") + BOND_KEYS + RATE_KEYS
 METAL_KEYS = ("GLDRUB_TOM", "SLVRUB_TOM", "PLTRUB_TOM", "PLDRUB_TOM")
-STOPPED_DAY = LAST_DAY - pd.Timedelta(days=200)      # MOEXTL: расчёт «остановлен»
 
 
 def _columns(q: dict, blocks: dict) -> dict:
@@ -273,7 +272,7 @@ def _columns(q: dict, blocks: dict) -> dict:
 
 def _index_board(q: dict) -> dict:
     """Табло рынка index. Особые строки: RUSFAR* — ставка 13,75 (−0,08 п. п.); IRDIVTR — без значения внутри дня
-    (LASTVALUE = 0, изменение −1,12 % в PREV_DAY_CLOSE_CHANGEPRC); MOEXTL — расчёт остановлен."""
+    (LASTVALUE = 0, изменение −1,12 % в PREV_DAY_CLOSE_CHANGEPRC)."""
     sec, md = [], []
     for i, k in enumerate(BOARD_KEYS):
         chg = round(0.3 * (i % 10) - 1.2, 2)
@@ -284,8 +283,6 @@ def _index_board(q: dict) -> dict:
             row.update(CURRENTVALUE=13.75, LASTVALUE=13.83, LASTCHANGE=-0.08, LASTCHANGEPRC=-0.58)
         if k == "IRDIVTR":
             row.update(LASTVALUE=0, LASTCHANGE=0, LASTCHANGEPRC=0, PREV_DAY_CLOSE_CHANGEPRC=-1.12)
-        if k == "MOEXTL":
-            row["TRADEDATE"] = str(STOPPED_DAY.date())
         sec.append({"SECID": k, "BOARDID": "SNDX", "NAME": f"Индекс {k}", "SHORTNAME": k})
         md.append(row)
     return _columns(q, {"securities": sec, "marketdata": md})

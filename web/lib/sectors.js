@@ -4,7 +4,7 @@ import { ISS_BASE, ISS_PARALLEL, block, getCached, mapLimit, qs, todayIso } from
 
 /** Отраслевые индексы Мосбиржи (ценовые), порядок — как на moex.com/ru/indices. */
 export const SECTORS = [
-  ['MOEXOG', 'Нефть и газ'], ['MOEXEU', 'Электроэнергетика'], ['MOEXTL', 'Телекоммуникации'],
+  ['MOEXOG', 'Нефть и газ'], ['MOEXEU', 'Электроэнергетика'],
   ['MOEXMM', 'Металлы и добыча'], ['MOEXFN', 'Финансы'], ['MOEXCN', 'Потребительский сектор'],
   ['MOEXCH', 'Химия и нефтехимия'], ['MOEXIT', 'ИТ и телеком'], ['MOEXRE', 'Недвижимость'], ['MOEXTN', 'Транспорт'],
 ];

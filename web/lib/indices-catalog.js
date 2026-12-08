@@ -7,7 +7,7 @@ import { loadCandles, loadComposition, loadIndexBoard } from './sectors.js';
 export const GROUPS = {
   index: [
     { id: 'shares', title: 'Основные индексы акций', collection: 'shares', keys: ['IMOEX', 'RTSI', 'MOEXBC', 'MOEXBMI', 'MCXSM'] },
-    { id: 'sectoral', title: 'Отраслевые индексы акций', collection: 'shares_sectoral', keys: ['MOEXOG', 'MOEXEU', 'MOEXTL', 'MOEXMM', 'MOEXFN', 'MOEXCN', 'MOEXCH', 'MOEXIT', 'MOEXRE', 'MOEXTN'] },
+    { id: 'sectoral', title: 'Отраслевые индексы акций', collection: 'shares_sectoral', keys: ['MOEXOG', 'MOEXEU', 'MOEXMM', 'MOEXFN', 'MOEXCN', 'MOEXCH', 'MOEXIT', 'MOEXRE', 'MOEXTN'] },
     { id: 'total_return', title: 'Индексы акций полной доходности', collection: 'total_return', keys: ['MCFTR', 'MCFTRR', 'MEBCTR'] },
     { id: 'thematic', title: 'Тематические индексы акций', collection: 'shares_thematic', keys: ['MOEX10', 'MRBC', 'MIPO', 'MOEXINN', 'MXSHAR'] },
     { id: 'bonds', title: 'Основные индексы облигаций', collection: 'bonds', keys: ['RGBI', 'RGBITR', 'RUABITR'] },

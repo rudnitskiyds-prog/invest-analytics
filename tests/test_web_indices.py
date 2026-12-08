@@ -128,9 +128,7 @@ def test_indices_rates_stopped_and_daily_values(live):
     rows = _section(live, "indicator", "metals")
     assert (rows["GLDRUB_TOM"]["change"], rows["GLDRUB_TOM"]["value"]) == ("+0,50 %", "7 500,00"), rows["GLDRUB_TOM"]
     rows = _section(live, "index", "sectoral")
-    d = iss_fake.STOPPED_DAY
-    assert rows["MOEXTL"]["change"] == "—" and f"расчёт остановлен {d.day:02d}.{d.month:02d}.{d.year}" in rows["MOEXTL"]["sub"], rows["MOEXTL"]
-    assert "остановлен" not in rows["MOEXOG"]["sub"] and rows["MOEXOG"]["change"] == "−1,20 %", rows["MOEXOG"]
+    assert rows["MOEXOG"]["change"] == "−1,20 %", rows["MOEXOG"]
     rows = _section(live, "index", "custom")
     assert rows["IRDIVTR"]["change"] == "−1,12 %", rows["IRDIVTR"]   # LASTVALUE = 0 → изменение к закрытию предыдущего дня
     live.check_clean()
