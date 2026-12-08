@@ -58,6 +58,34 @@
 .idx-fund:hover b { color: var(--brand-strong); }
 .idx-fund span { min-width: 0; overflow-wrap: anywhere; }
 
+/* верхний уровень классификации: индексы и индикаторы */
+.idx-kind { margin: 0 0 36px; }
+.idx-kind-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 24px; margin: 0 0 18px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.idx-kind-title small { font-size: 14px; font-weight: 500; color: var(--text-muted); }
+.idx-sub-title { font-size: 15px; font-weight: 700; color: var(--text-muted); margin: 0 0 12px; }
+.idx-group .idx-group { margin: 26px 0 0; }
+
+/* отраслевые индексы: список строк, раскрывается в состав */
+.sec-list { list-style: none; margin: 0; padding: 4px 0; }
+.sec-list > li + li { border-top: 1px solid var(--border); }
+.sec-row > summary { display: grid; grid-template-columns: 64px minmax(180px, 1fr) minmax(120px, 1.4fr) 92px; align-items: center; gap: 24px; padding: 12px 18px; cursor: pointer; list-style: none; min-height: 44px; }
+.sec-row > summary::-webkit-details-marker { display: none; }
+.sec-row > summary:hover { background: var(--surface-2); }
+.sec-row > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sec-logos { display: flex; }
+.sec-logos .asset-badge { border: 2px solid var(--surface); border-radius: 50%; }
+.sec-logos .asset-badge + .asset-badge { margin-left: -12px; }
+.sec-names { display: grid; gap: 2px; min-width: 0; }
+.sec-names b { font-size: 16px; }
+.sec-names small { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sec-row .idx-spark { height: 36px; }
+.sec-chg { text-align: right; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.sec-body { padding: 4px 18px 16px; }
+.sec-body > p { font-size: 13px; margin: 0 0 8px; }
+.sec-table { width: 100%; }
+.sec-member { display: inline-flex; align-items: center; gap: 8px; color: var(--text); text-decoration: none; }
+.sec-member span { font-weight: 400; }
+
 /* главная: полоса «Индексы рынка» */
 .idx-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 14px; list-style: none; margin: 0; padding: 0; overflow-x: auto; scroll-snap-type: x proximity; padding: 6px 2px 8px; margin: -6px -2px -8px; }
 .idx-strip li { scroll-snap-align: start; }
@@ -80,5 +108,7 @@
   .idx-sort { display: flex; }
   .idx-sort-btn { flex: 1; padding: 8px 6px; }
   .idx-strip { grid-auto-columns: 72%; }
+  .sec-row > summary { grid-template-columns: 52px minmax(0, 1fr) 76px; gap: 10px; padding: 10px 12px; }
+  .sec-row .idx-spark { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .idx-card { transition: none; } .idx-card:hover { transform: none; } }

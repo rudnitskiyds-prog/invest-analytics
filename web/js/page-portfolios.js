@@ -12,7 +12,8 @@ import { colHint, csvCell, csvHead, fmtBigRub, fmtCell, nextSort, signClass, ske
 import { sortRows } from "../lib/screener.js";
 import { drawdownSeries } from "../lib/metrics.js";
 
-const GROUPS = [["", "Все"], ["Ленивые портфели", "Ленивые"], ["Тематические", "Тематические"]];
+// Отраслевые индексы (группа «Тематические» в portfolios.json) — в разделе «Индексы и индикаторы», здесь не показываем.
+const THEME = "Тематические";
 const COLS = [
   { key: "name", label: "Портфель", type: "text" },
   { key: "ret_1d", label: "1 день", type: "pct" },
@@ -100,18 +101,16 @@ export async function onShow(route) {
 
 function renderListing(d) {
   const query = parseHash().query;
-  const state = { g: query.get("g") || "", sort: { key: query.get("sort") || "rank", dir: query.get("dir") === "asc" ? "asc" : "desc" }, rr: query.get("rr") || "10Y" };
-  const all = Object.entries(d.items).map(([slug, it]) => ({ slug, ...it.row, stale: d.stale?.[slug] }));
+  const state = { sort: { key: query.get("sort") || "rank", dir: query.get("dir") === "asc" ? "asc" : "desc" }, rr: query.get("rr") || "10Y" };
+  const all = Object.entries(d.items).map(([slug, it]) => ({ slug, ...it.row, stale: d.stale?.[slug] })).filter((r) => r.group !== THEME);
   const tableBox = h("div");
   const chartBox = h("div");
   const seg = (items, cur, onPick, label) => h("div", { class: "seg", role: "group", "aria-label": label },
     items.map(([v, t]) => h("button", { type: "button", class: "seg-btn", "aria-pressed": String(v === cur), onclick: () => onPick(v) }, t)));
-  const groupSeg = h("div");
 
   const update = () => {
-    setQuery({ g: state.g, sort: state.sort.key, dir: state.sort.dir, rr: state.rr });
-    put(groupSeg, seg(GROUPS, state.g, (v) => { state.g = v; update(); }, "Группа"));
-    const rows = sortRows(all.filter((r) => !state.g || r.group === state.g), state.sort.key, state.sort.dir);
+    setQuery({ sort: state.sort.key, dir: state.sort.dir, rr: state.rr });
+    const rows = sortRows(all, state.sort.key, state.sort.dir);
     const partial = rows.filter((r) => isNum(r.fee_coverage) && r.fee_coverage > 0 && r.fee_coverage < 0.999);
     put(tableBox, rows.length ? [
       tableWrap(h("table", { class: "scr-table pf-list" },
@@ -128,18 +127,18 @@ function renderListing(d) {
       h("p", { class: "hint" }, `Портфелей: ${fmtNum(rows.length)}. Коэффициенты — за последний год, рейтинг — за 5 лет («—» — история короче 5 лет), просадки — за всю историю.`),
       partial.length ? h("p", { class: "hint" }, "* Комиссия известна не для всего портфеля: " +
         partial.map((r) => `${r.name} — ${fmtPct(r.fee_coverage, 0)}`).join("; ") + ".") : null,
-    ] : h("p", { class: "no-data muted" }, "В этой группе пока нет портфелей с данными."));
+    ] : h("p", { class: "no-data muted" }, "Портфелей с данными пока нет."));
     renderRiskReturn(chartBox, d, state, rows, seg, update);
   };
 
-  const skipped = Object.entries(d.skipped || {});
+  const skipped = Object.entries(d.skipped || {}).filter(([s]) => d.items[s]?.row?.group !== THEME);
   put(root,
     h("div", { class: "panel-head" },
       h("h2", {}, "Ленивые портфели"),
       h("p", { class: "lead" }, "Готовые портфели с постоянными долями активов: раз в период доли возвращаются к заданным. История построена по индексам полной доходности (с дивидендами и купонами), повторить портфель можно через биржевые фонды (БПИФ). Результаты в прошлом не гарантируют доходность в будущем.")),
     h("p", { class: "scr-meta muted" }, `Данные на ${fmtDate(d.last)} · обновлено ${fmtDateTime(d.updated)} · источник: ${d.source || "—"}`),
-    h("div", { class: "scr-actions" }, groupSeg,
-      h("button", { type: "button", class: "btn btn-sm", onclick: () => exportListing(all.filter((r) => !state.g || r.group === state.g)) }, "Скачать CSV")),
+    h("div", { class: "scr-actions" },
+      h("button", { type: "button", class: "btn btn-sm", onclick: () => exportListing(all) }, "Скачать CSV")),
     tableBox,
     skipped.length ? h("details", { class: "card" }, h("summary", {}, `Нет данных: ${fmtNum(skipped.length)} портф.`),
       h("ul", {}, skipped.map(([s, reason]) => h("li", {}, h("b", {}, d.items[s]?.row?.name || s), ` — ${reason}`)))) : null,
@@ -155,7 +154,7 @@ function exportListing(rows) {
 
 function renderRiskReturn(box, d, state, rows, seg, update) {
   const ids = new Set(rows.map((r) => r.slug));
-  const pts = (d.risk_return?.[state.rr] || []).filter((p) => ids.has(p.id) && isNum(p.ret) && isNum(p.volatility));
+  const pts = (d.risk_return?.[state.rr] || []).filter((p) => ids.has(p.id) && isNum(p.ret) && isNum(p.volatility));   // ids — уже без отраслевых
   const label = RR_PERIODS.find(([k]) => k === state.rr)?.[1] || state.rr;
   const canvas = h("canvas", { role: "img", "aria-label": `Риск и доходность портфелей за ${label}` });
   put(box,
@@ -220,10 +219,13 @@ function renderPortfolio(d, slug) {
     h("div", { class: "panel-head" }, h("h2", {}, name), rep.description ? h("p", { class: "lead" }, rep.description) : null),
     d.stale?.[slug] ? notice("warn", `Последнее обновление не удалось — показаны данные на ${fmtDate(rep.last_date)}.`) : null,
     (rep.warnings || []).map((w) => notice("warn", w)),
-    h("section", { class: "card" },
-      rep.rules ? h("p", {}, h("b", {}, "Правила. "), rep.rules) : null,
-      h("dl", { class: "facts" }, facts.map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v))))),
-    h("div", { class: "pf-grid" }, composition(rep, short), growth(d, slug, rep, name, bench)),
+    h("div", { class: "pf-grid" },
+      h("div", { class: "pf-col" }, composition(rep, short),
+        h("section", { class: "card" },
+          h("h3", { class: "card-title" }, "Правила"),
+          rep.rules ? h("p", {}, rep.rules) : null,
+          h("dl", { class: "facts" }, facts.map(([k, v]) => h("div", {}, h("dt", {}, k), h("dd", {}, v)))))),
+      growth(d, slug, rep, name, bench)),
     returnsBlock(rep, name, bench),
     monthlyBlock(rep),
     metricsBlock(rep, bench),
@@ -284,10 +286,11 @@ function returnsBlock(rep, name, bench) {
   };
   const td = (v) => h("td", { class: ["num", signClass(v)].filter(Boolean).join(" ") }, signedPct(v));
   return section("Доходность по периодам",
-    tableWrap(h("table", { class: "periods-table" },
-      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Период"), h("th", { scope: "col", class: "num" }, name),
-        bm ? h("th", { scope: "col", class: "num" }, `${bench} — бенчмарк`) : null)),
-      h("tbody", {}, RETURN_PERIODS.map(([k, label]) => h("tr", {}, h("th", { scope: "row" }, label), td(val(mine, k)), bm ? td(val(bm, k)) : null))))),
+    tableWrap(h("table", { class: "periods-table periods-row" },
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Период"), RETURN_PERIODS.map(([, label]) => h("th", { scope: "col", class: "num" }, label)))),
+      h("tbody", {},
+        h("tr", {}, h("th", { scope: "row" }, name), RETURN_PERIODS.map(([k]) => td(val(mine, k)))),
+        bm ? h("tr", {}, h("th", { scope: "row" }, `${bench} — бенчмарк`), RETURN_PERIODS.map(([k]) => td(val(bm, k)))) : null))),
     h("p", { class: "hint" }, "* — среднегодовая доходность (CAGR) для периодов от 3 лет и за всё время; для коротких периодов — изменение стоимости за период." +
       (rep.freq === "M" ? " Ряд месячный, поэтому «1 день» и «1 неделя» — изменение за последний месяц." : "")));
 }

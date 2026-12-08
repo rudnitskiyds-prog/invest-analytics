@@ -743,9 +743,9 @@ def test_popular_has_no_dashes_and_bond_shows_price_and_yield(demo):
     text = page.locator("#home-popular").inner_text()
     assert "—" not in text and "-:" not in text, text
     bond = page.locator("#home-popular a[href*=SU26238RMFS4] .pop-side").inner_text().replace("\xa0", " ")
-    assert "Цена 508,43 ₽" in bond and "Доходность 16,5 %" in bond and "6 мес." not in bond and "50,84" not in bond, bond
+    assert "Цена 508,43 ₽" in bond and "Доходность 16,5 %" in bond and "За день" not in bond and "50,84" not in bond, bond
     sber = page.locator("#home-popular a[href*=SBER] .pop-side").inner_text()
-    assert (sber.startswith("6 мес.") or "нет данных" in sber) and "Цена" not in sber, sber   # в демо symbol_stats синтетический
+    assert (sber.startswith("За день") or "нет данных" in sber) and "Цена" not in sber, sber   # изменение за день — из ISS, в демо его может не быть
     demo.check_clean()
 
 
@@ -771,17 +771,18 @@ def test_popular_bond_without_quotes_file_is_no_data(demo):
 
 
 def test_popular_live_sber_and_ydex_show_numbers(browser, server):  # noqa: F811
-    """Живой режим с настоящим symbol_stats.json: у SBER и YDEX есть «6 мес.» с числом (не «нет данных», не прочерк)."""
+    """Живой режим: у SBER и YDEX есть «За день» с числом из marketdata ISS (не «нет данных», не прочерк)."""
     s = Session(browser, server, live=True)
     try:
-        real = (DATA / "symbol_stats.json").read_text(encoding="utf-8")
-        s.page.route("**/public/data/symbol_stats.json", lambda r: r.fulfill(status=200, content_type="application/json", body=real))
+        md = {"marketdata": {"columns": ["SECID", "BOARDID", "LASTTOPREVPRICE"],
+                             "data": [["SBER", "TQBR", -1.25], ["YDEX", "TQBR", 0.8], ["SBER", "SMAL", 5.0]]}}
+        s.page.route("**/engines/stock/markets/shares/securities.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(md)))
         s.goto("")
         s.page.wait_for_selector("#home-popular a.pop-card", timeout=TIMEOUT)
         s.page.wait_for_function("() => [...document.querySelectorAll('#home-popular .pop-price')].every((e) => e.textContent.trim())", timeout=TIMEOUT)
         for t in ("SBER", "YDEX"):
             txt = s.page.locator(f"#home-popular a[href*={t}] .pop-side").inner_text()
-            assert txt.startswith("6 мес.") and any(ch.isdigit() for ch in txt) and "нет данных" not in txt and "—" not in txt, (t, txt)
+            assert txt.startswith("За день") and any(ch.isdigit() for ch in txt) and "нет данных" not in txt and "—" not in txt, (t, txt)
         s.check_clean(allow=(r"404.*bond_quotes",))
     finally:
         s.close()
