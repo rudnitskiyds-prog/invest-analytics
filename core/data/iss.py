@@ -20,11 +20,13 @@
 """
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import os
 import time
 from functools import lru_cache
 from typing import Optional
+from urllib.parse import parse_qsl, urlsplit
 
 import numpy as np
 import pandas as pd
@@ -57,6 +59,28 @@ def ca_verify():
 
 
 # --------------------------------------------------------------------- low level
+def fetch(url: str, params: Optional[dict], timeout) -> requests.Response:
+    """GET к ISS: напрямую или, если задан ISS_PROXY_URL, через облачную функцию iss-proxy.
+
+    С серверов GitHub биржа часто не принимает соединения, из российского облака — принимает. Функция
+    вызывается по HTTPS с ?integration=raw: тело запроса — событие для неё, ответ — {statusCode, body}."""
+    proxy = os.environ.get("ISS_PROXY_URL", "").strip()
+    if not proxy or not url.startswith(ISS_BASE + "/"):
+        return _session.get(url, params=params, timeout=timeout, verify=ca_verify())
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query))
+    query.update({k: str(v) for k, v in (params or {}).items() if v is not None})
+    r = _session.post(proxy, json={"httpMethod": "GET", "path": parts.path, "queryStringParameters": query},
+                      headers={"Authorization": f"Bearer {os.environ.get('ISS_PROXY_TOKEN', '')}"},
+                      timeout=timeout, verify=ca_verify())
+    r.raise_for_status()
+    out = r.json()
+    res = requests.Response()
+    res.status_code, res.url = out["statusCode"], url
+    res._content = base64.b64decode(out["body"]) if out.get("isBase64Encoded") else out["body"].encode()
+    return res
+
+
 def get_json(path: str, params: Optional[dict] = None, ttl: Optional[float] = TTL_MARKET,
              retries: int = 3) -> dict:
     """GET {ISS_BASE}{path}.json -> dict блоков {name: DataFrame-compatible dict}."""
@@ -70,7 +94,7 @@ def get_json(path: str, params: Optional[dict] = None, ttl: Optional[float] = TT
     last_err = None
     for attempt in range(retries):
         try:
-            r = _session.get(url, params=params, timeout=30, verify=ca_verify())
+            r = fetch(url, params, 30)
             r.raise_for_status()
             data = r.json()
             _cache.put(k, dumps(data))

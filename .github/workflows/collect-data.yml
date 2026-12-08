@@ -72,6 +72,39 @@ jobs:
           echo "TINVEST_CA_BUNDLE=$d/bundle.pem" >> "$GITHUB_ENV"
           echo "ISS_CA_BUNDLE=$d/bundle.pem" >> "$GITHUB_ENV"
 
+      - name: Доступ к Мосбирже через облачный прокси
+        # iss.moex.com часто не принимает соединения серверов GitHub. Если облако настроено, запросы к ISS идут
+        # через функцию iss-proxy (Яндекс Облако, Россия) по IAM-токену сервисного аккаунта выкладки.
+        # Шаг не удался или секретов нет — сбор идёт напрямую, как раньше
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          YC_SA_JSON: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
+          YC_CLOUD_ID: ${{ secrets.YC_CLOUD_ID }}
+          YC_FOLDER_ID: ${{ secrets.YC_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$YC_SA_JSON" ]; then echo "::notice::Yandex Cloud не настроен — ISS напрямую"; exit 0; fi
+          curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -i "$HOME/yandex-cloud" -n >/dev/null
+          export PATH="$HOME/yandex-cloud/bin:$PATH"
+          key="$RUNNER_TEMP/sa-key.json"
+          trap 'rm -f "$key"; rm -rf "$HOME/.config/yandex-cloud"' EXIT   # ключ не остаётся для следующих шагов
+          ( umask 077; printf '%s' "$YC_SA_JSON" > "$key" )
+          yc config profile create ci >/dev/null
+          yc config set service-account-key "$key"
+          yc config set cloud-id "$YC_CLOUD_ID"
+          yc config set folder-id "$YC_FOLDER_ID"
+          fid=$(yc serverless function get --name iss-proxy --format json | jq -r .id)
+          token=$(yc iam create-token)
+          echo "::add-mask::$token"
+          url="https://functions.yandexcloud.net/$fid?integration=raw"
+          code=$(curl -fsS -m 30 -X POST "$url" -H "Authorization: Bearer $token" \
+                   -d '{"httpMethod":"GET","path":"/iss/index.json","queryStringParameters":{"iss.only":"engines"}}' | jq -r .statusCode)
+          if [ "$code" != 200 ]; then echo "::warning::iss-proxy ответил $code — ISS напрямую"; exit 0; fi
+          echo "ISS через iss-proxy"
+          echo "ISS_PROXY_URL=$url" >> "$GITHUB_ENV"
+          echo "ISS_PROXY_TOKEN=$token" >> "$GITHUB_ENV"
+
       - name: Сбор
         # ЦБ собирается первым, затем RusETFs (без токена), status.json пишется после каждого источника; T-Invest ограничен
         # бюджетом времени сборщика (12 мин), шаг — 25 мин, чтобы успеть сохранить собранное
