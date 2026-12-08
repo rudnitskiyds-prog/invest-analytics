@@ -59,14 +59,6 @@ export function init() {
   buildHero();
   $("#home-tape").addEventListener("click", (e) => e.currentTarget.classList.toggle("is-paused"));   // касание: пауза/продолжить
   for (const id of ["home-portfolios"]) rails[id] = setupRail(id);
-  const tabs = [...panel.querySelectorAll(".show-tab")];
-  for (const tab of tabs) tab.addEventListener("click", () => {
-    for (const t of tabs) {
-      t.setAttribute("aria-pressed", String(t === tab));
-      $(`#${t.dataset.show}`).hidden = t !== tab;
-    }
-    for (const upd of Object.values(rails)) upd();   // у скрытой ленты ширина была нулевой
-  });
 
   $("#home-popular").replaceChildren(...POPULAR.filter((p) => p.cls !== "index").map((p) => h("li", {},
     h("a", { class: "pop-card card", href: symbolHref(p.secid), title: `${p.secid} — ${p.name}` },

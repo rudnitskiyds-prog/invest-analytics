@@ -210,42 +210,30 @@
     </ul>
   </section>
 
-  <section class="home-block" id="home-show" aria-labelledby="h-home-show">
+  <section class="home-block" id="home-strategies" aria-labelledby="h-home-pf">
+    <div class="block-head">
+      <h2 id="h-home-pf" class="block-title">Готовые <span class="hl">стратегии</span></h2>
+      <div class="block-tools"><div class="rail-arrows" data-rail="home-portfolios"></div><a class="more" href="#/portfolios/lazy">Все портфели →</a></div>
+    </div>
+    <div class="rail" role="region" aria-label="Готовые стратегии: прокручиваемая лента"><div class="rail-track" id="home-portfolios" tabindex="0"></div></div>
+  </section>
+
+  <section class="home-block" id="home-idx" aria-labelledby="h-home-idx">
+    <div class="block-head">
+      <h2 id="h-home-idx" class="block-title">Индексы и индикаторы <span class="hl">рынка</span></h2>
+      <div class="block-tools"><a class="more" href="#/screener/indices">Все индексы и индикаторы →</a></div>
+    </div>
+    <div class="hx-ix">
+      <div class="card"><h3>Индексы</h3><ul id="home-indices"><li class="muted hx-wait">Загружаем котировки…</li></ul></div>
+      <div class="card"><h3>Индикаторы</h3><ul id="home-indicators"><li class="muted hx-wait">Загружаем котировки…</li></ul></div>
+    </div>
+  </section>
+
+  <section class="home-block divers" id="home-corr-block" aria-labelledby="h-home-div">
     <div class="block-head block-head-c">
-      <h2 id="h-home-show" class="block-title">Что есть на <span class="hl">сайте</span></h2>
-      <p class="block-sub">Четыре входа с живыми данными: выберите, что интересно, и загляните глубже.</p>
+      <h2 id="h-home-div" class="block-title"><span class="hl">Корреляции</span></h2>
+      <p class="block-sub">Корреляция месячных изменений отраслевых индексов Мосбиржи: 1 — движутся вместе, 0 — независимо.</p>
     </div>
-    <div class="show-tabs" role="group" aria-label="Разделы сайта">
-      <button type="button" class="show-tab" data-show="home-strategies" aria-pressed="true">Готовые стратегии</button>
-      <button type="button" class="show-tab" data-show="home-idx" aria-pressed="false">Индексы и индикаторы</button>
-      <button type="button" class="show-tab" data-show="home-corr-block" aria-pressed="false">Корреляции</button>
-      <button type="button" class="show-tab" data-show="home-securities" aria-pressed="false">Бумаги</button>
-    </div>
-
-    <div class="show-panel" id="home-strategies">
-      <div class="show-head">
-        <div><h3>Портфели с понятными правилами</h3><p>Что внутри каждого и как он ведёт себя с начала года.</p></div>
-        <div class="block-tools"><div class="rail-arrows" data-rail="home-portfolios"></div><a class="btn btn-primary" href="#/portfolios/lazy">Все портфели</a></div>
-      </div>
-      <div class="rail" role="region" aria-label="Готовые стратегии: прокручиваемая лента"><div class="rail-track" id="home-portfolios" tabindex="0"></div></div>
-    </div>
-
-    <div class="show-panel" id="home-idx" hidden>
-      <div class="show-head">
-        <div><h3>Пульс рынка за день</h3><p>Индексы — корзины бумаг, индикаторы — ставки и цены металлов. Внутри раздела: состав, динамика и похожие фонды.</p></div>
-        <div class="block-tools"><a class="btn btn-primary" href="#/screener/indices">Все индексы и индикаторы</a></div>
-      </div>
-      <div class="hx-ix">
-        <div class="card"><h3>Индексы</h3><ul id="home-indices"><li class="muted hx-wait">Загружаем котировки…</li></ul></div>
-        <div class="card"><h3>Индикаторы</h3><ul id="home-indicators"><li class="muted hx-wait">Загружаем котировки…</li></ul></div>
-      </div>
-    </div>
-
-    <div class="show-panel divers" id="home-corr-block" hidden>
-      <div class="show-head">
-        <div><h3>Что движется вместе, а что порознь</h3><p>Отраслевые индексы Мосбиржи по месяцам: 1 — движутся вместе, 0 — независимо.</p></div>
-        <div class="block-tools"><a class="btn btn-primary" href="#/tools/correlations">Корреляции своих бумаг</a></div>
-      </div>
     <div class="corr-grid">
       <figure class="card corr-card" id="home-corr"><div class="skeleton"><span></span><span></span><span></span></div></figure>
       <div class="corr-notes">
@@ -258,13 +246,10 @@
         </div>
       </div>
     </div>
-    </div>
+  </section>
 
-    <div class="show-panel" id="home-securities" hidden>
-      <div class="show-head">
-        <div><h3>Найдите и сравните бумаги</h3><p>Популярные акции, фонды и облигации. Выберите пару и сравните на истории.</p></div>
-        <div class="block-tools"><a class="btn btn-primary" href="#/screener/stocks">Открыть скринеры</a></div>
-      </div>
+  <section class="home-block" id="home-compare-block" aria-labelledby="h-home-cmp">
+    <div class="block-head"><h2 id="h-home-cmp" class="block-title">Сравнить две <span class="hl">бумаги</span></h2></div>
     <form class="card cmp-card" id="home-compare" novalidate>
       <p class="muted cmp-lead">Выберите пару для начала. На странице сравнения можно добавить другие бумаги.</p>
       <div class="cmp-row">
@@ -276,8 +261,14 @@
       <p class="status" id="cmp-status" role="status" aria-live="polite"></p>
       <div class="pairs" id="home-pairs"><span class="muted">Популярные пары:</span></div>
     </form>
-    <ul class="pop-grid" id="home-popular"></ul>
+  </section>
+
+  <section class="home-block" id="home-pop-block" aria-labelledby="h-home-pop">
+    <div class="block-head">
+      <h2 id="h-home-pop" class="block-title">Популярные <span class="hl">бумаги</span></h2>
+      <a class="more" href="#/screener/stocks">Скринер акций →</a>
     </div>
+    <ul class="pop-grid" id="home-popular"></ul>
   </section>
 
 </section>
