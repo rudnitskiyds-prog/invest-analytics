@@ -17,11 +17,14 @@ N_STRATEGIES = sum(1 for it in json.loads((ROOT / "public/data/portfolios.json")
 HERO_IDX = """() => [...document.querySelectorAll('#hero-seg button')].findIndex((b) => b.getAttribute('aria-current') === 'true')"""
 # слайдшоу героя — готовые скриншоты web/img/screens по порядку: (файл, подпись, адрес в шапке окна)
 SHOTS = [("bt-chart", "Бэктест: стоимость портфелей", "/tools/backtest"),
+         ("chart", "Карточка бумаги: свечной график", "/symbol/SBER"),
          ("frontier", "Граница эффективности Марковица", "/tools/frontier"),
-         ("my-cmp", "Мой портфель: сравнение со стратегиями", "/my"),
+         ("my-cmp", "Мой портфель: доходность по месяцам", "/my"),
          ("screener", "Скринер акций", "/screener/stocks"),
          ("bt-metrics", "Бэктест: показатели эффективности", "/tools/backtest"),
-         ("my-pos", "Мой портфель: позиции", "/my"),
+         ("my-pos", "Мой портфель: обзор", "/my"),
+         ("news", "Новости рынка", "/news"),
+         ("indices", "Индексы и индикаторы", "/indices"),
          ("blog", "Блог", "/blog")]
 SLIDES = [name for _, name, _ in SHOTS]
 N = len(SHOTS)
@@ -114,15 +117,15 @@ def test_hero_slideshow_screens_and_switching(demo):
         seen.add(page.evaluate(HERO_IDX))
         page.wait_for_timeout(450)
     assert seen >= {0, 1, 2, 3}, seen
-    # ручной выбор четвёртой метки сегмента: экран «Скринер акций», автосмена остановлена
-    page.locator("#hero-seg button").nth(3).click()
+    # ручной выбор пятой метки сегмента: экран «Скринер акций», автосмена остановлена
+    page.locator("#hero-seg button").nth(4).click()
     page.mouse.move(5, 5)
-    assert page.evaluate(HERO_IDX) == 3 and page.locator("#hero-fit > div.on").get_attribute("aria-label") == "Скринер акций"
+    assert page.evaluate(HERO_IDX) == 4 and page.locator("#hero-fit > div.on").get_attribute("aria-label") == "Скринер акций"
     assert page.locator("#hero-url").inner_text() == "finserv/screener/stocks"
     assert page.evaluate("() => document.querySelector('#home-hero').dataset.cycle") == "stopped"
     hid = page.evaluate("() => [...document.querySelectorAll('#hero-fit > div')].map((p) => p.getAttribute('aria-hidden'))")
-    assert hid == ["false" if i == 3 else "true" for i in range(N)], hid
-    assert page.locator("#hero-seg button").nth(3).get_attribute("aria-label").endswith("Скринер акций")
+    assert hid == ["false" if i == 4 else "true" for i in range(N)], hid
+    assert page.locator("#hero-seg button").nth(4).get_attribute("aria-label").endswith("Скринер акций")
     # смена экранов не объявляется скринридером; описание окна — aria-label
     assert page.locator("#hero-show [aria-live]").count() == 0
     assert page.locator("#hero-show .win").get_attribute("aria-label").startswith("Экраны платформы")
@@ -151,20 +154,20 @@ def test_hero_autocycle_pause_and_click(demo):
     page.wait_for_timeout(1500)
     assert page.evaluate(HERO_IDX) == i0, "при наведении смена не должна идти"
     # клик по метке сегмента показывает экран; автосмена после ручного выбора останавливается
-    page.locator("#hero-seg button").nth(5).click()
-    assert page.evaluate(HERO_IDX) == 5 and page.locator("#hero-url").inner_text().endswith("/my")
+    page.locator("#hero-seg button").nth(6).click()
+    assert page.evaluate(HERO_IDX) == 6 and page.locator("#hero-url").inner_text().endswith("/my")
     assert page.locator("#hero-seg button[aria-current=true]").count() == 1
     page.mouse.move(5, 5)
     assert page.evaluate("() => document.querySelector('#home-hero').dataset.cycle") == "stopped"
     page.wait_for_timeout(1500)
-    assert page.evaluate(HERO_IDX) == 5, "после ручного выбора автосмена не возобновляется сама"
+    assert page.evaluate(HERO_IDX) == 6, "после ручного выбора автосмена не возобновляется сама"
     # кнопка автосмены: постоянный aria-label, нажата (aria-pressed) = на паузе; повторное нажатие возобновляет смену
     tg = page.locator("#hero-toggle")
     assert tg.is_visible() and tg.get_attribute("aria-pressed") == "true" and tg.get_attribute("aria-label") == "Автосмена экранов"
     tg.click()
     assert tg.get_attribute("aria-pressed") == "false" and tg.get_attribute("aria-label") == "Автосмена экранов"
     page.mouse.move(5, 5)   # пока курсор над окном, действует пауза по наведению
-    page.wait_for_function(f"(i) => ({HERO_IDX})() !== i", arg=5, timeout=5000)
+    page.wait_for_function(f"(i) => ({HERO_IDX})() !== i", arg=6, timeout=5000)
     tg.click()   # ручная пауза
     page.mouse.move(5, 5)
     i1 = page.evaluate(HERO_IDX)
@@ -661,7 +664,7 @@ def test_phone_screen_shows_mobile_screenshots(browser, server):  # noqa: F811
             page.wait_for_function(LOADED, timeout=TIMEOUT)
             assert page.locator(".phone").get_attribute("aria-hidden") == "true"
             imgs = page.locator(".phone img").evaluate_all("(es) => es.map((e) => [e.getAttribute('src'), e.alt, getComputedStyle(e).animationName, getComputedStyle(e).opacity])")
-            assert [i[:2] for i in imgs] == [[f"img/screens/m-{k}.jpg", ""] for k in ("home", "bt", "blog", "my")], imgs
+            assert [i[:2] for i in imgs] == [[f"img/screens/m-{k}.jpg", ""] for k in ("home", "chart", "news", "my")], imgs
             if reduced:
                 assert [i[2] for i in imgs] == ["none"] * 4 and [i[3] for i in imgs] == ["1", "0", "0", "0"], imgs
             else:
