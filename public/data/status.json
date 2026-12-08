@@ -3,69 +3,69 @@
   "ok": true,
   "rows": 4683,
   "last": "2026-12-08",
-  "checked": "2026-12-08T09:27:50+00:00"
+  "checked": "2026-12-08T11:20:37+00:00"
  },
  "ruonia_rate": {
   "ok": true,
-  "rows": 4166,
-  "last": "2026-12-04",
-  "checked": "2026-12-08T09:27:50+00:00"
+  "rows": 4167,
+  "last": "2026-12-07",
+  "checked": "2026-12-08T11:20:38+00:00"
  },
  "ruonia_index": {
   "ok": true,
-  "rows": 4166,
-  "last": "2026-12-04",
-  "checked": "2026-12-08T09:27:50+00:00"
+  "rows": 4167,
+  "last": "2026-12-07",
+  "checked": "2026-12-08T11:20:38+00:00"
  },
  "key_rate": {
   "ok": true,
   "rows": 3317,
   "last": "2026-12-08",
-  "checked": "2026-12-08T09:27:51+00:00"
+  "checked": "2026-12-08T11:20:39+00:00"
  },
  "tinvest_shares": {
   "ok": true,
   "rows": 254,
   "last": "2026-12-08",
-  "checked": "2026-12-08T09:28:08+00:00"
+  "checked": "2026-12-08T11:21:09+00:00"
  },
  "tinvest_etfs": {
   "ok": true,
   "rows": 63,
   "last": "2026-12-08",
-  "checked": "2026-12-08T09:28:08+00:00"
+  "checked": "2026-12-08T11:21:10+00:00"
  },
  "dividends": {
   "ok": true,
   "rows": 207,
   "last": "2026-12-08",
-  "checked": "2026-12-08T09:30:16+00:00"
+  "checked": "2026-12-08T11:23:16+00:00"
  },
  "fundamentals": {
   "ok": true,
   "rows": 252,
   "last": "2026-12-08",
-  "checked": "2026-12-08T09:30:17+00:00"
+  "checked": "2026-12-08T11:23:18+00:00"
  },
  "rusetfs_funds": {
   "ok": true,
   "rows": 214,
   "last": "2026-12-08",
   "with_commission": 214,
-  "checked": "2026-12-08T09:28:05+00:00"
+  "checked": "2026-12-08T11:21:07+00:00"
  },
  "symbol_stats": {
   "ok": false,
-  "error": "ISSError: ISS недоступен: https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json {'iss.meta': 'off', 'securities.columns': 'SECID,SHORTNAME,SECNAME,ISIN,LOTSIZE,ISSUESIZE,PREVPRICE,LISTLEVEL,SECTYPE,CURRENCYID', 'marketdata.columns': 'SECID,LAST,LASTTOPREVPRICE,VALTODAY_RUR,ISSUECAPITALIZATION,UPDATETIME'} (HTTPSConnectionPool(host='iss.moex.com', port=443): Max retries exceeded with url: /iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.meta=off&securi",
-  "where": "iss.py:81 get_json <- iss.py:517 _board_table <- iss.py:537 shares",
-  "checked": "2026-12-08T09:31:57+00:00",
+  "error": "RuntimeError: исчерпан бюджет времени (10 мин): обработано 447 из 511 бумаг",
+  "where": "collect_data.py:527 symbol_stats <- collect_data.py:588 collect_symbol_stats <- collect_data.py:1158 main",
+  "checked": "2026-12-08T11:33:19+00:00",
   "last": "2026-11-30"
  },
  "risk_free": {
   "ok": true,
   "rows": 5974,
   "last": "2026-12-07",
-  "checked": "2026-12-08T09:28:03+00:00"
+  "checked": "2026-12-08T11:21:05+00:00"
  },
  "portfolios": {
   "ok": false,
@@ -76,24 +76,25 @@
  },
  "screener_bonds": {
   "ok": true,
-  "rows": 2684,
+  "rows": 2685,
   "last": "2026-12-08",
   "TQOB": 60,
-  "TQCB": 2624,
-  "checked": "2026-12-08T09:32:07+00:00"
+  "TQCB": 2625,
+  "checked": "2026-12-08T11:43:34+00:00"
  },
  "tinvest_bonds": {
   "ok": true,
   "rows": 1610,
   "last": "2026-12-08",
-  "checked": "2026-12-08T09:32:09+00:00"
+  "checked": "2026-12-08T11:43:36+00:00"
  },
  "indices": {
-  "ok": false,
-  "error": "ValueError: слишком мало индексов: 2 < 8 — ответ похож на ошибку",
-  "where": "collect_data.py:238 _check <- collect_data.py:782 indices <- collect_data.py:789 collect_indices",
-  "checked": "2026-12-08T09:32:18+00:00",
-  "last": "2026-12-07"
+  "ok": true,
+  "rows": 14,
+  "last": "2026-12-08",
+  "skipped": 0,
+  "skipped_keys": {},
+  "checked": "2026-12-08T11:54:49+00:00"
  },
  "uk_logos": {
   "ok": true,
@@ -101,7 +102,7 @@
   "last": "2026-12-08",
   "with_logo": 10,
   "bonds_issuer": 262,
-  "checked": "2026-12-08T09:32:09+00:00"
+  "checked": "2026-12-08T11:43:37+00:00"
  },
  "macro": {
   "ok": true,
@@ -109,23 +110,23 @@
   "last": "2026-12-08",
   "stale": [],
   "errors": {},
-  "checked": "2026-12-08T09:28:06+00:00"
+  "checked": "2026-12-08T11:21:08+00:00"
  },
  "deposits": {
   "ok": true,
-  "rows": 2792,
+  "rows": 2794,
   "last": "2026-12-08",
   "sravni": 945,
-  "banki": 2423,
-  "finuslugi": 140,
+  "banki": 2427,
+  "finuslugi": 141,
   "logos": {
-   "downloaded": 1,
-   "cached": 125,
+   "downloaded": 0,
+   "cached": 126,
    "failed": 6,
    "skipped_budget": 0,
    "with_logo": 126
   },
   "failed": [],
-  "checked": "2026-12-08T09:34:51+00:00"
+  "checked": "2026-12-08T12:14:31+00:00"
  }
 }
