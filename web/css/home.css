@@ -238,9 +238,7 @@
   list-style: none; margin: 0 -2px; padding: 4px 2px 14px; scroll-padding-inline: 2px; overscroll-behavior-x: contain; }
 .home .rail-track > * { scroll-snap-align: start; min-width: 0; }
 .home .rail-track:focus-visible { outline: 2px solid var(--focus, #427194); outline-offset: 2px; border-radius: 12px; }
-.home #home-indices { grid-auto-columns: 232px; }
 .home #home-portfolios { grid-auto-columns: 320px; }
-.home #home-indices > li { display: flex; }
 .home .rail::before, .home .rail::after { content: ""; position: absolute; top: 0; bottom: 14px; width: 48px; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .2s; }
 .home .rail::before { left: -2px; background: linear-gradient(90deg, var(--bg, #F4F6F8), transparent); }
 .home .rail::after { right: -2px; background: linear-gradient(270deg, var(--bg, #F4F6F8), transparent); }
@@ -257,23 +255,14 @@
 .home .pf-group { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 10.5px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted, #55646E); }
 .home .pf-top .badge { flex: none; }
 .home .pf-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font: 700 18px/1.3 var(--font); min-height: 2.6em; }
-.home .pf-card .spark { height: 64px; margin: 2px 0; }
-.home .pf-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: auto; font: 700 clamp(14px, 1.3vw, 16px) var(--font); }
+.home .pf-card .mini { height: 64px; margin: 2px 0; }
+.home .pf-stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: auto; font: 700 clamp(14px, 1.3vw, 16px) var(--font); }
 .home .pf-stats > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .home .pf-stats small { font: 500 12px/1.3 var(--font); color: var(--text-muted, #55646E); }
 .home .pf-card.skeleton { min-height: 230px; }
 
 /* карточка индекса */
-.home .hx-idx { display: flex; flex-direction: column; gap: 8px; flex: 1; width: 100%; min-width: 0; padding: 16px; background: var(--surface, #fff); color: var(--text, #29333A); text-decoration: none;
   border: 1px solid var(--border); border-top: 3px solid var(--c, var(--hx-acc)); border-radius: 12px; transition: border-color .15s, transform .15s; }
-.home .hx-idx:hover { transform: translateY(-2px); border-color: var(--c, var(--hx-acc)); }
-.home .hx-idx .idx-top { display: flex; align-items: flex-start; gap: 10px; }
-.home .hx-idx .idx-names { flex: 1; min-width: 0; }
-.home .hx-idx .idx-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; margin: 0; font: 700 14px/1.3 var(--font); min-height: 2.6em; }
-.home .hx-idx .idx-sub { display: block; margin-top: 2px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home .hx-idx .idx-ret { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin-top: auto; }
-.home .hx-idx .idx-ret-val { font: 700 clamp(22px, 2vw, 26px)/1.1 var(--font); }
-.home .hx-idx .idx-spark { height: 36px; width: 100%; }
 
 /* ---------------------------------------------------------------- корреляции */
 .home .heatmap td { color: var(--text, #29333A); }
@@ -339,7 +328,6 @@
 @media (max-width: 700px) {
   .home .rail-arrows { display: none; }
   .home .rail-track { grid-auto-columns: 78%; }
-  .home #home-indices { grid-auto-columns: 62%; }
 }
 @media (max-width: 600px) {
   .home .hx-in { padding-left: 16px; padding-right: 16px; }
@@ -359,7 +347,7 @@
   .home .hx-tape { overflow-x: auto; }
   .home .hx-tape-track { animation: none; width: auto; }
   .home .hx-tape-set[aria-hidden="true"] { display: none; }
-  .home .fit > div, .home .fit > div.on, .home .tb tr, .home .stack i, .home .hx-idx, .home .cv, .home .cv-cover img, .home .cv-d { transition: none; }
+  .home .fit > div, .home .fit > div.on, .home .tb tr, .home .stack i, .home .cv, .home .cv-cover img, .home .cv-d { transition: none; }
   .home .cv:hover, .home .cv:hover .cv-cover img { transform: none; }
   .home .hs-b.on i::after { animation: none; transform: none; }
   .home .dl { stroke-dashoffset: 0; animation: none; }
@@ -479,3 +467,23 @@
 .home .phone .ph-shots img:nth-child(4) { animation-delay: 12s; }
 @keyframes phShot { 0% { opacity: 0; } 4%, 25% { opacity: 1; } 29%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .home .phone .ph-shots img { animation: none; } .home .phone .ph-shots img:first-child { opacity: 1; } }
+
+/* корреляции: карта на всю ширину без прокрутки, пояснения под ней */
+.home .corr-grid { grid-template-columns: minmax(0, 1fr); }
+.home .corr-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home .corr-notes > .card { margin-top: 0; }
+.home #home-corr .hm-scroll { overflow: visible; }
+.home #home-corr .heatmap { width: 100%; table-layout: fixed; }
+.home #home-corr .heatmap thead th:first-child { width: 22%; }
+.home #home-corr .heatmap tbody th { position: static; white-space: normal; overflow-wrap: anywhere; }
+.home #home-corr .heatmap td { min-width: 0; }
+@media (max-width: 700px) {
+  .home .corr-notes { grid-template-columns: minmax(0, 1fr); }
+  .home #home-corr { padding: 12px 8px; }
+  .home #home-corr .heatmap { border-spacing: 1px; }
+  .home #home-corr .heatmap thead th:first-child { width: 28%; }
+  .home #home-corr .heatmap th, .home #home-corr .heatmap tbody th { padding: 2px; font-size: 10px; }
+  .home #home-corr .heatmap td { padding: 6px 0; font-size: 9.5px; border-radius: 3px; }
+  .home #home-corr .hm-n { display: none; }
+  .home #home-corr .heatmap tbody th::before { content: none; }
+}

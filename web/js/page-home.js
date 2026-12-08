@@ -24,9 +24,11 @@ const HERO_SHOTS = [
 ];
 import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
 import { coverEl, loadBlog } from "./page-blog.js";
-import { loadIndices, signedPct as idxPct, spark as idxSpark } from "./page-indices.js";
+import { loadIndices, rowSummary } from "./page-indices.js";
+import { miniChart } from "./minichart.js";
+import { loadRows } from "../lib/indices-catalog.js";
 import { go, href, symbolHref } from "./router.js";
-import { loadDayChanges, loadSectorMonthly, loadShareDayChanges, SECTORS } from "../lib/sectors.js";
+import { loadSectorMonthly, loadShareDayChanges, SECTORS } from "../lib/sectors.js";
 import { isDemo } from "./state.js";
 import { attachSearch, classLabel, POPULAR } from "./search.js";
 
@@ -56,7 +58,7 @@ export function init() {
   for (const img of panel.querySelectorAll("img[data-optional][src]")) if (img.complete && !img.naturalWidth) img.remove();
   buildHero();
   $("#home-tape").addEventListener("click", (e) => e.currentTarget.classList.toggle("is-paused"));   // касание: пауза/продолжить
-  for (const id of ["home-portfolios", "home-indices"]) rails[id] = setupRail(id);
+  for (const id of ["home-portfolios"]) rails[id] = setupRail(id);
 
   $("#home-popular").replaceChildren(...POPULAR.filter((p) => p.cls !== "index").map((p) => h("li", {},
     h("a", { class: "pop-card card", href: symbolHref(p.secid), title: `${p.secid} — ${p.name}` },
@@ -231,21 +233,21 @@ function showIndices() {
       fillTape();
       $("#home-tape-sr").replaceChildren(...macro.map((it) => h("li", {}, `${it.label}: ${macroValue(it)}${macroDelta(it) ? `, изменение ${macroDelta(it)}` : ""}`)));
     }
-    if (!items.length) { idxShown = false; return; }
-    $("#fact-idx").textContent = String(items.length);
-    $("#home-indices").replaceChildren(...items.map((it) => h("li", { "data-idx": IDX_SLUG[it.class] || "eq" },
-      h("a", { class: "hx-idx", href: symbolHref(it.key), title: `${it.name || it.short || it.key}` },
-        h("span", { class: "idx-top" },
-          h("span", { class: "idx-names" }, h("span", { class: "idx-name" }, it.short || it.name || it.key),
-            h("span", { class: "idx-sub muted" }, it.class || ""))),
-        h("span", { class: "idx-ret" }, h("span", { class: "idx-ret-val", "data-day": it.key }, idxPct(null, 2)), h("span", { class: "idx-ret-lbl muted" }, "за день")),
-        idxSpark(it.series)))));
-    $("#home-idx").hidden = false;
-    rails["home-indices"]();
-    if (!isDemo()) loadDayChanges(items.map((it) => it.key), { base: DATA_BASE }).then((ch) => {
-      for (const el of $("#home-indices").querySelectorAll("[data-day]")) el.replaceChildren(idxPct(ch[el.dataset.day]?.change, 2));
-    });
+    if (items.length) $("#fact-idx").textContent = String(items.length);
   });
+  if (isDemo()) return;   // котировки индексов — только из ISS
+  const fill = (ulId, keys, kind) => loadRows(keys, { base: DATA_BASE }).then((rows) => {
+    if (!rows.length) return;
+    const today = rows.map((r) => r.date).filter(Boolean).sort().at(-1);
+    $(ulId).replaceChildren(...rows.map((row) => {
+      const line = rowSummary(row, today, "a");
+      line.href = href(`/screener/indices?k=${kind}`);
+      return h("li", {}, line);
+    }));
+    $("#home-idx").hidden = false;
+  }).catch((e) => console.warn(e));
+  fill("#home-indices", ["IMOEX", "RTSI", "MOEXBC", "RGBITR", "RUCBTRNS"], "index");
+  fill("#home-indicators", ["RUSFAR", "RUONIA", "GOLD_CBR", "GLDRUB_TOM", "SLVRUB_TOM"], "indicator");
 }
 
 function initCompare() {
@@ -338,6 +340,15 @@ function sparkline(values, { w = 240, h: hh = 56, cls = "spark", tone = null } =
 }
 const vals = (series) => (series || []).map((p) => p[1]);
 
+/** График за 3 года: серый до конца прошлого года, дальше — цветом изменения с начала года. */
+function ytdChart(series, ytd) {
+  const all = series || [];
+  const last = all.at(-1)?.[0] || "";
+  const shown = all.filter(([d]) => d >= `${Number(last.slice(0, 4)) - 3}${last.slice(4)}`);
+  const split = shown.findIndex(([d]) => d >= `${last.slice(0, 4)}-01-01`) - 1;
+  return miniChart(vals(shown), { split, change: ytd, w: 240, h: 64 });
+}
+
 // Отраслевые индексы — в разделе «Индексы и индикаторы», не среди готовых портфелей.
 const THEME = "Тематические";
 
@@ -407,11 +418,8 @@ async function showPortfolios() {
     const row = it.row;
     return h("a", { class: "pf-card card", href: href(`/portfolio/${encodeURIComponent(slug)}`), title: row.name || slug },
       h("span", { class: "pf-name" }, row.name || slug),
-      sparkline(vals(data.series?.[slug]), { tone: row.ytd < 0 ? "neg" : "pos" }),
-      h("span", { class: "pf-stats" },
-        h("span", {}, h("small", {}, "За день"), signed(row.ret_1d, 2)),
-        h("span", {}, h("small", {}, "С нач. года"), signed(row.ytd)),
-        h("span", {}, h("small", { title: "Среднегодовая доходность за 10 лет" }, "10 лет, в год"), signed(row.cagr_10y ?? row.cagr_all))));
+      ytdChart(data.series?.[slug], row.ytd),
+      h("span", { class: "pf-stats" }, h("span", {}, h("small", {}, "С начала года"), signed(row.ytd))));
   }));
   rails["home-portfolios"]();
   heroBacktest(data);
