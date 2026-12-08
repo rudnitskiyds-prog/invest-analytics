@@ -1,129 +1,123 @@
 {
  "cbr_gold": {
   "ok": true,
-  "rows": 4682,
-  "last": "2026-12-05",
-  "checked": "2026-12-07T13:09:00+00:00"
+  "rows": 4683,
+  "last": "2026-12-08",
+  "checked": "2026-12-08T09:27:50+00:00"
  },
  "ruonia_rate": {
   "ok": true,
   "rows": 4166,
   "last": "2026-12-04",
-  "checked": "2026-12-07T13:09:00+00:00"
+  "checked": "2026-12-08T09:27:50+00:00"
  },
  "ruonia_index": {
   "ok": true,
   "rows": 4166,
   "last": "2026-12-04",
-  "checked": "2026-12-07T13:09:00+00:00"
+  "checked": "2026-12-08T09:27:50+00:00"
  },
  "key_rate": {
   "ok": true,
-  "rows": 3316,
-  "last": "2026-12-07",
-  "checked": "2026-12-07T13:09:01+00:00"
+  "rows": 3317,
+  "last": "2026-12-08",
+  "checked": "2026-12-08T09:27:51+00:00"
  },
  "tinvest_shares": {
   "ok": true,
   "rows": 254,
-  "last": "2026-12-07",
-  "checked": "2026-12-07T13:09:19+00:00"
+  "last": "2026-12-08",
+  "checked": "2026-12-08T09:28:08+00:00"
  },
  "tinvest_etfs": {
   "ok": true,
   "rows": 63,
-  "last": "2026-12-07",
-  "checked": "2026-12-07T13:09:19+00:00"
+  "last": "2026-12-08",
+  "checked": "2026-12-08T09:28:08+00:00"
  },
  "dividends": {
   "ok": true,
-  "rows": 200,
-  "last": "2026-12-07",
-  "checked": "2026-12-07T13:11:03+00:00"
+  "rows": 207,
+  "last": "2026-12-08",
+  "checked": "2026-12-08T09:30:16+00:00"
  },
  "fundamentals": {
   "ok": true,
-  "rows": 251,
-  "last": "2026-12-07",
-  "checked": "2026-12-07T13:11:04+00:00"
+  "rows": 252,
+  "last": "2026-12-08",
+  "checked": "2026-12-08T09:30:17+00:00"
  },
  "rusetfs_funds": {
   "ok": true,
   "rows": 214,
-  "last": "2026-12-07",
+  "last": "2026-12-08",
   "with_commission": 214,
-  "checked": "2026-12-07T13:09:14+00:00"
+  "checked": "2026-12-08T09:28:05+00:00"
  },
  "symbol_stats": {
-  "ok": true,
-  "rows": 278,
-  "last": "2026-11-30",
-  "shares": 229,
-  "funds": 49,
-  "short_history": 233,
-  "failed": 0,
-  "total_return": true,
-  "checked": "2026-12-07T13:13:19+00:00"
+  "ok": false,
+  "error": "ISSError: ISS недоступен: https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json {'iss.meta': 'off', 'securities.columns': 'SECID,SHORTNAME,SECNAME,ISIN,LOTSIZE,ISSUESIZE,PREVPRICE,LISTLEVEL,SECTYPE,CURRENCYID', 'marketdata.columns': 'SECID,LAST,LASTTOPREVPRICE,VALTODAY_RUR,ISSUECAPITALIZATION,UPDATETIME'} (HTTPSConnectionPool(host='iss.moex.com', port=443): Max retries exceeded with url: /iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.meta=off&securi",
+  "where": "iss.py:81 get_json <- iss.py:517 _board_table <- iss.py:537 shares",
+  "checked": "2026-12-08T09:31:57+00:00",
+  "last": "2026-11-30"
  },
  "risk_free": {
   "ok": true,
-  "rows": 5973,
-  "last": "2026-12-04",
-  "checked": "2026-12-07T13:09:13+00:00"
+  "rows": 5974,
+  "last": "2026-12-07",
+  "checked": "2026-12-08T09:28:03+00:00"
  },
  "portfolios": {
-  "ok": true,
-  "rows": 18,
-  "last": "2026-12-04",
-  "skipped": 0,
-  "stale": 0,
-  "checked": "2026-12-07T13:15:44+00:00"
+  "ok": false,
+  "error": "ValueError: слишком мало портфелей: 0 < 10 — ответ похож на ошибку",
+  "where": "collect_data.py:238 _check <- collect_data.py:623 portfolios <- collect_data.py:631 collect_portfolios",
+  "checked": "2026-12-08T09:32:04+00:00",
+  "last": "2026-12-04"
  },
  "screener_bonds": {
   "ok": true,
-  "rows": 2690,
-  "last": "2026-12-07",
+  "rows": 2684,
+  "last": "2026-12-08",
   "TQOB": 60,
-  "TQCB": 2630,
-  "checked": "2026-12-07T13:15:47+00:00"
+  "TQCB": 2624,
+  "checked": "2026-12-08T09:32:07+00:00"
  },
  "tinvest_bonds": {
   "ok": true,
-  "rows": 1609,
-  "last": "2026-12-07",
-  "checked": "2026-12-07T13:15:50+00:00"
+  "rows": 1610,
+  "last": "2026-12-08",
+  "checked": "2026-12-08T09:32:09+00:00"
  },
  "indices": {
-  "ok": true,
-  "rows": 14,
-  "last": "2026-12-07",
-  "skipped": 0,
-  "skipped_keys": {},
-  "checked": "2026-12-07T13:17:46+00:00"
+  "ok": false,
+  "error": "ValueError: слишком мало индексов: 2 < 8 — ответ похож на ошибку",
+  "where": "collect_data.py:238 _check <- collect_data.py:782 indices <- collect_data.py:789 collect_indices",
+  "checked": "2026-12-08T09:32:18+00:00",
+  "last": "2026-12-07"
  },
  "uk_logos": {
   "ok": true,
   "rows": 27,
-  "last": "2026-12-05",
+  "last": "2026-12-08",
   "with_logo": 10,
-  "bonds_issuer": 263,
-  "checked": "2026-12-07T13:15:51+00:00"
+  "bonds_issuer": 262,
+  "checked": "2026-12-08T09:32:09+00:00"
  },
  "macro": {
   "ok": true,
   "rows": 8,
-  "last": "2026-12-07",
+  "last": "2026-12-08",
   "stale": [],
   "errors": {},
-  "checked": "2026-12-07T13:09:15+00:00"
+  "checked": "2026-12-08T09:28:06+00:00"
  },
  "deposits": {
   "ok": true,
-  "rows": 2787,
-  "last": "2026-12-07",
+  "rows": 2792,
+  "last": "2026-12-08",
   "sravni": 945,
-  "banki": 2420,
-  "finuslugi": 139,
+  "banki": 2423,
+  "finuslugi": 140,
   "logos": {
    "downloaded": 1,
    "cached": 125,
@@ -132,6 +126,6 @@
    "with_logo": 126
   },
   "failed": [],
-  "checked": "2026-12-07T13:18:17+00:00"
+  "checked": "2026-12-08T09:34:51+00:00"
  }
 }
