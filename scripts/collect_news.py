@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             items = fetch()
         except Exception as e:  # noqa: BLE001 — любой сбой источника не должен ронять второй
-            print(f"{name}: сбой — {type(e).__name__}: {e}", file=sys.stderr)
+            print(f"::warning::{name}: сбой — {type(e).__name__}: {e}")   # видно в сводке запуска
             continue
         print(f"{name}: прошло фильтр {len(items)}")
         fresh += items

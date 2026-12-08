@@ -48,10 +48,16 @@ export function loadNews() {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const j = await r.json();
     if (!Array.isArray(j?.items)) throw new Error("неверный формат news.json");
-    return cleanItems(j.items);
+    return { at: Date.parse(j.updated) || 0, items: cleanItems(j.items) };
   };
   const fallback = () => get(`${DATA_BASE}news.json`);
-  const promise = isDemo() || local ? fallback() : get("../live/news.json").catch(fallback);
+  // live не обновлялся 3 ч (расписание стоит) — берём тот из двух файлов, что свежее
+  const live = () => get("../live/news.json").then(async (a) => {
+    if (Date.now() - a.at < 3 * 3600_000) return a;
+    const b = await fallback().catch(() => a);
+    return b.at > a.at ? b : a;
+  }, fallback);
+  const promise = (isDemo() || local ? fallback() : live()).then((r) => r.items);
   const mine = (cache = { at: Date.now(), promise });
   promise.catch(() => { if (cache === mine) cache = null; });
   return promise;

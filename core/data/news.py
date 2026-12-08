@@ -80,7 +80,10 @@ _ALIASES = {
 }
 
 
-_SOURCE_TAIL = re.compile(r"[—–-]\s*(?:Газпром|Сбер\w*|ВТБ|Альфа[- ]Банк)\s*$", re.M)
+# банк как источник сведений, а не предмет новости: «— Сбер», «— ДОМ.РФ - ТАСС», «аналитики ВТБ»
+_PUBLISHERS = r"(?:Газпромбанк\w*|Газпром|Сбер\w*|ВТБ|Альфа[- ]Банк\w*|ДОМ\.РФ|Мосбирж\w*)"
+_SOURCE_TAIL = re.compile(rf"[—–-]\s*{_PUBLISHERS}(?=\s*(?:$|[—–-]\s*\S+\s*$))", re.M)
+_ATTRIBUTION = re.compile(rf"(?i:аналитик\w*|эксперт\w*|стратег\w*|по данным|по оценк\w+)\s+«?{_PUBLISHERS}»?")
 
 
 def _declined(name: str) -> str:
@@ -125,7 +128,7 @@ def find_tickers(text: str, dictionary: dict) -> list[str]:
     sectors = dictionary["sectors"]
     found = [h for h in _HASHTAG.findall(text) if h in sectors and (h != "T" or "🇷🇺" in text)]
     # «— Газпром», «— Мосбиржа» в конце строки — источник сведений, а не предмет новости
-    rest = _SOURCE_TAIL.sub(" ", _HASHTAG.sub(" ", text))
+    rest = _ATTRIBUTION.sub(" ", _SOURCE_TAIL.sub(" ", _HASHTAG.sub(" ", text)))
     for ticker, rx in dictionary["names"]:
         rest, n = rx.subn(" ", rest)
         if n:
@@ -376,9 +379,9 @@ def fetch_markettwits(dictionary: dict, hours: int = 26, max_pages: int = 10, pa
             if page == 0:
                 raise
             break
+        if page == 0 and not any(p["text"] for p in batch):   # блокировка или смена вёрстки — сбой, а не «нет новостей»
+            raise ValueError("в ленте t.me нет сообщений с текстом")
         if not batch:
-            if page == 0:                     # блокировка или смена вёрстки — это сбой, а не «нет новостей»
-                raise ValueError("в ленте t.me нет сообщений")
             break
         posts += batch
         before = min(p["id"] for p in batch)
