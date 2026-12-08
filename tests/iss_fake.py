@@ -50,6 +50,8 @@ for _k, (_p0, _mu) in INDEX_ONLY.items():
 PAGE_CANDLES = 500
 INDEX_CANDLES_FROM = "2018-01-03"     # с этой даты у индексов есть дневные свечи (candleborders)
 PAGE_HISTORY = 100
+HOURS = range(10, 19)                 # часовые свечи: 9 штук в торговый день
+HOURLY_DAYS = 200                     # глубина часовой истории: 1800 свечей, 4 страницы
 
 
 def block(columns, rows):
@@ -189,10 +191,26 @@ def _candles(secid: str, q: dict, board: str | None = None) -> dict:
         bounds = next((r[-2:] for r in _boards(secid)["boards"]["data"] if r[1] == board), None)
         df = _window(df, dict(zip(("from", "till"), bounds))) if bounds else df.iloc[0:0]
     start = int(q.get("start") or 0)
+    cols = ["open", "close", "high", "low", "value", "volume", "begin", "end"]
+    if q.get("interval") == "60":      # свежие HOURLY_DAYS дней; iss.reverse — новые первыми
+        rows = [row for d, r in df[df.index >= ohlc(secid).index[-HOURLY_DAYS]].iterrows() for row in hourly_rows(d, r.close)]
+        if q.get("iss.reverse") == "true":
+            rows.reverse()
+        return {"candles": block(cols, rows[start:start + PAGE_CANDLES])}
     part = df.iloc[start:start + PAGE_CANDLES]
     rows = [(r.open, r.close, r.high, r.low, round(r.close * r.volume, 2), int(r.volume),
              f"{d.date()} 00:00:00", f"{d.date()} 23:59:59") for d, r in part.iterrows()]
-    return {"candles": block(["open", "close", "high", "low", "value", "volume", "begin", "end"], rows)}
+    return {"candles": block(cols, rows)}
+
+
+def hourly_rows(day, daily_close: float) -> list[tuple]:
+    """Часовые свечи дня: последняя закрывается по дневному закрытию, объём 100, 200, … 900."""
+    out = []
+    for i, hour in enumerate(HOURS):
+        c = round(daily_close * (1 + (i - 8) * 0.001), 6)
+        out.append((round(c * 0.999, 6), c, round(c * 1.002, 6), round(c * 0.998, 6), 0.0, 100 * (i + 1),
+                    f"{day.date()} {hour}:00:00", f"{day.date()} {hour}:59:59"))
+    return out
 
 
 def _history(secid: str, q: dict) -> dict:
@@ -356,6 +374,12 @@ def respond(url: str):
         return 200, {"borders": block(["begin", "end", "interval", "board_group_id"], [
             (f"{INDEX_CANDLES_FROM} 00:00:00", f"{LAST_DAY.date()} 18:50:00", 24, 9),
             ("2011-12-01 00:00:00", f"{LAST_DAY.date()} 18:50:00", 31, 9)])}
+    m = re.fullmatch(r"/iss/engines/stock/markets/(?:shares|bonds)/boards/[^/]+/securities/([^/]+)/candleborders\.json", path)
+    if m and m.group(1) in SECURITIES:
+        end = f"{LAST_DAY.date()} 18:59:59"
+        return 200, {"borders": block(["begin", "end", "interval", "board_group_id"], [
+            (f"{ohlc(m.group(1)).index[-HOURLY_DAYS].date()} 10:00:00", end, 60, 57),
+            (f"{SECURITIES[m.group(1)]['start']} 00:00:00", end, 24, 57)])}
     m = re.fullmatch(r"/iss/engines/[^/]+/markets/[^/]+/boards/[^/]+/securities/([^/]+)\.json", path)
     if m and m.group(1) in SECURITIES:
         return 200, _snapshot(m.group(1))

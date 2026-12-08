@@ -165,7 +165,8 @@ const CANDLE_CHUNK_DAYS = 700;   // ≈ 480 торговых дней — обы
  * tradedate (первый день торгов в новых акциях), secid, before, after; ~57 строк без cursor — пагинация по
  * splits.cursor, если появится, иначе по start), при его недоступности — /statistics/engines/stock/splits/{secid}.json.
  * Сплит 1:100 — before=1, after=100. Утилита для рядов из /history (не скорректированы на сплиты); свечи ISS
- * уже скорректированы биржей — к ним не применять.
+ * уже скорректированы биржей — к ним не применять. Исключение — объём свечей: он не скорректирован
+ * (candles.js: adjustVolume).
  * @returns {Promise<{splits: {date, before, after}[], ok: boolean}>}  ok = false — оба источника недоступны
  * Результат (в том числе неудача) запоминается на сессию для каждого fetchImpl.
  */

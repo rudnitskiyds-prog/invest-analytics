@@ -26,6 +26,7 @@ import { assetBadge, IDX_SLUG, loadLogos } from "./logo.js";
 import { coverEl, loadBlog } from "./page-blog.js";
 import { rowSummary } from "./page-indices.js";
 import { miniChart } from "./minichart.js";
+import { fillChanges, loadNews, newsFeed } from "./news.js";
 import { GROUPS, loadRows } from "../lib/indices-catalog.js";
 import { classShares } from "../lib/strategies.js";
 import { go, href, symbolHref } from "./router.js";
@@ -296,7 +297,20 @@ export function onShow() {
   if (!pricesShown) showPrices();
   if (!idxShown) showIndices();
   if (!blogShown) showBlog();
+  showNews();
   for (const upd of Object.values(rails)) upd();
+}
+
+/** До 5 новостей: сначала важные, внутри групп — свежие. Нет файла или новостей — блок скрыт. */
+async function showNews() {
+  const all = await loadNews().catch((e) => { console.warn(e); return []; });
+  // важные — впереди только двое суток: дивиденды хранятся 90 дней и иначе вытеснили бы свежее
+  const rank = (x) => (x.important && Date.now() - Date.parse(x.time) < 48 * 3600_000 ? 1 : 0);
+  const top = [...all].sort((a, b) => rank(b) - rank(a)).slice(0, 5);
+  const feed = newsFeed(top);   // на главной все плашки одинаковые
+  $("#home-news").hidden = !top.length;
+  $("#home-news-list").replaceChildren(feed);
+  fillChanges(feed);
 }
 
 /** Фото героя качается только при первом показе главной (на других маршрутах разметка без src). */

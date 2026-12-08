@@ -7,6 +7,7 @@ import { DATA_BASE } from "./config.js";
 import { $, errorNotice, h, notice, put } from "./dom.js";
 import { engine, requireEngine, UserError } from "./engine.js";
 import { fmtDateTime, fmtNum, fmtPct, fmtRub } from "./format.js";
+import { fillChanges, loadNews, newsFeed } from "./news.js";
 import { KIND_LABELS, setClassLabels, skel, today, warningsNotice, whenIn } from "./my-common.js";
 import { store } from "./portfolio-store.js";
 import { href, parseHash, setQuery } from "./router.js";
@@ -262,7 +263,8 @@ function render(root, my, state, example, msg) {
   const pane = h("div", { class: "my-pane", id: "my-pane", role: "tabpanel", tabindex: "0", "aria-labelledby": `my-tab-${tab}` });
   const bar = tabBar(() => draw());
   const warnBox = h("div", { class: "my-warn" });
-  put(root, banner, head, example ? null : storageNote(), msg, warnBox, h("div", { class: "my-tabs-wrap" }, bar, pane),
+  const newsBox = h("section", { class: "card my-news", "aria-label": "Новости по вашим бумагам", hidden: true });
+  put(root, banner, head, example ? null : storageNote(), msg, warnBox, h("div", { class: "my-tabs-wrap" }, bar, pane), newsBox,
     h("p", { class: "hint" }, "Расчёт справочный, по вашим операциям и котировкам Мосбиржи; прошлая доходность не гарантирует будущей. Не является индивидуальной инвестиционной рекомендацией."));
 
   const ctx = { state, pfs, ids, chosen, example, editable: !example, A: null, book: null, market: null, today: today(), redraw: draw, say, goTab, my, isLive: () => my === token };
@@ -294,6 +296,7 @@ function render(root, my, state, example, msg) {
     return marketFor(A, ctx.book, key).then((market) => {
       if (my !== token) return;
       ctx.market = market;
+      if (tab === "overview") showNews(newsBox, ctx);
       let ov = null;
       try { ov = A.overview(ctx.book, market, ctx.today); } catch (e) { console.warn(e); }
       ctx.overview = ov;
@@ -315,6 +318,21 @@ function render(root, my, state, example, msg) {
     meta.textContent = metaText(chosen, null);
     if (tab !== "manage") fail(e);
   });
+}
+
+/** До 5 новостей по бумагам из открытых позиций; нет новостей или ошибка — блок остаётся скрытым. */
+async function showNews(box, ctx) {
+  try {
+    const held = new Set(ctx.A.holdings(ctx.book, ctx.market, ctx.today).map((r) => r.secid).filter(Boolean));
+    const list = (await loadNews()).filter((x) => x.tickers.some((t) => held.has(t))).slice(0, 5);
+    if (!list.length || !ctx.isLive()) return;
+    const feed = newsFeed(list, { level: "h4" });
+    put(box, h("h3", { class: "card-title" }, "Новости по вашим бумагам"), feed);
+    box.hidden = false;
+    fillChanges(feed);
+  } catch (e) {
+    console.warn(e);
+  }
 }
 
 function metaText(chosen, ov) {
