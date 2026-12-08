@@ -76,7 +76,8 @@ function portfoliosCard(ctx, pfs) {
       ctx.say("ok", `Портфель «${p.name}» удалён.`);
       ctx.redraw();
     };
-    return h("tr", {}, h("td", {}, nm), h("td", {}, kd), h("td", {}, bm), h("td", { class: "num" }, gi), h("td", { class: "num" }, gr),
+    const td = (label, node, cls) => h("td", { "data-label": label, class: cls }, node);   // data-label — подпись поля на телефоне
+    return h("tr", {}, td("Название", nm), td("Тип", kd), td("Бенчмарк", bm), td("Цель дохода, ₽/мес", gi, "num"), td("Цель доходности, % год.", gr, "num"),
       h("td", { class: "my-actions" }, h("button", { type: "button", class: "btn btn-sm btn-primary", onclick: save }, "Сохранить"),
         h("button", { type: "button", class: "btn btn-sm", "aria-label": `Удалить портфель «${p.name}»`, onclick: del }, pfs.length === 1 ? "Удалить портфель" : "Удалить")));
   });

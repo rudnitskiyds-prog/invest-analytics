@@ -4,7 +4,7 @@
 import { fact, registerFacts } from "./assistant.js";
 import { baseOptions, distinctColors, renderChart, themeColors } from "./charts.js";
 import { $, downloadBlob, errorNotice, h, notice, put, tableWrap } from "./dom.js";
-import { engine, requireEngine, UserError } from "./engine.js";
+import { engine, loadEngine, requireEngine, UserError } from "./engine.js";
 import { fmtDate, fmtNum, fmtPct, fmtRub, parseNum } from "./format.js";
 import { focusMsg, missingText, portfolioSelect, selectedId, selectionInfo, storageNote, valuate } from "./page-myportfolio.js";
 import { store } from "./portfolio-store.js";
@@ -40,6 +40,8 @@ const say = (kind, text) => { flash = { kind, text }; };
 function draw() {
   const root = $("#rebalance-root");
   if (!root) return;
+  // страница STATIC: при прямом открытии показывается раньше, чем догрузились модули расчёта
+  if (!engine.rebalance && !engine.rebalanceError && !engine.error) { loadEngine().then(draw); return; }
   const my = ++token;
   facts = [];
   const msg = flash && notice(flash.kind, flash.text);
@@ -61,7 +63,7 @@ function draw() {
   const held = [...new Set(tx.map((t) => t.secid).filter(Boolean))].sort();
   if (editPid !== pid || !editRows) {
     editPid = pid;
-    const tgt = Object.keys(pf.target).length ? pf.target : engine.rebalance.equalTarget(held);
+    const tgt = Object.keys(pf.target).length ? pf.target : engine.rebalance?.equalTarget(held) ?? {};
     editRows = Object.entries(tgt).map(([k, v]) => [k, fmtNum(v * 100, 2).replace(/\s/g, "").replace(/,?0+$/, "")]);
   }
   const rest = h("div", { class: "rb-rest" });

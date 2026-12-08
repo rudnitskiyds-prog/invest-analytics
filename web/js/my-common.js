@@ -216,7 +216,10 @@ export function donut(canvas, items, { center = null } = {}) {
         ctx.save();
         ctx.textAlign = "center";
         ctx.fillStyle = t.text;
-        ctx.font = `700 ${a.right - a.left < 150 ? 11 : 15}px Montserrat, system-ui, sans-serif`;
+        const room = Math.min(a.right - a.left, a.bottom - a.top) * 0.68 - 10;   // внутренний диаметр кольца (cutout 68 %)
+        let px = 15;
+        do ctx.font = `700 ${px}px Montserrat, system-ui, sans-serif`;
+        while (ctx.measureText(center[0]).width > room && --px > 9);
         ctx.fillText(center[0], (a.left + a.right) / 2, (a.top + a.bottom) / 2 - 2);
         ctx.fillStyle = t.muted;
         ctx.font = "500 12px Montserrat, system-ui, sans-serif";

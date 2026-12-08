@@ -1,0 +1,46 @@
+/* Телефон: ровные ряды вместо переносов и обрезанных краёв. Подключается последним. */
+@media (max-width: 600px) {
+  /* переключатели: отдельные плашки вместо овала, ломающегося на строки (сетка периодов портфеля уже ровная) */
+  .seg:not(.my-seg-periods) { display: flex; gap: 4px; border: 0; border-radius: 0; overflow: visible; }
+  .seg:not(.my-seg-periods) .seg-btn { flex: 1 1 auto; min-width: 0; padding-left: 7px; padding-right: 7px; border: 1px solid var(--border-strong); border-radius: 999px; }
+
+  /* вкладки разделов: сетка одинаковых плашек, всё видно без прокрутки */
+  .scr-tabs:not([hidden]), .my-tabs:not([hidden]), .tool-nav:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; overflow: visible; border-bottom: 0; }
+  .scr-tabs:not([hidden]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .scr-tabs .scr-tab, .my-tabs .my-tab, .tool-nav a { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 44px; margin: 0; padding: 6px 8px; white-space: normal; text-align: center; line-height: 1.25; font-size: 13px; border: 1px solid var(--border-strong); border-radius: 14px; }
+  .scr-tabs .scr-tab[aria-current="page"], .my-tabs .my-tab[aria-selected="true"] { background: var(--brand-fill); color: var(--on-brand); border-color: var(--brand); }
+
+  /* бэктест: длинные подписи состава переносятся, а не режутся краем карточки */
+  #bt-strategies .check-body { min-width: 0; }
+  #bt-strategies .comp-item { white-space: normal; }
+
+  /* главная: десять меток экранов не оставляют места адресу в шапке окна */
+  .home .wbar .u { visibility: hidden; }
+  .home .hs-b { width: 12px; }
+
+  .hero-actions { gap: 8px; }
+  .ai-fab { padding: 8px 12px; font-size: 13px; right: 10px; bottom: 10px; }   /* плавающая кнопка меньше закрывает содержимое */
+
+  /* методика: длинные формулы помещаются в карточку */
+  .formula math { font-size: .85em; }
+
+  /* управление портфелем: каждая строка таблицы — столбик полей с подписями */
+  .my-details > summary { flex-wrap: wrap; }
+  .my-edit thead { display: none; }
+  .my-edit, .my-edit tbody, .my-edit tr, .my-edit td { display: block; width: 100%; }
+  .my-edit td { padding: 4px 0; border: 0; text-align: left; }
+  .my-edit td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+  .my-edit td :is(input, select) { width: 100%; max-width: none; }
+  .my-edit td.num, .my-edit td.num input { text-align: left; }
+  .my-edit .my-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+
+  /* ребалансировка: поля целевых долей сжимаются под экран, кнопка «Убрать» не уезжает */
+  #rebalance-root .rb-edit input { width: 100%; min-width: 0; }
+  #rebalance-root .rb-edit :is(th, td) { padding-left: 2px; padding-right: 2px; }
+}
+
+/* самые узкие экраны: семь периодов графика остаются в одну строку */
+@media (max-width: 360px) {
+  .seg:not(.my-seg-periods) { gap: 3px; }
+  .seg:not(.my-seg-periods) .seg-btn { padding-left: 4px; padding-right: 4px; }
+}
