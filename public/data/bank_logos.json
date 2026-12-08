@@ -100,6 +100,11 @@
    "file": "img/banks/bank-mfk.svg",
    "fetched": "2026-11-30T18:26:25+00:00"
   },
+  "bank-perm": {
+   "src": "https://assets.finuslugi.ru/mp-assets/images/bank/logo-brandmark-bank-045773756.svg",
+   "file": "img/banks/bank-perm.svg",
+   "fetched": "2026-12-08T14:35:56+00:00"
+  },
   "bank-psb": {
    "src": "https://s91588.cdn.ngenix.net/organizations/logotypes/square/5bb4f769245bc22a520a62a5.svg",
    "file": "img/banks/bank-psb.svg",
