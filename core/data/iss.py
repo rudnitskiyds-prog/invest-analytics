@@ -58,7 +58,7 @@ def ca_verify():
 
 # --------------------------------------------------------------------- low level
 def get_json(path: str, params: Optional[dict] = None, ttl: Optional[float] = TTL_MARKET,
-             retries: int = 3) -> dict:
+             retries: int = 6) -> dict:
     """GET {ISS_BASE}{path}.json -> dict блоков {name: DataFrame-compatible dict}."""
     url = f"{ISS_BASE}{path}.json"
     params = {"iss.meta": "off", **(params or {})}
@@ -68,9 +68,10 @@ def get_json(path: str, params: Optional[dict] = None, ttl: Optional[float] = TT
         import json
         return json.loads(cached)
     last_err = None
+    # с серверов GitHub часть TCP-соединений с iss.moex.com повисает: ждём соединения недолго и пробуем чаще
     for attempt in range(retries):
         try:
-            r = _session.get(url, params=params, timeout=30, verify=ca_verify())
+            r = _session.get(url, params=params, timeout=(10, 30), verify=ca_verify())
             r.raise_for_status()
             data = r.json()
             _cache.put(k, dumps(data))

@@ -119,3 +119,18 @@ def test_host_available_5xx_and_error(monkeypatch):
         raise ConnectionError("tls")
     monkeypatch.setattr("requests.get", boom)
     assert universe.host_available("https://b.example.test/x") is False
+
+
+def test_host_available_retries_hung_connection(monkeypatch):
+    """Первая попытка повисла, вторая прошла — источник доступен."""
+    calls = []
+
+    def get(url, **kw):
+        calls.append(url)
+        if len(calls) == 1:
+            raise OSError("connect timeout")
+        return type("R", (), {"status_code": 200})()
+
+    monkeypatch.setattr(universe, "_HOST_STATE", {})
+    monkeypatch.setattr("requests.get", get)
+    assert universe.host_available("https://c.example.test/x") is True and len(calls) == 2

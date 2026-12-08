@@ -801,7 +801,7 @@ def test_load_symbol_iss_down_no_further_requests(use_iss, pub):
     s = use_iss(fail=True)
     d = sp.load_symbol("SBER")
     assert set(_desc_calls(s, "SBER")) == set(s.calls), s.calls      # только попытки справочника
-    assert len(s.calls) <= 3
+    assert len(s.calls) <= 6                                          # число повторов get_json
     assert d["errors"]["info"] == d["errors"]["ohlc"] == d["errors"]["snapshot"]
     assert len(d["dividends"]) == 5 and d["rating"]["score"] == 80.0
 

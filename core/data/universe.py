@@ -76,13 +76,16 @@ def host_available(url: str, ttl: float = 600) -> bool:
     t, ok = _HOST_STATE.get(host, (0.0, True))
     if time.time() - t < ttl:
         return ok
-    try:
-        ok = requests.get(url, timeout=6, verify=iss.ca_verify()).status_code < 500
-    except iss.ISSError as e:      # плохой путь в ISS_CA_BUNDLE / TINVEST_CA_BUNDLE
-        logging.warning("Проверка доступности %s: %s", host, e)
-        ok = False
-    except Exception:  # noqa: BLE001
-        ok = False
+    ok = False
+    for _ in range(5):             # одно повисшее соединение — ещё не «источник недоступен»
+        try:
+            ok = requests.get(url, timeout=10, verify=iss.ca_verify()).status_code < 500
+            break
+        except iss.ISSError as e:  # плохой путь в ISS_CA_BUNDLE / TINVEST_CA_BUNDLE
+            logging.warning("Проверка доступности %s: %s", host, e)
+            break
+        except Exception:  # noqa: BLE001
+            pass
     _HOST_STATE[host] = (time.time(), ok)
     return ok
 
