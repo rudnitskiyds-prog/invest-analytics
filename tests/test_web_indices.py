@@ -231,7 +231,7 @@ def test_home_indices_and_indicators_lists(live):
     more = page.locator("#home-idx a.more")
     assert more.inner_text().startswith("Все индексы") and more.get_attribute("href") == "#/screener/indices"
     assert page.evaluate("() => [document.querySelector('#home-idx').previousElementSibling.id, document.querySelector('#home-idx').nextElementSibling.id]") \
-        == ["home-strategies", "home-corr-block"]
+        == ["home-strategies", "home-news"]
     live.check_clean()
 
 
