@@ -687,3 +687,18 @@ def test_run_anthropic_has_no_pause(tmp_path, monkeypatch):
 
 def test_run_default_deadline():
     assert ne.DEADLINE_S == 240
+
+
+def test_gemini_overload_falls_back_to_next_model(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.setattr(ne.time, "sleep", lambda s: None)
+    c = Client(*[Resp(503)] * (ne.RETRIES + 1), gem_resp())
+    assert ne.edit(cluster(), "", client=c) == {**GOOD, "keep": True}
+    assert c.calls[-1][0] == ne.GEMINI_URL.format(model=ne.GEMINI_FALLBACKS[0])
+
+
+def test_gemini_all_models_overloaded_marks_api_failure(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.setattr(ne.time, "sleep", lambda s: None)
+    cl = cluster()
+    assert ne.edit(cl, "", client=Client(Resp(503))) is None and cl["_fail"] == "api"

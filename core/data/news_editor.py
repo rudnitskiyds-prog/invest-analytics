@@ -29,6 +29,7 @@ API_URL = "https://api.anthropic.com/v1/messages"
 API_VERSION = "2023-06-01"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+GEMINI_FALLBACKS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")   # на случай перегрузки основной
 GEMINI_MODEL = "gemini-3.8-flash"   # 2.5-flash отключён Google (404); имена моделей меняются — переопределяется NEWS_LLM_MODEL
 MIN_INTERVAL_S = 4          # пауза между вызовами Gemini: бесплатный тариф — единицы запросов в минуту
 TIMEOUT = 30
@@ -405,9 +406,17 @@ def edit(cluster: dict, context: str, *, client=requests, api_key: str | None = 
         cluster["_fail"] = "api"
         return None
     default = GEMINI_MODEL if kind == "gemini" else DEFAULT_MODEL
+    models = [model or os.environ.get("NEWS_LLM_MODEL") or default]
+    if kind == "gemini":
+        models += [m for m in GEMINI_FALLBACKS if m not in models]
     try:
-        raw = _call(client, key, model or os.environ.get("NEWS_LLM_MODEL") or default, SYSTEM,
-                    _prompt(cluster, context), kind)
+        for i, name in enumerate(models):   # перегрузка (503), лимит или снятая с поддержки модель (404) — пробуем следующую
+            try:
+                raw = _call(client, key, name, SYSTEM, _prompt(cluster, context), kind)
+                break
+            except RuntimeError as e:
+                if i == len(models) - 1 or not str(e).startswith(("HTTP 503", "HTTP 429", "HTTP 404")):
+                    raise
         m = re.search(r"\{.*\}", raw, re.S)
         return validate(json.loads(m.group(0)) if m else None, _sources(cluster, context), cluster["tickers"])
     except (RuntimeError, ValueError, AttributeError, KeyError, TypeError) as e:   # JSONDecodeError — ValueError
