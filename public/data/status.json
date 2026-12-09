@@ -1,58 +1,58 @@
 {
  "cbr_gold": {
   "ok": true,
-  "rows": 4683,
-  "last": "2026-12-08",
-  "checked": "2026-12-08T14:15:32+00:00"
+  "rows": 4684,
+  "last": "2026-12-09",
+  "checked": "2026-12-09T15:17:42+00:00"
  },
  "ruonia_rate": {
   "ok": true,
-  "rows": 4167,
-  "last": "2026-12-07",
-  "checked": "2026-12-08T14:15:32+00:00"
+  "rows": 4168,
+  "last": "2026-12-08",
+  "checked": "2026-12-09T15:17:42+00:00"
  },
  "ruonia_index": {
   "ok": true,
-  "rows": 4167,
-  "last": "2026-12-07",
-  "checked": "2026-12-08T14:15:32+00:00"
+  "rows": 4168,
+  "last": "2026-12-08",
+  "checked": "2026-12-09T15:17:42+00:00"
  },
  "key_rate": {
   "ok": true,
-  "rows": 3317,
-  "last": "2026-12-08",
-  "checked": "2026-12-08T14:15:33+00:00"
+  "rows": 3318,
+  "last": "2026-12-09",
+  "checked": "2026-12-09T15:17:43+00:00"
  },
  "tinvest_shares": {
   "ok": true,
   "rows": 254,
-  "last": "2026-12-08",
-  "checked": "2026-12-08T14:15:56+00:00"
+  "last": "2026-12-09",
+  "checked": "2026-12-09T15:18:48+00:00"
  },
  "tinvest_etfs": {
   "ok": true,
   "rows": 63,
-  "last": "2026-12-08",
-  "checked": "2026-12-08T14:15:57+00:00"
+  "last": "2026-12-09",
+  "checked": "2026-12-09T15:18:48+00:00"
  },
  "dividends": {
   "ok": true,
   "rows": 207,
-  "last": "2026-12-08",
-  "checked": "2026-12-08T14:18:16+00:00"
+  "last": "2026-12-09",
+  "checked": "2026-12-09T15:20:55+00:00"
  },
  "fundamentals": {
   "ok": true,
-  "rows": 252,
-  "last": "2026-12-08",
-  "checked": "2026-12-08T14:18:21+00:00"
+  "rows": 251,
+  "last": "2026-12-09",
+  "checked": "2026-12-09T15:20:56+00:00"
  },
  "rusetfs_funds": {
   "ok": true,
   "rows": 214,
-  "last": "2026-12-08",
+  "last": "2026-12-09",
   "with_commission": 214,
-  "checked": "2026-12-08T14:15:50+00:00"
+  "checked": "2026-12-09T15:18:45+00:00"
  },
  "symbol_stats": {
   "ok": true,
@@ -63,75 +63,75 @@
   "short_history": 233,
   "failed": 0,
   "total_return": true,
-  "checked": "2026-12-08T14:21:08+00:00"
+  "checked": "2026-12-09T15:23:59+00:00"
  },
  "risk_free": {
   "ok": true,
-  "rows": 5974,
-  "last": "2026-12-07",
-  "checked": "2026-12-08T14:15:48+00:00"
+  "rows": 5975,
+  "last": "2026-12-08",
+  "checked": "2026-12-09T15:18:43+00:00"
  },
  "portfolios": {
   "ok": true,
   "rows": 18,
-  "last": "2026-12-07",
+  "last": "2026-12-08",
   "skipped": 0,
   "stale": 0,
-  "checked": "2026-12-08T14:23:50+00:00"
+  "checked": "2026-12-09T15:27:18+00:00"
  },
  "screener_bonds": {
   "ok": true,
-  "rows": 2687,
-  "last": "2026-12-08",
+  "rows": 2688,
+  "last": "2026-12-09",
   "TQOB": 60,
-  "TQCB": 2627,
-  "checked": "2026-12-08T14:23:53+00:00"
+  "TQCB": 2628,
+  "checked": "2026-12-09T15:27:21+00:00"
  },
  "tinvest_bonds": {
   "ok": true,
-  "rows": 1610,
-  "last": "2026-12-08",
-  "checked": "2026-12-08T14:23:59+00:00"
+  "rows": 1612,
+  "last": "2026-12-09",
+  "checked": "2026-12-09T15:27:23+00:00"
  },
  "indices": {
   "ok": true,
   "rows": 14,
-  "last": "2026-12-08",
+  "last": "2026-12-09",
   "skipped": 0,
   "skipped_keys": {},
-  "checked": "2026-12-08T14:25:55+00:00"
+  "checked": "2026-12-09T15:30:05+00:00"
  },
  "uk_logos": {
   "ok": true,
   "rows": 27,
-  "last": "2026-12-08",
+  "last": "2026-12-09",
   "with_logo": 10,
-  "bonds_issuer": 262,
-  "checked": "2026-12-08T14:23:59+00:00"
+  "bonds_issuer": 263,
+  "checked": "2026-12-09T15:27:24+00:00"
  },
  "macro": {
   "ok": true,
   "rows": 8,
-  "last": "2026-12-08",
+  "last": "2026-12-09",
   "stale": [],
   "errors": {},
-  "checked": "2026-12-08T14:15:51+00:00"
+  "checked": "2026-12-09T15:18:46+00:00"
  },
  "deposits": {
   "ok": true,
-  "rows": 2794,
-  "last": "2026-12-08",
-  "sravni": 951,
-  "banki": 2428,
-  "finuslugi": 137,
+  "rows": 2795,
+  "last": "2026-12-09",
+  "sravni": 956,
+  "banki": 2427,
+  "finuslugi": 136,
   "logos": {
-   "downloaded": 1,
-   "cached": 126,
+   "downloaded": 0,
+   "cached": 127,
    "failed": 6,
    "skipped_budget": 0,
    "with_logo": 127
   },
   "failed": [],
-  "checked": "2026-12-08T14:36:04+00:00"
+  "checked": "2026-12-09T15:50:48+00:00"
  }
 }
