@@ -221,6 +221,9 @@ jobs:
         # варианта; свежий поток сайт получает из live/news.json (news.yml). Сбой не трогает прежний файл
         if: success() || failure()
         timeout-minutes: 5
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # пусто — запасной режим без модели
+          NEWS_LLM_MODEL: ${{ vars.NEWS_LLM_MODEL }}
         run: python -m scripts.collect_news
 
       - name: Сохранить изменения

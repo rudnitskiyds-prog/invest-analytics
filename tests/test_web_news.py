@@ -1,9 +1,11 @@
 """Новости на сайте (web/CONTRACT.md, «Новости»). news.json подменяется (Session.news), сети нет."""
 from __future__ import annotations
 
+import pytest
+
 from tests.test_web_my import _fill_portfolio, _add_tx, _tab, D_BUY, LQDT_QTY, LQDT_PRICE
 from tests import iss_fake
-from tests.test_web_smoke import (IDLE, TIMEOUT, _hover, _open_symbol, _price, _wait_price, browser, demo, live,  # noqa: F401
+from tests.test_web_smoke import (IDLE, Session, TIMEOUT, _hover, _open_symbol, _price, _wait_price, browser, demo, live,  # noqa: F401
                                   news_item, server)
 
 XSS = '<img src=x onerror="window.__xss=1">Заголовок с разметкой'
@@ -25,11 +27,12 @@ def test_news_page_tabs_more_source_and_safety(demo):
     titles = _titles(page, "#news-root")
     assert len(titles) == 13 and titles[0] == XSS, "крупная первая и ещё 12; разметка — текстом"
     assert page.locator("#news-root .news-lead").count() == 1
-    assert all("MarketTwits" in t for t in page.locator("#news-root .news-meta").all_inner_texts())
+    # контракт «Новости»: название канала-агрегатора не показывается нигде (раньше мета содержала «MarketTwits»)
+    assert not any("MarketTwits" in t for t in page.locator("#news-root .news-meta").all_inner_texts())
     page.locator(".news-more").click()
     assert len(_titles(page, "#news-root")) == 25
     page.locator(".news-more").click()
-    assert len(_titles(page, "#news-root")) == 30 and page.locator(".news-more").is_hidden()
+    assert len(_titles(page, "#news-root")) == 31 and page.locator(".news-more").is_hidden()  # запись с javascript: теперь показывается без ссылки
     assert page.evaluate("() => window.__xss") is None
     assert page.locator("#news-root a[href^='javascript']").count() == 0
     assert page.locator("#news-root img[src='x']").count() == 0
@@ -124,3 +127,121 @@ def test_portfolio_news_only_open_positions(live):
     _tab(page, "assets")
     assert page.locator(".my-news").is_hidden()
     live.check_clean()
+
+
+# ---------------------------------------------------------------- отредактированные записи (CONTRACT.md, «Новости»)
+
+WHY = "Это может быть связано с ростом прибыли банка."
+LONG = "Совет директоров обсудил дивиденды и планы на следующий год. " * 12
+
+
+def edited(id_, title, hours=1, **kw):
+    return news_item(id_, title, hours, **{"edited": True, "merged": 1, "url": None, "source": None,
+                                           "text": "Первый абзац.\nВторой абзац.", "why": WHY, **kw})
+
+
+def test_edited_card_title_paragraphs_why_no_channel(demo):
+    demo.news = [edited("e1", "Сбербанк рекомендовал дивиденды", origin_url="https://example.org/src", tickers=["SBER"])]
+    demo.goto("?demo=1", "#/news")
+    page = demo.page
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    item = page.locator("#news-root .news-item")
+    assert item.locator(".news-title").inner_text() == "Сбербанк рекомендовал дивиденды"
+    assert item.locator(".news-title a").count() == 0, "заголовок без ссылки"
+    assert item.locator(".news-body").inner_text() == "Первый абзац.\nВторой абзац."
+    why = item.locator(".news-why")
+    assert why.locator(".news-why-label").inner_text() == "Что за этим может стоять"
+    assert why.locator(".news-why-text").inner_text() == WHY
+    assert "не инвестиционная рекомендация" in why.locator(".news-why-note").inner_text()
+    assert page.locator("#news-root a[href*='t.me']").count() == 0
+    assert item.locator(".news-meta a").get_attribute("href") == "https://example.org/src"
+    assert "MarketTwits" not in page.locator("#panel-news").inner_text()
+    demo.check_clean()
+
+
+def test_edited_without_why_has_no_block(demo):
+    demo.news = [{**edited("e1", "Заголовок"), "why": None, "text": ""}]
+    demo.goto("?demo=1", "#/news")
+    demo.page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert demo.page.locator(".news-why, .news-body").count() == 0
+    demo.check_clean()
+
+
+def test_old_entry_works_but_channel_name_hidden(demo):
+    demo.news = [news_item("old", "Первая строка поста\nВторая строка поста", 1, tickers=["SBER"])]   # source MarketTwits, url t.me
+    demo.goto("?demo=1", "#/news")
+    page = demo.page
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert page.locator("#news-root .news-title").inner_text() == "Первая строка поста"
+    assert page.locator("#news-root .news-title a").get_attribute("href") == "https://t.me/markettwits/old"
+    assert page.locator("#news-root .news-body").inner_text() == "Вторая строка поста"
+    assert page.locator(".news-why").count() == 0
+    assert "MarketTwits" not in page.locator("#panel-news").inner_text()
+    demo.goto("?demo=1", "#/")
+    page.wait_for_selector("#home-news .news-item", timeout=TIMEOUT)
+    assert "MarketTwits" not in page.locator("body").inner_text()
+    demo.check_clean()
+
+
+def test_other_source_still_shown(demo):
+    demo.news = [news_item("c", "Решение по ставке", 1, source="Банк России", url="https://cbr.ru/x")]
+    demo.goto("?demo=1", "#/news")
+    demo.page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert "Банк России" in demo.page.locator("#news-root .news-meta").inner_text()
+
+
+def test_home_clamps_text_and_hides_why(demo):
+    demo.news = [{**edited("e1", "Длинный заголовок " * 20), "text": LONG}]
+    demo.goto("?demo=1")
+    page = demo.page
+    page.wait_for_selector("#home-news .news-item", timeout=TIMEOUT)
+    assert page.locator("#home-news .news-why").count() == 0 and page.locator("#home-news .news-lead").count() == 0
+    clamp = page.evaluate("""() => {
+        const b = document.querySelector('#home-news .news-body'), t = document.querySelector('#home-news .news-title');
+        const lh = (e) => parseFloat(getComputedStyle(e).lineHeight);
+        return {body: [b.clientHeight / lh(b), b.scrollHeight > b.clientHeight + 1, getComputedStyle(b).webkitLineClamp],
+                title: [t.clientHeight / lh(t), t.scrollHeight > t.clientHeight + 1]};}""")
+    assert clamp["body"][2] == "3" and round(clamp["body"][0]) <= 3 and clamp["body"][1], "текст урезан до 3 строк"
+    assert round(clamp["title"][0]) <= 3 and clamp["title"][1]
+    page.goto(f"{demo.server}/web/?demo=1#/news")
+    page.wait_for_selector("#news-root .news-why", timeout=TIMEOUT)
+    assert page.locator("#news-root .news-why").is_visible(), "в разделе пояснение показано полностью"
+    demo.check_clean()
+
+
+def test_edited_xss_is_text(demo):
+    demo.news = [edited("x", XSS, text=XSS, why=XSS)]
+    demo.goto("?demo=1", "#/news")
+    page = demo.page
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert page.locator(".news-why-text").inner_text() == XSS and page.locator(".news-body").inner_text() == XSS
+    assert page.evaluate("() => window.__xss") is None and page.locator("#news-root img[src='x']").count() == 0
+    demo.check_clean()
+
+
+@pytest.mark.parametrize("width", [360, 320])
+def test_long_word_no_horizontal_scroll(browser, server, width):
+    word = "Сверхдлинноеслово" * 12
+    s = Session(browser, server, live=False, width=width)
+    try:
+        s.news = [edited("w", word, text=word, why=word, origin_url="https://example.org/" + "a" * 200)]
+        for hash_, root in (("#/news", "#news-root"), ("#/", "#home-news")):
+            s.goto("?demo=1", hash_)
+            s.page.wait_for_selector(f"{root} .news-item", timeout=TIMEOUT)
+            over = s.page.evaluate("() => document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            assert over <= 0, f"{hash_}: горизонтальная прокрутка на {width}px (+{over}px)"
+        s.check_clean()
+    finally:
+        s.close()
+
+
+def test_entries_without_url_and_not_edited_are_shown(demo):
+    demo.news = [news_item("n1", "Запись без ссылки", 1, url=None, source=None, edited=False),
+                 news_item("n2", "Запись с опасной ссылкой", 2, url="javascript:window.__xss=1", source=None, edited=False)]
+    demo.goto("?demo=1", "#/news")
+    page = demo.page
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert page.locator("#news-root .news-title").all_inner_texts() == ["Запись без ссылки", "Запись с опасной ссылкой"]
+    assert page.locator("#news-root .news-title a").count() == 0 and page.locator("#news-root a[href^='javascript']").count() == 0
+    assert page.evaluate("() => window.__xss") is None
+    demo.check_clean()

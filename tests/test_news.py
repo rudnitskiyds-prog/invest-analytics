@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from core.data import news
+from core.data import news, news_editor
 from scripts import collect_news
 
 NOW = dt.datetime(2026, 3, 10, 12, 0, tzinfo=dt.timezone.utc)
@@ -21,6 +21,10 @@ D = news.build_dictionary(SHARES)
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
     monkeypatch.setattr(news.requests, "get", lambda *a, **k: pytest.fail("запрос в сеть"))
+    # ключ из окружения разработчика не должен уйти в сеть; тесты с моделью задают ключ и подмену сами
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(news_editor.requests, "post", lambda *a, **k: pytest.fail("запрос к модели"))
+    monkeypatch.setattr(news_editor.time, "sleep", lambda s: None)
 
 
 @pytest.mark.parametrize("text,title", [
@@ -238,3 +242,98 @@ def test_merge_keeps_company_news_longer():
     items = [{"id": "a", "time": old, "title": "про бумагу", "tickers": ["SBER"]},
              {"id": "b", "time": old, "title": "общая новость", "tickers": []}]
     assert [i["id"] for i in news.merge([], items, now=now)] == ["a"]
+
+
+# ---------------------------------------------------------------- collect_news: редактор
+
+def _mt(i, raw, hours=1):
+    return {**_fresh(f"mt-{i}", raw), "url": f"https://t.me/markettwits/{i}", "source": "MarketTwits",
+            "_raw": raw, "_links": [], "tickers": [], "topic": "market", "photo": "market", "important": False,
+            "origin_url": None}
+
+
+def _read(out):
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_collect_fallback_summary_and_channel_hidden(monkeypatch, tmp_path, capsys):
+    old = {**_fresh("mt-0", "прежняя запись канала"), "source": "MarketTwits", "url": "https://t.me/markettwits/0"}
+    cbr = {**_fresh("cbr-1", "О ключевой ставке"), "source": "Банк России", "url": "https://cbr.ru/x"}
+    mt = [_mt(1, "ЦБ сохранил ключевую ставку на уровне 21%"), _mt(2, "Промокод на скидку в банке"),
+          _mt(3, "⬇️🇷🇺#IMOEX = -0.3%")]
+    code, out = _run(monkeypatch, tmp_path, lambda *a: mt, lambda: [cbr], json.dumps({"items": [old]}))
+    assert code == 0
+    items = {i["id"]: i for i in _read(out)["items"]}
+    assert set(items) == {"mt-0", "mt-1", "cbr-1"}, "реклама и голое движение отсеяны"
+    assert (items["mt-0"]["source"], items["mt-0"]["url"]) == (None, None), "у старых записей канала источник обнулён"
+    assert (items["mt-1"]["source"], items["mt-1"]["url"], items["mt-1"]["edited"]) == (None, None, False)
+    assert (items["cbr-1"]["source"], items["cbr-1"]["url"]) == ("Банк России", "https://cbr.ru/x")
+    assert "_raw" not in out.read_text(encoding="utf-8") and "_links" not in out.read_text(encoding="utf-8")
+    text = capsys.readouterr().out
+    assert "Редактор (запасной режим)" in text and "получено 4" in text and "отсеяно фильтром 2" in text
+    assert "реклама 1" in text and "голое движение 1" in text and "склеено постов 0" in text
+
+
+def test_collect_no_llm_flag_ignores_key(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-secret")      # post() подменён на pytest.fail
+    monkeypatch.setattr(news, "fetch_markettwits", lambda *a: [_mt(1, "ЦБ сохранил ключевую ставку на уровне 21%")])
+    monkeypatch.setattr(news, "fetch_cbr", lambda: [])
+    out = tmp_path / "news.json"
+    assert collect_news.main(["--out", str(out), "--no-llm"]) == 0
+    assert _read(out)["items"][0]["edited"] is False and _read(out)["seen"] == {}
+    captured = capsys.readouterr()
+    assert "запасной режим" in captured.out and "sk-test-secret" not in captured.out + captured.err
+
+
+def test_collect_with_key_uses_model_and_never_prints_key(monkeypatch, tmp_path, capsys):
+    sent = []
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            obj = {"keep": True, "title": "ЦБ сохранил ключевую ставку", "text": "Ставка осталась на уровне 21 %.",
+                   "why": "", "tickers": [], "topic": "rate"}
+            return {"content": [{"type": "text", "text": json.dumps(obj, ensure_ascii=False)}]}
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-secret")
+    monkeypatch.setattr(news_editor.requests, "post", lambda url, **k: sent.append((url, k["headers"]["x-api-key"])) or R())
+    code, out = _run(monkeypatch, tmp_path, lambda *a: [_mt(1, "ЦБ сохранил ключевую ставку на уровне 21 %")], lambda: [])
+    assert code == 0 and sent == [(news_editor.API_URL, "sk-test-secret")]
+    rec = _read(out)["items"][0]
+    assert (rec["edited"], rec["title"], rec["source"], rec["url"]) == (True, "ЦБ сохранил ключевую ставку", None, None)
+    assert _read(out)["seen"] == {"mt-1": "kept"}
+    captured = capsys.readouterr()
+    assert "Редактор (модель)" in captured.out and "отредактировано 1" in captured.out
+    assert "sk-test-secret" not in captured.out + captured.err and "sk-test-secret" not in out.read_text(encoding="utf-8")
+
+
+def test_collect_model_failure_defers_and_warns(monkeypatch, tmp_path, capsys):
+    class R:
+        status_code = 500
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setattr(news_editor.requests, "post", lambda *a, **k: R())
+    code, out = _run(monkeypatch, tmp_path, lambda *a: [_mt(1, "ЦБ сохранил ключевую ставку на уровне 21 %")], lambda: [])
+    assert code == 0 and _read(out)["items"] == []
+    assert "::warning::Редактор: отложено до следующего запуска 1" in capsys.readouterr().out
+
+
+def test_collect_both_fail_does_not_touch_seen_or_call_model(monkeypatch, tmp_path):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    code, out = _run(monkeypatch, tmp_path, _boom, _boom, '{"items": [], "seen": {"a": "kept"}}')
+    assert code == 1 and out.read_text(encoding="utf-8") == '{"items": [], "seen": {"a": "kept"}}'
+
+
+def test_telegram_item_exposes_raw_and_links_for_editor():
+    post = {"id": 7, "time": NOW, "text": "#SBER Сбербанк рекомендовал дивиденды", "links": ["https://e-disclosure.ru/x"]}
+    item = news.telegram_item(post, D)
+    assert item["_raw"] == post["text"] and item["_links"] == post["links"] and item["id"] == "mt-7"
+
+
+@pytest.mark.parametrize("url, ad", [
+    ("https://v.sber.ru/pay?utm_source=tg&erid=2W5", True), ("https://a.ru/x?a=1&amp;utm_medium=x", False), ("https://a.ru/x?a=1&amp;erid=2V", True),
+    ("https://a.ru/x?erid=2V", True), ("https://t.me/+abc", True), ("https://www.moex.com/n106802", False),
+    ("https://ratings.ru/ratings/press-releases/TMK-RA-091226/", False)])
+def test_ad_link(url, ad):
+    assert bool(news._AD_LINK.search(url)) is ad
