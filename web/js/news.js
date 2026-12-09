@@ -33,7 +33,7 @@ export function cleanItems(items) {
   return (Array.isArray(items) ? items : [])
     .filter((x) => x && typeof x.title === "string" && x.title && Number.isFinite(Date.parse(x.time)))
     .map((x) => ({ ...x, url: safeUrl(x.url), origin_url: safeUrl(x.origin_url),
-      text: typeof x.text === "string" ? x.text : "", why: typeof x.why === "string" && x.why ? x.why : null,
+      text: typeof x.text === "string" ? x.text : "",
       tickers: (Array.isArray(x.tickers) ? x.tickers : []).filter((t) => /^[A-Z0-9-]{1,16}$/.test(t)) }))
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
 }
@@ -85,16 +85,12 @@ function card(item, lead, level, clamp) {
   // не отредактированная запись: пост целиком — первый абзац заголовок, остальные текстом
   const [head, ...rest] = edited ? [item.title, ...(item.text ? [item.text] : [])] : item.title.split("\n");
   const body = rest.join("\n");
-  const src = edited || item.source === "MarketTwits" ? null : item.source || "источник не указан";
+  const src = edited || item.source === "MarketTwits" ? null : item.source;
   return h("li", { class: `news-item${lead ? " news-lead" : ""}${clamp ? " news-clamp" : ""}` },
     photo(item),
     h("div", { class: "news-text" },
       h(level, { class: "news-title" }, item.url && !edited ? ext(item.url, head) : head),
       body ? h("p", { class: "news-body" }, body) : null,
-      item.why && !clamp ? h("div", { class: "news-why" },
-        h("p", { class: "news-why-label" }, "Что за этим может стоять"),
-        h("p", { class: "news-why-text" }, item.why),
-        h("p", { class: "news-why-note" }, "Пояснение подготовлено автоматически, это не инвестиционная рекомендация")) : null,
       h("p", { class: "news-meta" },
         h("time", { datetime: item.time }, `${MSK.format(new Date(item.time))} МСК`),
         src ? ` · ${src}` : null,
@@ -103,7 +99,7 @@ function card(item, lead, level, clamp) {
         h("a", { class: "news-chip", href: symbolHref(t), "data-ticker": t }, h("b", {}, t), h("span")))) : null));
 }
 
-/** Список карточек; lead — первую крупно; clamp — компактно (текст в 3 строки, без пояснения). */
+/** Список карточек; lead — первую крупно; clamp — компактно (текст в 3 строки). */
 export const newsFeed = (items, { lead = false, level = "h3", clamp = false } = {}) =>
   h("ul", { class: "news-feed" }, items.map((x, i) => card(x, lead && i === 0, level, clamp)));
 

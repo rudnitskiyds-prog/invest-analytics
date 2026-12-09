@@ -177,12 +177,21 @@ def val(**kw):
     return ne.validate({**GOOD, **kw}, SRC, ["SBER"])
 
 
+OUT = {**GOOD, "keep": True, "why": None}   # why не возвращается моделью и не публикуется
+
+
 def test_validate_ok():
-    assert val() == {**GOOD, "keep": True}
+    assert val() == OUT
 
 
-def test_validate_empty_why_becomes_none_and_numbers_normalized():
-    assert val(why="")["why"] is None
+def test_validate_ignores_why():
+    # why от модели игнорируется: любое содержимое (число вне источников, без знака, не строка) не влияет и не попадает в запись
+    for why in ("", "Это связано с ростом прибыли на 17 процентов", "x" * 5000, 5, None):
+        assert val(why=why) == OUT
+    assert not hasattr(ne, "WHY_MAX")
+
+
+def test_validate_numbers_normalized():
     assert val(text="Выплата составит 33.30 рубля на акцию.")["text"].startswith("Выплата")   # 33.30 == 33,3
 
 
@@ -199,7 +208,6 @@ def test_validate_not_object(obj):
 @pytest.mark.parametrize("kw", [
     {"text": "Дивиденды составят 35 рублей на акцию."},                      # выдуманное число
     {"title": "Сбербанк выплатит 40 рублей"},
-    {"why": "Это может быть связано с ростом прибыли на 17 процентов."},     # число в why вне источников
     {"tickers": ["GAZP"]},
     {"tickers": "SBER"},
     {"topic": "crypto"},
@@ -220,7 +228,6 @@ def test_validate_not_object(obj):
     {"text": ""},
     {"title": "Я" * (ne.TITLE_MAX + 1)},
     {"text": "Дивиденды 33,3 рубля. " * 100},
-    {"why": "Это может быть связано с ростом прибыли банка"},                   # why без знака
     {"title": 5},
     {"text": "Покупайте акции Сбербанка, 33,3 рубля."},                       # призыв
 ])
@@ -229,10 +236,10 @@ def test_validate_rejects(kw):
         val(**kw)
 
 
-def test_validate_numbers_allowed_from_context_and_round_in_why():
-    out = ne.validate({**GOOD, "text": "Ставка остаётся на уровне 21 процента.", "why": "Это один из двух факторов."},
+def test_validate_numbers_allowed_from_source():
+    out = ne.validate({**GOOD, "text": "Ставка остаётся на уровне 21 процента."},
                       SRC, ["SBER"])
-    assert out["why"].startswith("Это один")
+    assert out["text"].startswith("Ставка") and out["why"] is None
 
 
 def test_validate_thousand_groups():
@@ -278,7 +285,7 @@ def ok_resp(obj=GOOD):
 def test_edit_ok_and_request_shape():
     c = Client(Resp(text="Вот ответ:\n```json\n" + json.dumps(GOOD, ensure_ascii=False) + "\n```"))
     rec = ne.edit(cluster(), "", client=c, api_key="k")
-    assert rec == {**GOOD, "keep": True}
+    assert rec == OUT
     url, kw = c.calls[0]
     assert url == ne.API_URL and kw["headers"]["x-api-key"] == "k" and kw["json"]["system"] == ne.SYSTEM
     assert kw["json"]["model"] == ne.DEFAULT_MODEL
@@ -391,7 +398,7 @@ def test_run_llm_record_and_seen(tmp_path):
     res = run([sber()], tmp=tmp_path, client=Client(ok_resp()))
     (rec,) = res["records"]
     assert (rec["id"], rec["edited"], rec["title"], rec["source"], rec["url"], rec["why"]) == (
-        "mt-1", True, GOOD["title"], None, None, GOOD["why"])
+        "mt-1", True, GOOD["title"], None, None, None)
     assert rec["members"] == ["mt-1"] and rec["merged"] == 1 and rec["topic"] == "companies"
     assert res["seen"] == {"mt-1": "kept"} and res["stats"]["edited"] == 1
     assert "_raw" not in rec and "_links" not in rec
@@ -579,11 +586,6 @@ def test_validate_number_pairs(text, ok):
             ne.validate(obj, src, ["SBER"])
 
 
-def test_validate_why_free_small_numbers_not_allowed():
-    with pytest.raises(ValueError):
-        val(why="Это может быть связано с ростом в 2 раза.")
-
-
 def test_validate_buy_advice_in_text_rejected_even_with_known_numbers():
     with pytest.raises(ValueError):
         val(text="Аналитики советуют купить акции, дивиденды 33,3 рубля.")
@@ -608,7 +610,7 @@ def test_provider_priority(monkeypatch, gem, ant, want):
 def test_gemini_request_shape_and_parsing(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "gem-secret")
     c = Client(gem_resp())
-    assert ne.edit(cluster(), "", client=c) == {**GOOD, "keep": True}
+    assert ne.edit(cluster(), "", client=c) == OUT
     url, kw = c.calls[0]
     assert url == ne.GEMINI_URL.format(model=ne.GEMINI_MODEL) and "gem-secret" not in url and "key=" not in url
     assert kw["headers"]["x-goog-api-key"] == "gem-secret" and "x-api-key" not in kw["headers"]
@@ -693,7 +695,7 @@ def test_gemini_overload_falls_back_to_next_model(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "g")
     monkeypatch.setattr(ne.time, "sleep", lambda s: None)
     c = Client(*[Resp(503)] * (ne.RETRIES + 1), gem_resp())
-    assert ne.edit(cluster(), "", client=c) == {**GOOD, "keep": True}
+    assert ne.edit(cluster(), "", client=c) == OUT
     assert c.calls[-1][0] == ne.GEMINI_URL.format(model=ne.GEMINI_FALLBACKS[0])
 
 
@@ -702,3 +704,71 @@ def test_gemini_all_models_overloaded_marks_api_failure(monkeypatch):
     monkeypatch.setattr(ne.time, "sleep", lambda s: None)
     cl = cluster()
     assert ne.edit(cl, "", client=Client(Resp(503))) is None and cl["_fail"] == "api"
+
+
+# ---------------------------------------------------------------- cleanup_old
+
+def rec(id_, title, hours=0.0, **kw):
+    t = (T0 + dt.timedelta(hours=hours)).isoformat(timespec="seconds")
+    return {"id": id_, "time": t, "title": title, "text": "", "why": None, "url": None, "origin_url": None, "source": None,
+            "tickers": [], "topic": "commodities", "photo": "market", "important": False, "edited": False,
+            "merged": 1, "members": [id_], **kw}
+
+
+OILS = ["Нефть Brent подешевела на фоне данных по запасам", "Нефть Urals торгуется ниже потолка цен",
+        "ОПЕК+ обсудит добычу нефти на следующей неделе"]
+
+
+def test_cleanup_removes_ads_keeps_normal():
+    old = [rec("a", "Скачайте приложение СберБанк Онлайн и получайте кэшбэк", tickers=["SBER"]),
+           rec("b", "Реклама: вклад под 20%. erid=2VtzqABC", tickers=["SBER"]),
+           rec("c", "Сбербанк рекомендовал дивиденды", tickers=["SBER"])]
+    out, removed, merged = ne.cleanup_old(old)
+    assert [r["id"] for r in out] == ["c"] and (removed, merged) == (2, 0)
+
+
+def test_cleanup_ad_in_text_removed():
+    out, removed, _ = ne.cleanup_old([rec("a", "Новость дня", text="Подробности в СберБанк Онлайн.", tickers=["SBER"])])
+    assert out == [] and removed == 1
+
+
+def test_cleanup_merges_three_oil_into_one_slot():
+    old = [rec(f"o{i}", t, hours=i * 0.5) for i, t in enumerate(OILS)]
+    for t in OILS:
+        assert ne.hard_filter(t) is None, t
+    out, removed, merged = ne.cleanup_old(old)
+    assert (removed, merged, len(out)) == (0, 3, 1)
+    (slot,) = out
+    assert slot["id"].startswith("oil-") and slot["edited"] is False and slot["why"] is None and slot["text"] == ""
+    assert slot["title"] == "\n".join("• " + t for t in OILS)
+    assert sorted(slot["members"]) == ["o0", "o1", "o2"] and slot["merged"] == 3 and slot["tickers"] == []
+    assert slot["time"] == old[-1]["time"]
+
+
+def test_cleanup_single_oil_untouched():
+    old = [rec("o0", OILS[0])]
+    assert ne.cleanup_old(old) == (old, 0, 0)
+
+
+def test_cleanup_skips_edited_and_cbr():
+    ad = "Скачайте приложение СберБанк Онлайн и получайте кэшбэк"
+    old = [rec("e", ad, edited=True), rec("c", ad, source="Банк России", url="https://cbr.ru/x"),
+           rec("e1", OILS[0], edited=True), rec("e2", OILS[1], edited=True)]
+    out, removed, merged = ne.cleanup_old(old)
+    assert out == old and (removed, merged) == (0, 0)
+
+
+def test_cleanup_idempotent():
+    old = [rec(f"o{i}", t, hours=i * 0.5) for i, t in enumerate(OILS)] + [rec("a", "Промокод на кэшбэк", tickers=["SBER"]),
+                                                                          rec("c", "Сбербанк рекомендовал дивиденды", tickers=["SBER"])]
+    once, removed, merged = ne.cleanup_old(old)
+    assert (removed, merged) == (1, 3)
+    assert ne.cleanup_old(once) == (once, 0, 0)
+
+
+def test_cleanup_slot_taken_by_edited_is_skipped():
+    slot_id = ne.cleanup_old([rec(f"o{i}", t, hours=i * 0.5) for i, t in enumerate(OILS[:2])])[0][0]["id"]
+    old = [rec(slot_id, "Нефть: итоги", edited=True, members=["x"]), rec("o0", OILS[0]), rec("o1", OILS[1], hours=0.5)]
+    out, removed, merged = ne.cleanup_old(old)
+    assert sorted(r["id"] for r in out) == sorted([slot_id, "o0", "o1"]) and (removed, merged) == (0, 0)
+    assert next(r for r in out if r["id"] == slot_id)["edited"] is True

@@ -372,3 +372,25 @@ def test_collect_no_key_is_fallback_and_gemini_no_llm_flag(monkeypatch, tmp_path
     monkeypatch.setenv("GEMINI_API_KEY", "gem-secret")       # post() подменён на pytest.fail
     assert collect_news.main(["--out", str(out), "--no-llm"]) == 0
     assert "Редактор (запасной режим)" in capsys.readouterr().out
+
+
+def test_collect_no_llm_cleans_old_junk_and_reports_counts(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(news, "fetch_markettwits", lambda *a: [])
+    monkeypatch.setattr(news, "fetch_cbr", lambda: [])
+    t0 = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
+
+    def rec(i, title, h=0, **kw):
+        return {"id": i, "time": (t0 + dt.timedelta(minutes=h)).isoformat(), "title": title, "text": "", "why": None,
+                "url": None, "origin_url": None, "source": None, "tickers": [], "topic": "market", "photo": "market",
+                "important": False, "edited": False, "merged": 1, "members": [i], **kw}
+    oils = ["Нефть Brent подешевела на фоне данных по запасам", "Нефть Urals торгуется ниже потолка цен"]
+    prev = {"items": [rec("ad", "Скачайте приложение СберБанк Онлайн, кэшбэк", tickers=["SBER"]),
+                      rec("ok", "Сбербанк рекомендовал дивиденды", tickers=["SBER"]),
+                      rec("o1", oils[0], 1), rec("o2", oils[1], 2)], "seen": {}}
+    out = tmp_path / "news.json"
+    out.write_text(json.dumps(prev), encoding="utf-8")
+    assert collect_news.main(["--out", str(out), "--no-llm"]) == 0
+    ids = sorted(i["id"] for i in _read(out)["items"])
+    assert "ad" not in ids and "ok" in ids and "o1" not in ids and "o2" not in ids
+    assert any(i.startswith("oil-") for i in ids) and len(ids) == 2
+    assert "удалено старых по фильтру 1, склеено старых нефтяных 2" in capsys.readouterr().out

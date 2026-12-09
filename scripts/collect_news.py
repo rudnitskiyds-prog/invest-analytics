@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
 
     name = news_editor.provider()[0]
     use_llm = bool(name) and not args.no_llm
-    old = _previous(out)
+    old, purged, oil_merged = news_editor.cleanup_old(_previous(out))
     res = news_editor.run(mt_items, old, _previous_seen(out), DATA, use_llm=use_llm)
     stats = res["stats"]
     official = []
@@ -100,7 +100,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Редактор ({name if use_llm else 'запасной режим'}): получено {stats['received'] + len(cbr_items)}, "
           f"отсеяно фильтром {sum(filtered.values())} ({', '.join(f'{k[8:]} {v}' for k, v in filtered.items()) or '—'}), "
           f"склеено постов {stats['merged posts']}, отредактировано {stats['edited']}, "
-          f"отброшено моделью {stats['dropped by model']}, отложено {stats['deferred']}")
+          f"отброшено моделью {stats['dropped by model']}, отложено {stats['deferred']}, "
+          f"удалено старых по фильтру {purged}, склеено старых нефтяных {oil_merged}")
     if stats["deferred"]:
         print(f"::warning::Редактор: отложено до следующего запуска {stats['deferred']} (сбоев модели {stats['failed']})")
     return 0

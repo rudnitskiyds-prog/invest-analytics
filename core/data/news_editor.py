@@ -44,7 +44,7 @@ WINDOW_HOURS = 4            # посты об одном сюжете ближе
 CONTEXT_HOURS = 12          # заголовки других новостей в контексте
 SEEN_LIMIT = 1500          # seen лежит в news.json (файл читает браузер), поэтому небольшой
 TOPICS = ("market", "rate", "bonds", "companies", "commodities")
-TITLE_MAX, TEXT_MAX, WHY_MAX = 120, 1000, 400
+TITLE_MAX, TEXT_MAX = 120, 1000
 MSK = dt.timezone(dt.timedelta(hours=3))
 
 
@@ -237,21 +237,18 @@ SYSTEM = """Ты — редактор деловых новостей. Тебе 
 2. Никакой рекламы (банковские продукты, акции и скидки, кэшбэк, тарифы, промокоды, приложения, каналы, \
 партнёрские ссылки), никаких призывов к действию («покупайте», «продавайте», «успей», «подписывайтесь», «пора…») \
 и никаких провокаций (СРОЧНО, ШОК, кликбейт, неподтверждённые слухи без сути). Не давай советов покупать или продавать.
-3. Не выдумывай факты, числа, имена и причины. Каждое число в title и text должно быть в постах или контексте. \
-Причину («почему») бери только из переданных постов и контекста либо как общеизвестный механизм с оговоркой \
-(«может быть связано», «обычно»).
-4. Если в постах только голое движение цены, курса или индекса без причины, которую можно объяснить по переданному \
-контексту, либо новость рекламная, пустая или бессмысленная — верни {"keep": false}.
-5. Статистический сигнал или примета (например, «RGBI ниже 110 исторически bearish для IMOEX») публикуй, а в why \
-осторожно добавь, с чем это может быть связано (механизм: доходности ОФЗ и оценка акций), без утверждений и без чисел от себя.
+3. Только пересказывай факты из постов: не выдумывай факты, числа, имена и не объясняй причины и механизмы от себя. \
+Каждое число в title и text должно быть в постах или контексте.
+4. Если в постах только голое движение цены, курса или индекса без названной в посте причины, либо новость \
+рекламная, пустая или бессмысленная — верни {"keep": false}.
+5. Статистический сигнал или примета (например, «RGBI ниже 110 исторически bearish для IMOEX») публикуй как есть, без пояснений от себя.
 6. Тон нейтральный, русский безупречный: орфография, пунктуация, склонения, построение предложений; каждое \
 предложение с заглавной буквы и со знаком в конце; без капса, эмодзи, хэштегов, ссылок и «@». Не упоминай Telegram, \
 канал и источник-посредника; первоисточник (агентство, компанию) назвать можно, если он есть в посте.
 7. Ответ — ровно один JSON-объект без пояснений и без обрамления:
-{"keep": true, "title": "…", "text": "…", "why": "…", "tickers": [...], "topic": "…"}
+{"keep": true, "title": "…", "text": "…", "tickers": [...], "topic": "…"}
 title — одно предложение до 120 знаков, с заглавной, без точки в конце, без капса. text — 1–4 законченных \
-предложения с точками, абзацы через \\n. why — 1–2 предложения про возможную причину или контекст с осторожными \
-формулировками, либо пустая строка, если не уместно. tickers — только из списка допустимых (может быть пустым). \
+предложения с точками, абзацы через \\n. tickers — только из списка допустимых (может быть пустым). \
 topic — одно из переданного списка."""
 
 
@@ -317,12 +314,11 @@ def validate(obj, source: str, allowed: list[str], topics=TOPICS) -> dict:
         raise ValueError("нет поля keep")
     if not obj["keep"]:
         return {"keep": False}
-    title, text, why = obj.get("title"), obj.get("text"), obj.get("why") or ""
-    if not all(isinstance(x, str) for x in (title, text, why)):
-        raise ValueError("title/text/why не строки")
-    title, text, why = title.strip(), text.strip(), why.strip()
-    if not title or len(title) > TITLE_MAX or title.endswith(".") or not text or len(text) > TEXT_MAX \
-            or len(why) > WHY_MAX or (why and why[-1] not in ".!?"):
+    title, text = obj.get("title"), obj.get("text")   # why, если прислан, игнорируется
+    if not all(isinstance(x, str) for x in (title, text)):
+        raise ValueError("title/text не строки")
+    title, text = title.strip(), text.strip()
+    if not title or len(title) > TITLE_MAX or title.endswith(".") or not text or len(text) > TEXT_MAX:
         raise ValueError("длина или оформление полей")
     if not 1 <= len(re.findall(r"[.!?…](?:\s|$)", text)) <= 5 or text[-1] not in ".!?…»\")":
         raise ValueError("text: предложения")
@@ -331,7 +327,7 @@ def validate(obj, source: str, allowed: list[str], topics=TOPICS) -> dict:
         raise ValueError("tickers вне списка")
     if topic not in topics:
         raise ValueError("topic вне списка")
-    for part in (title, text, why):
+    for part in (title, text):
         if _BAD_OUT.search(part) or _EMOJI.search(part):
             raise ValueError("ссылка, эмодзи, хэштег или упоминание канала")
         if any(w not in _UPPER for w in _CYR_CAPS.findall(part)):
@@ -339,15 +335,15 @@ def validate(obj, source: str, allowed: list[str], topics=TOPICS) -> dict:
         for s in re.split(r"(?<=[.!?])\s+|\n", part):
             if s and s[0].isalpha() and not s[0].isupper():
                 raise ValueError("предложение не с заглавной")
-    reason = hard_filter(f"{title}\n{text}\n{why}")
+    reason = hard_filter(f"{title}\n{text}")
     if reason:
         raise ValueError(f"фильтр: {reason}")
     src_pairs, src_nums = _pairs(source), _numbers_plain(source) | {p[0] for p in _pairs(source)}
-    for n, scale, kind in _pairs(f"{title} {text} {why}"):
+    for n, scale, kind in _pairs(f"{title} {text}"):
         # с единицей — пара должна совпасть; без неё — достаточно, чтобы число было в источниках
         if (n, scale, kind) not in src_pairs if (scale or kind) else n not in src_nums:
             raise ValueError("числа, которых нет в источниках")
-    return {"keep": True, "title": title, "text": text, "why": why or None, "tickers": tickers, "topic": topic}
+    return {"keep": True, "title": title, "text": text, "why": None, "tickers": tickers, "topic": topic}
 
 
 def provider() -> tuple[str, str]:
@@ -398,7 +394,7 @@ def _call(client, key: str, model: str, system: str, user: str, kind: str = "ant
 
 def edit(cluster: dict, context: str, *, client=requests, api_key: str | None = None,
          model: str | None = None) -> dict | None:
-    """Кластер -> {"keep": False} | {"keep": True, title, text, why, tickers, topic}; None — сбой API или ответ
+    """Кластер -> {"keep": False} | {"keep": True, title, text, why=None, tickers, topic}; None — сбой API или ответ
     не прошёл validate (запись не публикуется в этот запуск). client — объект с .post как у requests.
     Явный api_key — ключ Anthropic (как раньше); иначе провайдер по окружению (provider())."""
     kind, key = ("anthropic", api_key.strip()) if api_key is not None else provider()
@@ -432,13 +428,13 @@ def _record(cluster: dict, res: dict | None) -> dict:
     origins = [p["origin_url"] for p in posts if p.get("origin_url")]
     lead = next((p for p in posts if p.get("important")), posts[0])
     if res:
-        title, text, why, tickers, topic = res["title"], res["text"], res["why"], res["tickers"], res["topic"]
+        title, text, tickers, topic = res["title"], res["text"], res["tickers"], res["topic"]
     else:
         new = [p for p in posts if p["id"] not in cluster.get("prev_members", ())]
         lines = [*cluster.get("prev_lines", ()), *("• " + p["title"].split("\n")[0] for p in reversed(new[-8:]))]
         title = posts[0]["title"] if len(posts) == 1 and not lines[:-1] else "\n".join(lines)
-        text, why, tickers, topic = "", None, cluster["tickers"], lead.get("topic", "market")
-    return {"id": cluster["id"], "time": cluster["time"], "title": title, "text": text, "why": why, "url": None,
+        text, tickers, topic = "", cluster["tickers"], lead.get("topic", "market")
+    return {"id": cluster["id"], "time": cluster["time"], "title": title, "text": text, "why": None, "url": None,
             "origin_url": origins[0] if len(origins) == 1 else None, "source": None, "tickers": tickers,
             "topic": topic, "photo": lead.get("photo", "market"), "important": any(p.get("important") for p in posts),
             "edited": bool(res), "merged": len(posts), "members": [p["id"] for p in posts]}
@@ -448,6 +444,38 @@ def _bullets(prev: dict) -> list[str]:
     """Пункты прежней записи без модели: список «• …» либо одиночный заголовок."""
     lines = prev["title"].split("\n")
     return lines if all(l.startswith("• ") for l in lines) else ["• " + lines[0]]
+
+
+def cleanup_old(old: list[dict]) -> tuple[list[dict], int, int]:
+    """Чистка прежних записей (не edited, не «Банк России»): провалившие hard_filter по title+text удаляются;
+    не отредактированные записи про нефть (без тикеров, по _OIL как в group) склеиваются в слот «oil-ГГГГММДД-N»
+    запасным способом (список пунктов, без модели). Идемпотентна. -> (записи, удалено по фильтру, склеено нефтяных)."""
+    out, removed, pool = [], 0, {}
+    edited_ids = {o["id"] for o in old if o.get("edited")}
+    for o in old:
+        if o.get("edited") or o.get("source") == "Банк России":
+            out.append(o)
+        elif hard_filter(f"{o['title']}\n{o.get('text') or ''}"):
+            removed += 1
+        elif not o.get("tickers") and _OIL.search(f"{o['title']}\n{o.get('text') or ''}"):
+            t = _time(o).astimezone(MSK)
+            pool.setdefault(f"oil-{t:%Y%m%d}-{t.hour // 6}", []).append(o)
+        else:
+            out.append(o)
+    merged = 0
+    for cid, recs in pool.items():
+        if len(recs) < 2 or cid in edited_ids:
+            out += recs
+            continue
+        recs.sort(key=lambda r: (r["time"], r["id"]))
+        lines = list(dict.fromkeys(l for r in recs for l in _bullets(r)))
+        members = list(dict.fromkeys(m for r in recs for m in [r["id"], *(r.get("members") or ())] if m != cid))
+        lead = next((r for r in recs if r.get("important")), recs[-1])
+        out.append({**lead, "id": cid, "time": recs[-1]["time"], "title": "\n".join(lines), "text": "", "why": None,
+                    "url": None, "origin_url": None, "source": None, "tickers": [], "important": any(r.get("important") for r in recs),
+                    "edited": False, "merged": len(members), "members": members})
+        merged += len(recs)
+    return out, removed, merged
 
 
 def run(fresh: list[dict], old: list[dict], seen: dict, data_dir: Path, *, use_llm: bool, client=requests,
