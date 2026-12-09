@@ -140,7 +140,7 @@ def edited(id_, title, hours=1, **kw):
                                            "text": "Первый абзац.\nВторой абзац.", "why": WHY, **kw})
 
 
-def test_edited_card_title_paragraphs_why_no_channel(demo):
+def test_edited_card_title_paragraphs_no_why_no_channel(demo):
     demo.news = [edited("e1", "Сбербанк рекомендовал дивиденды", origin_url="https://example.org/src", tickers=["SBER"])]
     demo.goto("?demo=1", "#/news")
     page = demo.page
@@ -149,13 +149,20 @@ def test_edited_card_title_paragraphs_why_no_channel(demo):
     assert item.locator(".news-title").inner_text() == "Сбербанк рекомендовал дивиденды"
     assert item.locator(".news-title a").count() == 0, "заголовок без ссылки"
     assert item.locator(".news-body").inner_text() == "Первый абзац.\nВторой абзац."
-    why = item.locator(".news-why")
-    assert why.locator(".news-why-label").inner_text() == "Что за этим может стоять"
-    assert why.locator(".news-why-text").inner_text() == WHY
-    assert "не инвестиционная рекомендация" in why.locator(".news-why-note").inner_text()
+    assert page.locator(".news-why").count() == 0 and "Что за этим может стоять" not in page.locator("body").inner_text()
     assert page.locator("#news-root a[href*='t.me']").count() == 0
     assert item.locator(".news-meta a").get_attribute("href") == "https://example.org/src"
     assert "MarketTwits" not in page.locator("#panel-news").inner_text()
+    demo.check_clean()
+
+
+def test_no_source_label_when_source_missing(demo):
+    demo.news = [news_item("n1", "Запись без источника", 1, url=None, source=None, edited=False)]
+    for hash_, root in (("#/news", "#news-root"), ("#/", "#home-news")):
+        demo.goto("?demo=1", hash_)
+        demo.page.wait_for_selector(f"{root} .news-item", timeout=TIMEOUT)
+        assert "источник не указан" not in demo.page.locator("body").inner_text()
+    assert "·" not in demo.page.locator("#home-news .news-meta").inner_text()
     demo.check_clean()
 
 
@@ -204,8 +211,8 @@ def test_home_clamps_text_and_hides_why(demo):
     assert clamp["body"][2] == "3" and round(clamp["body"][0]) <= 3 and clamp["body"][1], "текст урезан до 3 строк"
     assert round(clamp["title"][0]) <= 3 and clamp["title"][1]
     page.goto(f"{demo.server}/web/?demo=1#/news")
-    page.wait_for_selector("#news-root .news-why", timeout=TIMEOUT)
-    assert page.locator("#news-root .news-why").is_visible(), "в разделе пояснение показано полностью"
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert page.locator(".news-why").count() == 0 and "Что за этим может стоять" not in page.locator("body").inner_text()
     demo.check_clean()
 
 
@@ -214,7 +221,7 @@ def test_edited_xss_is_text(demo):
     demo.goto("?demo=1", "#/news")
     page = demo.page
     page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
-    assert page.locator(".news-why-text").inner_text() == XSS and page.locator(".news-body").inner_text() == XSS
+    assert page.locator(".news-why").count() == 0 and page.locator(".news-body").inner_text() == XSS
     assert page.evaluate("() => window.__xss") is None and page.locator("#news-root img[src='x']").count() == 0
     demo.check_clean()
 

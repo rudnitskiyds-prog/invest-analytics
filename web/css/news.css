@@ -32,11 +32,6 @@
 }
 
 
-/* пояснение «Что за этим может стоять» и компактный вид (главная) */
-.news-why { margin: 8px 0; padding: 8px 12px; background: var(--surface-2); border-left: 3px solid var(--border); border-radius: var(--radius-sm); }
-.news-why p { margin: 0; overflow-wrap: anywhere; }
-.news-why-label { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
-.news-why-text { font-size: 13.5px; line-height: 1.5; white-space: pre-line; }
-.news-why-note { margin-top: 4px !important; font-size: 11.5px; color: var(--text-muted); }
+/* компактный вид (главная) */
 .news-clamp .news-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .news-clamp .news-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
