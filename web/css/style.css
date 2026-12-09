@@ -351,11 +351,13 @@ tbody tr:hover td { background: var(--surface-2); }
 .price-legend dt { color: var(--text-muted); font-size: 11px; }
 .price-legend dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .price-legend small { display: block; color: var(--text-muted); font-weight: 400; font-size: 11px; }
+/* «Изменение» и дата — на две колонки, пункты и проценты одной строкой */
+.price-legend > .wide { grid-column: span 2; }
+.price-legend > .wide dd { white-space: nowrap; }
 /* высота постоянная: график не должен прыгать под курсором */
 .price-note { margin: 0 0 6px; font-size: 12px; }
 @media (max-width: 760px) {
   .price-legend { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 4px 8px; }
-  .price-legend > .wide { grid-column: span 2; }
 }
 .price-news { margin: 0 0 6px; height: 2.8em; font-size: 13px; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .price-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 20px; }

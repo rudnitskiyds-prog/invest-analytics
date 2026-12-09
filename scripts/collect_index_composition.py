@@ -30,7 +30,16 @@ INDICES = {
     "RUGBITR5+": ("bond", "Гособлигации свыше 5 лет"),
     "RUGBITR10Y": ("bond", "Гособлигации свыше 10 лет"),
     "RUCBTRNS": ("bond", "Индекс корпоративных облигаций"),
+    "MOEXOG": ("equity", "Индекс нефти и газа"),
+    "MOEXMM": ("equity", "Индекс металлов и добычи"),
+    "MOEXFN": ("equity", "Индекс финансов"),
+    "MOEXCN": ("equity", "Индекс потребительского сектора"),
+    "MOEXCH": ("equity", "Индекс химии и нефтехимии"),
+    "MOEXIT": ("equity", "Индекс информационных технологий"),
+    "MOEXRE": ("equity", "Индекс строительных компаний"),
+    "MOEXTN": ("equity", "Индекс транспорта"),
 }
+OPTIONAL = {"MOEXOG", "MOEXMM", "MOEXFN", "MOEXCN", "MOEXCH", "MOEXIT", "MOEXRE", "MOEXTN"}   # отраслевые: сбой одного не роняет остальные
 ALIASES = {"MCFTR": "IMOEX", "MEBCTR": "MOEXBC", "MEEUTR": "MOEXEU", "CORP_CHAIN": "RUCBTRNS"}
 NO_PERIODS = {"RUCBTRNS"}       # сотни выпусков: свечи по каждому не качаем
 YEARS = 2                       # глубина изменений состава
@@ -192,7 +201,13 @@ def main() -> int:
     indices = {}
     try:
         for code in INDICES:
-            d = indices[code] = build(code, today)
+            try:
+                d = indices[code] = build(code, today)
+            except Exception as e:  # noqa: BLE001
+                if code not in OPTIONAL:
+                    raise
+                print(f"{code}: пропущен — {type(e).__name__}: {e}", file=sys.stderr)
+                continue
             other = {p: v["other"] for p, v in d["periods"].items() if v["other"] is not None}
             print(f"{code}: {d['as_of']}, бумаг {len(d['members'])}, изменений {len(d['changes'])}, other {other}",
                   flush=True)
