@@ -29,7 +29,7 @@ API_URL = "https://api.anthropic.com/v1/messages"
 API_VERSION = "2023-06-01"
 DEFAULT_MODEL = "claude-sonnet-5-5"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.8-flash"   # 2.5-flash отключён Google (404); имена моделей меняются — переопределяется NEWS_LLM_MODEL
 MIN_INTERVAL_S = 4          # пауза между вызовами Gemini: бесплатный тариф — единицы запросов в минуту
 TIMEOUT = 30
 RETRIES = 2                 # повторов после первой попытки
@@ -369,9 +369,8 @@ def _call(client, key: str, model: str, system: str, user: str, kind: str = "ant
                     "x-goog-api-key": key, "content-type": "application/json"},
                     json={"systemInstruction": {"parts": [{"text": system}]},
                           "contents": [{"role": "user", "parts": [{"text": user}]}],
-                          "generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": MAX_TOKENS * 2,
-                                               "responseMimeType": "application/json",
-                                               "thinkingConfig": {"thinkingBudget": 0}}})   # 2.5-flash: без «размышлений», иначе они съедают лимит и обрезают JSON
+                          "generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": MAX_TOKENS * 4,
+                                               "responseMimeType": "application/json"}})   # запас на «размышления» модели: без него они обрезают JSON
             else:
                 r = client.post(API_URL, timeout=TIMEOUT, headers={
                     "x-api-key": key, "anthropic-version": API_VERSION, "content-type": "application/json"},
