@@ -34,7 +34,7 @@ def test_hard_filter_fixture(rec):
 
 def test_hard_filter_fixture_covers_every_reason_and_borderline():
     reasons = {r["reason"] for r in JUNK}
-    assert {"реклама", "провокация", "голое движение", None} <= reasons
+    assert {"реклама", "провокация", "голое движение", "сигнал без причины", None} <= reasons
     assert sum(r["reason"] is None for r in JUNK) == 4
 
 
@@ -55,6 +55,11 @@ def test_hard_filter_fixture_covers_every_reason_and_borderline():
     ("Акции Сбера падают на 3%", [], "голое движение"),
     ("⬇️🇷🇺#SBER #акции\nАкции Сбера падают на 3%", [], "голое движение"),
     ("Рынок акций снижается", [], "голое движение"),
+    ("KLVZ = -10% = планка вниз", [], "голое движение"),
+    ("⬆️🇷🇺#SBER = +5% (планка вверх)", [], "голое движение"),
+    ("Акции обновили максимум", [], "голое движение"),
+    ("#RGBI < 110 исторически bearish для IMOEX", [], "сигнал без причины"),
+    ("Индекс ОФЗ растёт, обычно с лагом bullish для акций", [], "сигнал без причины"),
 ])
 def test_hard_filter_reasons(text, links, reason):
     assert ne.hard_filter(text, links) == reason
@@ -63,7 +68,9 @@ def test_hard_filter_reasons(text, links, reason):
 @pytest.mark.parametrize("text", [
     "Акции Сбера падают на 3% после отчёта за ноябрь",
     "Акции Сбера падают на 3% на фоне решения ЦБ",
-    "#RGBI < 110 исторически bearish для IMOEX",
+    "#RGBI < 110 исторически bearish для IMOEX на фоне решения ЦБ",
+    "Резерв нефти США исторически минимален",
+    "KLVZ = -10% = планка вниз после отчёта за ноябрь",
     "Сбербанк: чистая прибыль выросла на 5% по МСФО",
     "ЦБ повысил ключевую ставку до 21%, сообщил регулятор",
     "Минфин не рекомендует покупать ОФЗ нерезидентам",
@@ -230,10 +237,22 @@ def test_validate_not_object(obj):
     {"text": "Дивиденды 33,3 рубля. " * 100},
     {"title": 5},
     {"text": "Покупайте акции Сбербанка, 33,3 рубля."},                       # призыв
+    {"text": "• Совет директоров рекомендовал 33,3 рубля."},                 # маркеры списка в начале строки
+    {"text": "Совет директоров рекомендовал 33,3 рубля.\n- Решение вынесут на собрание."},
+    {"text": "Совет директоров рекомендовал 33,3 рубля.\n– Решение вынесут на собрание."},
+    {"text": "— Совет директоров рекомендовал 33,3 рубля."},
+    {"text": "* Совет директоров рекомендовал 33,3 рубля."},
+    {"title": "• Сбербанк рекомендовал дивиденды"},
+    {"title": "— Сбербанк рекомендовал дивиденды"},
 ])
 def test_validate_rejects(kw):
     with pytest.raises(ValueError):
         val(**kw)
+
+
+def test_validate_dash_inside_line_is_not_a_marker():
+    assert val(text="Сбербанк — крупнейший банк страны, дивиденды 33,3 рубля.")["keep"]
+    assert val(title="Сбербанк - рекомендовал дивиденды")["keep"]
 
 
 def test_validate_numbers_allowed_from_source():
@@ -706,69 +725,175 @@ def test_gemini_all_models_overloaded_marks_api_failure(monkeypatch):
     assert ne.edit(cl, "", client=Client(Resp(503))) is None and cl["_fail"] == "api"
 
 
-# ---------------------------------------------------------------- cleanup_old
+# ---------------------------------------------------------------- переобработка старых записей (redo)
 
-def rec(id_, title, hours=0.0, **kw):
-    t = (T0 + dt.timedelta(hours=hours)).isoformat(timespec="seconds")
-    return {"id": id_, "time": t, "title": title, "text": "", "why": None, "url": None, "origin_url": None, "source": None,
-            "tickers": [], "topic": "commodities", "photo": "market", "important": False, "edited": False,
-            "merged": 1, "members": [id_], **kw}
+def old_rec(tmp_path, id_="mt-1", raw=SRC, hours=0.0):
+    """Не отредактированная запись в формате запасного режима."""
+    return run([sber(id_, hours=hours, raw=raw)], use_llm=False, tmp=tmp_path)["records"][0]
 
 
-OILS = ["Нефть Brent подешевела на фоне данных по запасам", "Нефть Urals торгуется ниже потолка цен",
-        "ОПЕК+ обсудит добычу нефти на следующей неделе"]
+def run_redo(redo, fresh=(), old=(), seen=None, tmp=None, client=None):
+    return ne.run(list(fresh), list(old), seen or {}, tmp, use_llm=True, client=client, now=T0, redo=list(redo))
 
 
-def test_cleanup_removes_ads_keeps_normal():
-    old = [rec("a", "Скачайте приложение СберБанк Онлайн и получайте кэшбэк", tickers=["SBER"]),
-           rec("b", "Реклама: вклад под 20%. erid=2VtzqABC", tickers=["SBER"]),
-           rec("c", "Сбербанк рекомендовал дивиденды", tickers=["SBER"])]
-    out, removed, merged = ne.cleanup_old(old)
-    assert [r["id"] for r in out] == ["c"] and (removed, merged) == (2, 0)
+def test_redo_cluster_splits_bullets_and_keeps_ids():
+    rec = {"id": "mt-9", "time": T0.isoformat(), "title": "• Пункт один\n• Пункт два", "text": "Третья\n\n- Четвёртая\n— Пятая",
+           "tickers": ["SBER"], "members": ["mt-9", "mt-8"], "topic": "bonds", "photo": "rate", "important": True}
+    cl = ne.redo_cluster(rec)
+    assert [p["title"] for p in cl["items"]] == ["Пункт один", "Пункт два", "Третья", "Четвёртая", "Пятая"]
+    assert [p["_raw"] for p in cl["items"]] == [p["title"] for p in cl["items"]]
+    assert all(p["time"] == rec["time"] and p["tickers"] == ["SBER"] and p["topic"] == "bonds" for p in cl["items"])
+    assert len({p["id"] for p in cl["items"]}) == 5
+    assert (cl["id"], cl["time"], cl["tickers"], cl["oil"], cl["redo"]) == ("mt-9", rec["time"], ["SBER"], False, rec)
+    assert set(cl["seen_ids"]) == {"mt-9", "mt-8"}
 
 
-def test_cleanup_ad_in_text_removed():
-    out, removed, _ = ne.cleanup_old([rec("a", "Новость дня", text="Подробности в СберБанк Онлайн.", tickers=["SBER"])])
-    assert out == [] and removed == 1
+def test_redo_cluster_single_line_and_empty_text():
+    cl = ne.redo_cluster({"id": "a", "time": T0.isoformat(), "title": "Одна строка", "text": None})
+    assert [p["title"] for p in cl["items"]] == ["Одна строка"] and cl["tickers"] == []
+    assert ne.redo_cluster({"id": "b", "time": T0.isoformat(), "title": "•  \n", "text": ""})["items"] == []
 
 
-def test_cleanup_merges_three_oil_into_one_slot():
-    old = [rec(f"o{i}", t, hours=i * 0.5) for i, t in enumerate(OILS)]
-    for t in OILS:
-        assert ne.hard_filter(t) is None, t
-    out, removed, merged = ne.cleanup_old(old)
-    assert (removed, merged, len(out)) == (0, 3, 1)
-    (slot,) = out
-    assert slot["id"].startswith("oil-") and slot["edited"] is False and slot["why"] is None and slot["text"] == ""
-    assert slot["title"] == "\n".join("• " + t for t in OILS)
-    assert sorted(slot["members"]) == ["o0", "o1", "o2"] and slot["merged"] == 3 and slot["tickers"] == []
-    assert slot["time"] == old[-1]["time"]
+def test_run_redo_replaces_record_with_same_id(tmp_path):
+    rec = old_rec(tmp_path)
+    assert rec["edited"] is False
+    c = Client(ok_resp())
+    res = run_redo([rec], tmp=tmp_path, client=c)
+    (new,) = res["records"]
+    assert (new["id"], new["edited"], new["title"], new["time"], new["members"], new["merged"]) == (
+        "mt-1", True, GOOD["title"], rec["time"], ["mt-1"], 1)
+    assert new["source"] is None and new["url"] is None
+    assert res["pending"] == [] and res["seen"] == {"mt-1": "kept"} and len(c.calls) == 1
 
 
-def test_cleanup_single_oil_untouched():
-    old = [rec("o0", OILS[0])]
-    assert ne.cleanup_old(old) == (old, 0, 0)
+def test_run_redo_keeps_members_and_origin_of_old_record(tmp_path):
+    rec = {**old_rec(tmp_path), "members": ["mt-1", "mt-0"], "merged": 2, "origin_url": "https://example.org/src"}
+    res = run_redo([rec], tmp=tmp_path, client=Client(ok_resp()))
+    new = res["records"][0]
+    assert (new["members"], new["merged"], new["origin_url"]) == (["mt-1", "mt-0"], 2, "https://example.org/src")
+    assert res["seen"] == {"mt-1": "kept", "mt-0": "kept"}
 
 
-def test_cleanup_skips_edited_and_cbr():
-    ad = "Скачайте приложение СберБанк Онлайн и получайте кэшбэк"
-    old = [rec("e", ad, edited=True), rec("c", ad, source="Банк России", url="https://cbr.ru/x"),
-           rec("e1", OILS[0], edited=True), rec("e2", OILS[1], edited=True)]
-    out, removed, merged = ne.cleanup_old(old)
-    assert out == old and (removed, merged) == (0, 0)
+def test_run_redo_keep_false_removes_record(tmp_path):
+    rec = old_rec(tmp_path)
+    res = run_redo([rec], tmp=tmp_path, client=Client(Resp(text='{"keep": false}')))
+    assert res["records"] == [] and res["pending"] == [] and res["seen"] == {"mt-1": "dropped"}
+    assert res["stats"]["dropped by model"] == 1
 
 
-def test_cleanup_idempotent():
-    old = [rec(f"o{i}", t, hours=i * 0.5) for i, t in enumerate(OILS)] + [rec("a", "Промокод на кэшбэк", tickers=["SBER"]),
-                                                                          rec("c", "Сбербанк рекомендовал дивиденды", tickers=["SBER"])]
-    once, removed, merged = ne.cleanup_old(old)
-    assert (removed, merged) == (1, 3)
-    assert ne.cleanup_old(once) == (once, 0, 0)
+def test_run_redo_keep_false_overrides_earlier_kept(tmp_path):
+    rec = old_rec(tmp_path)
+    res = run_redo([rec], seen={"mt-1": "kept"}, tmp=tmp_path, client=Client(Resp(text='{"keep": false}')))
+    assert res["records"] == [] and res["seen"] == {"mt-1": "dropped"}, "kept не защищает от переобработки"
 
 
-def test_cleanup_slot_taken_by_edited_is_skipped():
-    slot_id = ne.cleanup_old([rec(f"o{i}", t, hours=i * 0.5) for i, t in enumerate(OILS[:2])])[0][0]["id"]
-    old = [rec(slot_id, "Нефть: итоги", edited=True, members=["x"]), rec("o0", OILS[0]), rec("o1", OILS[1], hours=0.5)]
-    out, removed, merged = ne.cleanup_old(old)
-    assert sorted(r["id"] for r in out) == sorted([slot_id, "o0", "o1"]) and (removed, merged) == (0, 0)
-    assert next(r for r in out if r["id"] == slot_id)["edited"] is True
+def test_run_redo_already_kept_id_is_still_sent(tmp_path):
+    c = Client(ok_resp())
+    res = run_redo([old_rec(tmp_path)], seen={"mt-1": "kept"}, tmp=tmp_path, client=c)
+    assert len(c.calls) == 1 and res["records"][0]["edited"] is True
+
+
+def test_run_redo_hard_filter_removes_without_model(tmp_path):
+    rec = {**old_rec(tmp_path), "title": "Промокод на скидку в банке"}
+    c = Client(ok_resp())
+    res = run_redo([rec], tmp=tmp_path, client=c)
+    assert c.calls == [] and res["records"] == [] and res["pending"] == []
+    assert res["seen"] == {"mt-1": "dropped"} and res["stats"]["фильтр: реклама"] == 1
+
+
+def test_run_redo_hard_filter_applies_without_llm_and_other_stay_pending(tmp_path):
+    bad = {**old_rec(tmp_path, "mt-2"), "title": "KLVZ = -10% = планка вниз"}
+    good = old_rec(tmp_path, "mt-1", hours=1)
+    res = ne.run([], [], {}, tmp_path, use_llm=False, now=T0, redo=[bad, good])
+    assert res["records"] == [] and [r["id"] for r in res["pending"]] == ["mt-1"]
+    assert res["seen"] == {"mt-2": "dropped"}
+
+
+def test_run_redo_invalid_answer_counts_fails_then_disappears(tmp_path):
+    rec = old_rec(tmp_path)
+    bad = ok_resp({**GOOD, "text": "Дивиденды составят 35 рублей на акцию."})
+    seen = {}
+    for n in (1, 2):
+        res = run_redo([rec], seen=seen, tmp=tmp_path, client=Client(bad))
+        assert res["records"] == [] and res["seen"] == {"mt-1": f"fail:{n}"} and [r["id"] for r in res["pending"]] == ["mt-1"]
+        seen = res["seen"]
+    res = run_redo([rec], seen=seen, tmp=tmp_path, client=Client(bad))
+    assert res["seen"] == {"mt-1": "dropped"} and res["pending"] == [], "на MAX_FAILS запись исчезает"
+
+
+def test_run_redo_api_failure_keeps_pending(tmp_path):
+    rec = old_rec(tmp_path)
+    res = run_redo([rec], tmp=tmp_path, client=Client(Resp(500)))
+    assert res["records"] == [] and res["seen"] == {} and res["pending"] == [rec]
+    assert res["stats"]["deferred"] == 1
+
+
+def test_run_redo_max_calls_leaves_rest_pending_oldest_last(tmp_path, monkeypatch):
+    monkeypatch.setattr(ne, "MAX_CALLS", 1)
+    new = old_rec(tmp_path, "mt-1", hours=2)           # позже по времени
+    old = old_rec(tmp_path, "mt-2", hours=-2)
+    c = Client(ok_resp())
+    res = run_redo([old, new], tmp=tmp_path, client=c)
+    assert len(c.calls) == 1 and [r["id"] for r in res["records"]] == ["mt-1"], "первыми — самые новые"
+    assert res["pending"] == [old] and res["stats"]["deferred"] == 1
+
+
+def test_run_fresh_clusters_go_before_redo(tmp_path, monkeypatch):
+    monkeypatch.setattr(ne, "MAX_CALLS", 1)
+    rec = old_rec(tmp_path, "mt-1", hours=5)
+    fresh = post("mt-7", "Алроса объявила о выкупе акций 100 штук после отчёта", hours=-5)
+    c = Client(Resp(text='{"keep": false}'))
+    res = run_redo([rec], fresh=[fresh], tmp=tmp_path, client=c)
+    assert len(c.calls) == 1
+    assert res["seen"] == {"mt-7": "dropped"} and res["pending"] == [rec]
+
+
+def test_run_redo_skipped_when_fresh_cluster_replaces_same_record(tmp_path):
+    rec = old_rec(tmp_path, "mt-1")
+    c = Client(ok_resp())
+    res = run_redo([rec], fresh=[sber("mt-1")], old=[rec], tmp=tmp_path, client=c)
+    assert len(c.calls) == 1 and [r["id"] for r in res["records"]] == ["mt-1"], "одна запись, один вызов"
+    assert res["pending"] == [], "заменённая записью свежего кластера не остаётся в очереди"
+
+
+def test_run_without_redo_returns_empty_pending(tmp_path):
+    assert run([sber()], tmp=tmp_path, client=Client(ok_resp()))["pending"] == []
+
+
+def test_run_redo_stays_pending_if_fresh_cluster_failed_dropped_or_deferred(tmp_path, monkeypatch):
+    rec = old_rec(tmp_path, "mt-1")
+    for resp in (Resp(500), Resp(text='{"keep": false}'), ok_resp({**GOOD, "text": "Дивиденды составят 35 рублей на акцию."})):
+        res = run_redo([rec], fresh=[sber("mt-1")], old=[rec], tmp=tmp_path, client=Client(resp))
+        assert res["records"] == [] and res["pending"] == [rec], resp
+    monkeypatch.setattr(ne, "MAX_CALLS", 0)
+    res = run_redo([rec], fresh=[sber("mt-1")], old=[rec], tmp=tmp_path, client=Client(ok_resp()))
+    assert res["records"] == [] and res["pending"] == [rec] and res["stats"]["deferred"] >= 1
+
+
+def _words(prefix, n):
+    return [f"{w} объявил о выкупе акций {prefix}{i}00 штук после отчёта" for i, w in
+            enumerate(["Алроса", "Беларусь", "Газпром", "Дальний", "Европа", "Жемчуг", "Золото", "Иркутск"][:n])]
+
+
+def test_run_redo_share_reserves_calls_for_queue(tmp_path, monkeypatch):
+    monkeypatch.setattr(ne, "MAX_CALLS", 8)
+    assert ne.REDO_SHARE == 4
+    fresh = [post(f"mt-{i}", t, hours=i * 10) for i, t in enumerate(_words("1", 6), start=10)]
+    redo = [{**old_rec(tmp_path, f"mt-{i}", raw=t, hours=-i * 10 - 100), "title": t}
+            for i, t in enumerate(_words("2", 4), start=20)]
+    c = Client(Resp(text='{"keep": false}'))
+    res = run_redo(redo, fresh=fresh, tmp=tmp_path, client=c)
+    assert len(c.calls) == 8 and res["stats"]["deferred"] == 2
+    assert sum(1 for k in res["seen"] if k.startswith("mt-1")) == 6
+    assert sum(1 for k in res["seen"] if k.startswith("mt-2")) == 2, "redo досталось не меньше 2 вызовов"
+    assert len(res["pending"]) == 2
+
+
+def test_run_redo_share_does_not_starve_fresh_beyond_cap(tmp_path, monkeypatch):
+    monkeypatch.setattr(ne, "MAX_CALLS", 8)
+    fresh = [post(f"mt-{i}", t, hours=i * 10) for i, t in enumerate(_words("1", 8), start=10)]
+    redo = [old_rec(tmp_path, "mt-20", raw=_words("2", 1)[0])]
+    c = Client(Resp(text='{"keep": false}'))
+    res = run_redo(redo, fresh=fresh, tmp=tmp_path, client=c)
+    assert len(c.calls) == 8 and "mt-20" in res["seen"], "один redo — резерв 1 из 8"
+    assert sum(1 for k in res["seen"] if k.startswith("mt-1")) == 7

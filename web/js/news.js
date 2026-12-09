@@ -5,7 +5,8 @@ import { DATA_BASE } from "./config.js";
 import { h } from "./dom.js";
 import { fmtPct } from "./format.js";
 import { assetBadge } from "./logo.js";
-import { symbolHref } from "./router.js";
+import { href, symbolHref } from "./router.js";
+import { GROUPS } from "../lib/indices-catalog.js";
 import { isDemo } from "./state.js";
 import { loadShareDayChanges } from "../lib/sectors.js";
 
@@ -80,17 +81,39 @@ function photo(item) {
   return h("div", { class: "news-photo" }, img, item.tickers.length ? assetBadge(item.tickers[0], 36) : null);
 }
 
-function card(item, lead, level, clamp) {
+// Индексы из каталога сайта (страница индекса — #/symbol/<КЛЮЧ>) и тикеры записи → ссылки внутри текста.
+const INDEX_KEYS = [...new Set(Object.values(GROUPS).flat().flatMap((g) => g.keys))].filter((k) => /^[A-Z0-9]+$/.test(k));
+
+/** Текст → [строки и <a>]: индексы и тикеры записи по границам слов; только внутренние маршруты, без innerHTML. */
+export function linkify(text, tickers = []) {
+  const words = [...new Set([...INDEX_KEYS, ...tickers])].filter((w) => /^[A-Z0-9-]+$/.test(w)).sort((a, b) => b.length - a.length);
+  if (!text || !words.length) return text;
+  const re = new RegExp(`(?<![A-Za-z0-9_-])(${words.join("|")})(?![A-Za-z0-9_-])`, "g");
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(re)) {
+    if (m.index > at) out.push(text.slice(at, m.index));
+    out.push(h("a", { class: "news-ref", href: symbolHref(m[1]) }, m[1]));
+    at = m.index + m[1].length;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+
+function card(item, lead, level, clamp, pinned = false) {
   const edited = item.edited === true;
   // не отредактированная запись: пост целиком — первый абзац заголовок, остальные текстом
   const [head, ...rest] = edited ? [item.title, ...(item.text ? [item.text] : [])] : item.title.split("\n");
   const body = rest.join("\n");
   const src = edited || item.source === "MarketTwits" ? null : item.source;
-  return h("li", { class: `news-item${lead ? " news-lead" : ""}${clamp ? " news-clamp" : ""}` },
+  const full = clamp ? (x) => x : (x) => linkify(x, item.tickers);   // на главной вся плашка — ссылка, вложенных ссылок нет
+  const open = href("/news", { id: item.id });
+  return h("li", { class: `news-item${lead ? " news-lead" : ""}${clamp ? " news-clamp" : ""}${pinned ? " news-pinned" : ""}`, "data-id": item.id },
     photo(item),
     h("div", { class: "news-text" },
-      h(level, { class: "news-title" }, item.url && !edited ? ext(item.url, head) : head),
-      body ? h("p", { class: "news-body" }, body) : null,
+      h(level, { class: "news-title" }, clamp ? h("a", { class: "news-open", href: open }, head) : item.url && !edited ? ext(item.url, head) : full(head)),
+      body ? h("p", { class: "news-body" }, full(body)) : null,
+      clamp ? h("span", { class: "news-readmore", "aria-hidden": "true" }, "Читать далее →") : null,
       h("p", { class: "news-meta" },
         h("time", { datetime: item.time }, `${MSK.format(new Date(item.time))} МСК`),
         src ? ` · ${src}` : null,
@@ -100,8 +123,8 @@ function card(item, lead, level, clamp) {
 }
 
 /** Список карточек; lead — первую крупно; clamp — компактно (текст в 3 строки). */
-export const newsFeed = (items, { lead = false, level = "h3", clamp = false } = {}) =>
-  h("ul", { class: "news-feed" }, items.map((x, i) => card(x, lead && i === 0, level, clamp)));
+export const newsFeed = (items, { lead = false, level = "h3", clamp = false, pin = null } = {}) =>
+  h("ul", { class: "news-feed" }, items.map((x, i) => card(x, lead && i === 0, level, clamp, x.id === pin)));
 
 /** Дописать «за день» в чипы тикеров внутри root (в демо ISS не опрашиваем). */
 export async function fillChanges(root) {
