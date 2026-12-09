@@ -308,7 +308,7 @@ export function onShow() {
 async function showNews() {
   const all = await loadNews().catch((e) => { console.warn(e); return []; });
   const top = [...all].sort((a, b) => Date.parse(b.time) - Date.parse(a.time)).slice(0, 5);
-  const feed = newsFeed(top);   // на главной все плашки одинаковые
+  const feed = newsFeed(top, { clamp: true });   // на главной все плашки одинаковые
   $("#home-news").hidden = !top.length;
   $("#home-news-list").replaceChildren(feed);
   fillChanges(feed);

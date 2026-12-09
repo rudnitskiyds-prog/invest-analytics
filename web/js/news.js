@@ -28,11 +28,12 @@ export function photoFile({ photo, id }) {
 
 const safeUrl = (u) => (typeof u === "string" && /^https?:\/\//i.test(u) ? u : null);
 
-/** Только пригодные записи (заголовок, время, http(s)-ссылка), новые первыми. */
+/** Только пригодные записи (заголовок и время; url необязателен, не http(s) обнуляется), новые первыми. */
 export function cleanItems(items) {
   return (Array.isArray(items) ? items : [])
-    .filter((x) => x && typeof x.title === "string" && x.title && safeUrl(x.url) && Number.isFinite(Date.parse(x.time)))
-    .map((x) => ({ ...x, origin_url: safeUrl(x.origin_url),
+    .filter((x) => x && typeof x.title === "string" && x.title && Number.isFinite(Date.parse(x.time)))
+    .map((x) => ({ ...x, url: safeUrl(x.url), origin_url: safeUrl(x.origin_url),
+      text: typeof x.text === "string" ? x.text : "", why: typeof x.why === "string" && x.why ? x.why : null,
       tickers: (Array.isArray(x.tickers) ? x.tickers : []).filter((t) => /^[A-Z0-9-]{1,16}$/.test(t)) }))
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
 }
@@ -79,24 +80,32 @@ function photo(item) {
   return h("div", { class: "news-photo" }, img, item.tickers.length ? assetBadge(item.tickers[0], 36) : null);
 }
 
-function card(item, lead, level) {
-  const [head, ...rest] = item.title.split("\n");   // пост целиком: первый абзац — заголовок, остальные — текстом
-  return h("li", { class: `news-item${lead ? " news-lead" : ""}` },
+function card(item, lead, level, clamp) {
+  const edited = item.edited === true;
+  // не отредактированная запись: пост целиком — первый абзац заголовок, остальные текстом
+  const [head, ...rest] = edited ? [item.title, ...(item.text ? [item.text] : [])] : item.title.split("\n");
+  const body = rest.join("\n");
+  const src = edited || item.source === "MarketTwits" ? null : item.source || "источник не указан";
+  return h("li", { class: `news-item${lead ? " news-lead" : ""}${clamp ? " news-clamp" : ""}` },
     photo(item),
     h("div", { class: "news-text" },
-      h(level, { class: "news-title" }, ext(item.url, head)),
-      rest.length ? h("p", { class: "news-body" }, rest.join("\n")) : null,
+      h(level, { class: "news-title" }, item.url && !edited ? ext(item.url, head) : head),
+      body ? h("p", { class: "news-body" }, body) : null,
+      item.why && !clamp ? h("div", { class: "news-why" },
+        h("p", { class: "news-why-label" }, "Что за этим может стоять"),
+        h("p", { class: "news-why-text" }, item.why),
+        h("p", { class: "news-why-note" }, "Пояснение подготовлено автоматически, это не инвестиционная рекомендация")) : null,
       h("p", { class: "news-meta" },
         h("time", { datetime: item.time }, `${MSK.format(new Date(item.time))} МСК`),
-        ` · ${item.source || "источник не указан"}`,
+        src ? ` · ${src}` : null,
         item.origin_url ? [" · ", ext(item.origin_url, "Первоисточник")] : null),
       item.tickers.length ? h("p", { class: "news-chips" }, item.tickers.map((t) =>
         h("a", { class: "news-chip", href: symbolHref(t), "data-ticker": t }, h("b", {}, t), h("span")))) : null));
 }
 
-/** Список карточек; lead — первую крупно. */
-export const newsFeed = (items, { lead = false, level = "h3" } = {}) =>
-  h("ul", { class: "news-feed" }, items.map((x, i) => card(x, lead && i === 0, level)));
+/** Список карточек; lead — первую крупно; clamp — компактно (текст в 3 строки, без пояснения). */
+export const newsFeed = (items, { lead = false, level = "h3", clamp = false } = {}) =>
+  h("ul", { class: "news-feed" }, items.map((x, i) => card(x, lead && i === 0, level, clamp)));
 
 /** Дописать «за день» в чипы тикеров внутри root (в демо ISS не опрашиваем). */
 export async function fillChanges(root) {

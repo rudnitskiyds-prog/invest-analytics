@@ -187,7 +187,7 @@ def find_tickers(text: str, dictionary: dict) -> list[str]:
 _CRYPTO = _rx(r"#крипто|#(?:btc|eth)\b|биткоин|биткойн|криптовалют|криптобирж|стейблкоин|токенизир|\bbtc\b")
 _JUNK = _rx(r"#event\b|#спорт|#происшестви|вебинар|конференци[яию] по трейдингу|подписывай|подпишитесь|"
             r"промокод|розыгрыш|\berid\b|#реклама|на правах рекламы|(?-i:КАЛЕНДАРЬ НА|ВПЕРЕДИ)")
-_AD_LINK = _rx(r"^https?://(?:t\.me|telegram\.me)/(?:\+|joinchat|[\w]+/?(?:\?.*)?$)")
+_AD_LINK = _rx(r"^https?://(?:t\.me|telegram\.me)/(?:\+|joinchat|[\w]+/?(?:\?.*)?$)|(?:[?&]|&amp;)erid=")
 _WAR = _rx(r"#геополитика|#война|#нато|#украина")
 _MILITARY = _rx(r"\bБПЛА\b|обстрел|ракетн\w+ удар|\bВСУ\b|минобороны")
 _FOREIGN_FLAG = re.compile("(?!\U0001F1F7\U0001F1FA)[\U0001F1E6-\U0001F1FF]{2}")
@@ -351,7 +351,9 @@ def telegram_item(post: dict, dictionary: dict) -> dict | None:
     origin = next((u for u in map(_http_url, post["links"])
                    if u and urlsplit(u).hostname not in ("t.me", "telegram.me", "telegram.org", "max.ru")), None)
     return {"id": f"mt-{post['id']}", "time": post["time"].isoformat(timespec="seconds"), "title": title,
-            "url": f"https://t.me/{CHANNEL}/{post['id']}", "source": "MarketTwits", "origin_url": origin, **meta}
+            "url": f"https://t.me/{CHANNEL}/{post['id']}", "source": "MarketTwits", "origin_url": origin, **meta,
+            # служебные поля для core/data/news_editor (хэштеги нужны правилам фильтра); в news.json не попадают
+            "_raw": post["text"], "_links": list(post["links"])}
 
 
 # --- Банк России ---------------------------------------------------------------

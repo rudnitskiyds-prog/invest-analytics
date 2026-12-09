@@ -1,8 +1,9 @@
 """
 Сборщик новостей (MarketTwits и Банк России) в news.json: `python -m scripts.collect_news [--out ПУТЬ]`.
 
-Прежний файл по пути --out дополняется (разбор, фильтр и объединение — core/data/news.py).
-Сбой одного источника не мешает другому и не теряет прежние записи; если не ответили оба,
+Прежний файл по пути --out дополняется (разбор, фильтр и объединение — core/data/news.py; жёсткий фильтр,
+склейка и правка моделью — core/data/news_editor.py). Ключ модели — только из GEMINI_API_KEY или ANTHROPIC_API_KEY (Gemini в приоритете); без него или
+с --no-llm работает запасной режим (edited=false). Сбой одного источника не мешает другому и не теряет прежние записи; если не ответили оба,
 файл не меняется и код возврата 1.
 """
 from __future__ import annotations
@@ -10,10 +11,12 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
+import re
 import sys
 from pathlib import Path
 
-from core.data import news
+from core.data import news, news_editor
 
 DATA = Path(__file__).resolve().parents[1] / "public" / "data"
 
@@ -36,29 +39,55 @@ def _previous(path: Path) -> list[dict]:
         return []
 
 
+def _previous_seen(path: Path) -> dict:
+    try:
+        seen = json.loads(path.read_text(encoding="utf-8"))["seen"]
+        return {k: v for k, v in seen.items() if isinstance(v, str) and (v in ("kept", "dropped") or re.fullmatch(r"fail:\d+", v))} if isinstance(seen, dict) else {}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, default=DATA / "news.json")
-    out = ap.parse_args(argv).out
+    ap.add_argument("--no-llm", action="store_true", help="без языковой модели: запасной режим")
+    args = ap.parse_args(argv)
+    out = args.out
 
     shares = json.loads((DATA / "tinvest_shares.json").read_text(encoding="utf-8"))["data"]
     dictionary = news.build_dictionary(shares)
-    fresh, ok = [], 0
-    for name, fetch in (("MarketTwits", lambda: news.fetch_markettwits(dictionary)),
-                        ("Банк России", news.fetch_cbr)):
+    mt_items, cbr_items, ok = [], [], 0
+    for name, fetch, bucket in (("MarketTwits", lambda: news.fetch_markettwits(dictionary), mt_items),
+                                ("Банк России", news.fetch_cbr, cbr_items)):
         try:
             items = fetch()
         except Exception as e:  # noqa: BLE001 — любой сбой источника не должен ронять второй
             print(f"::warning::{name}: сбой — {type(e).__name__}: {e}")   # видно в сводке запуска
             continue
         print(f"{name}: прошло фильтр {len(items)}")
-        fresh += items
+        bucket += items
         ok += 1
     if not ok:
         return 1
 
-    items = news.merge(_previous(out), fresh)
-    payload = {"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "items": items}
+    name = news_editor.provider()[0]
+    use_llm = bool(name) and not args.no_llm
+    old = _previous(out)
+    res = news_editor.run(mt_items, old, _previous_seen(out), DATA, use_llm=use_llm)
+    stats = res["stats"]
+    official = []
+    for i in cbr_items:                    # официальные: не переписываем, только жёсткий фильтр
+        reason = news_editor.hard_filter(i["title"])
+        if reason:
+            stats[f"фильтр: {reason}"] += 1
+        else:
+            official.append(i)
+    # старые записи канала: источник и ссылку на пост больше не показываем
+    old = [{**i, "source": None, "url": None} if i.get("source") == "MarketTwits" else i
+           for i in old if i["id"] not in res["absorbed"]]
+    items = news.merge(old, [*res["records"], *official])
+    payload = {"updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "items": items,
+               "seen": res["seen"]}
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(f".{out.name}.tmp")
     try:
@@ -67,6 +96,13 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         tmp.unlink(missing_ok=True)
     print(f"{out}: записей {len(items)}")
+    filtered = {k: v for k, v in stats.items() if k.startswith("фильтр: ")}
+    print(f"Редактор ({name if use_llm else 'запасной режим'}): получено {stats['received'] + len(cbr_items)}, "
+          f"отсеяно фильтром {sum(filtered.values())} ({', '.join(f'{k[8:]} {v}' for k, v in filtered.items()) or '—'}), "
+          f"склеено постов {stats['merged posts']}, отредактировано {stats['edited']}, "
+          f"отброшено моделью {stats['dropped by model']}, отложено {stats['deferred']}")
+    if stats["deferred"]:
+        print(f"::warning::Редактор: отложено до следующего запуска {stats['deferred']} (сбоев модели {stats['failed']})")
     return 0
 
 

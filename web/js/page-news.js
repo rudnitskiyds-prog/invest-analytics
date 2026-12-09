@@ -21,7 +21,7 @@ function draw() {
     h("button", { type: "button", class: "seg-btn", "aria-pressed": k === topic ? "true" : "false",
       onclick: () => { setQuery({ topic: k }); draw(); $("#news-root [aria-pressed=true]")?.focus(); } }, label)));
   put(root, h("div", { class: "panel-head" }, h("h2", {}, "Новости")), tabs, out,
-    h("p", { class: "hint" }, "Новости собраны из канала MarketTwits и Банка России. Фото — иллюстрации к теме (Unsplash), не с места события. Не является инвестиционной рекомендацией."));
+    h("p", { class: "hint" }, "Новости собраны из открытых источников и пересказаны. Фото — иллюстрации к теме (Unsplash), не с места события. Не является инвестиционной рекомендацией."));
 
   loadNews().then((all) => {
     if (my !== token) return;

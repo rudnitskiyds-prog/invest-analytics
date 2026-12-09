@@ -70,6 +70,7 @@ jobs:
         if: steps.cfg.outputs.enabled == 'true'
         env:
           AWS_DEFAULT_REGION: ru-central1
+          NEWS_LLM_MODEL: ${{ vars.NEWS_LLM_MODEL }}
         run: |
           set -euo pipefail
           # API Яндекса с GitHub-раннеров иногда не отвечает вовремя (DeadlineExceeded) — повторяем
@@ -95,6 +96,7 @@ jobs:
             sleep $((i * 5))
           done
           if [ "$n" != "0" ]; then s3 s3 cp "s3://$YC_BUCKET/live/news.json" "$out" --only-show-errors; fi
-          python -m scripts.collect_news --out "$out"
+          # ключ модели — только процессу сборщика, не aws/yc; нет секрета — пусто, запасной режим без модели
+          GEMINI_API_KEY='${{ secrets.GEMINI_API_KEY }}' ANTHROPIC_API_KEY='${{ secrets.ANTHROPIC_API_KEY }}' python -m scripts.collect_news --out "$out"
           s3 s3 cp "$out" "s3://$YC_BUCKET/live/news.json" --only-show-errors \
             --content-type "application/json; charset=utf-8" --cache-control "private, no-cache"
