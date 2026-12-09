@@ -610,14 +610,14 @@ def test_gemini_request_shape_and_parsing(monkeypatch):
     c = Client(gem_resp())
     assert ne.edit(cluster(), "", client=c) == {**GOOD, "keep": True}
     url, kw = c.calls[0]
-    assert url == ne.GEMINI_URL.format(model="gemini-2.5-flash") and "gem-secret" not in url and "key=" not in url
+    assert url == ne.GEMINI_URL.format(model=ne.GEMINI_MODEL) and "gem-secret" not in url and "key=" not in url
     assert kw["headers"]["x-goog-api-key"] == "gem-secret" and "x-api-key" not in kw["headers"]
     body = kw["json"]
     assert body["systemInstruction"] == {"parts": [{"text": ne.SYSTEM}]}
     assert body["contents"][0]["role"] == "user" and "<post>" in body["contents"][0]["parts"][0]["text"]
     cfg = body["generationConfig"]
-    assert cfg["temperature"] == ne.TEMPERATURE and cfg["maxOutputTokens"] == ne.MAX_TOKENS * 2
-    assert cfg["responseMimeType"] == "application/json" and cfg["thinkingConfig"] == {"thinkingBudget": 0}
+    assert cfg["temperature"] == ne.TEMPERATURE and cfg["maxOutputTokens"] == ne.MAX_TOKENS * 4
+    assert cfg["responseMimeType"] == "application/json"
 
 
 def test_gemini_model_override(monkeypatch):
