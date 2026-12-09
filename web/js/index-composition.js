@@ -9,7 +9,7 @@ import { hint } from "./glossary.js";
 import { assetBadge } from "./logo.js";
 import { symbolHref } from "./router.js";
 
-export const HAS_COMPOSITION = new Set(["MCFTR", "IMOEX", "MEBCTR", "MOEXBC", "MOEXEU", "MEEUTR", "RGBITR", "RUGBITR1Y", "RUGBITR5+", "RUGBITR10Y", "CORP_CHAIN", "RUCBTRNS"]);
+export const HAS_COMPOSITION = new Set(["MCFTR", "IMOEX", "MEBCTR", "MOEXBC", "MOEXEU", "MEEUTR", "MOEXOG", "MOEXMM", "MOEXFN", "MOEXCN", "MOEXCH", "MOEXIT", "MOEXRE", "MOEXTN", "RGBITR", "RUGBITR1Y", "RUGBITR5+", "RUGBITR10Y", "CORP_CHAIN", "RUCBTRNS"]);
 
 const NO_BASKET = {
   IRDIVTR: "Биржа не публикует состав дивидендного индекса в открытых данных, поэтому показать его мы не можем.",
