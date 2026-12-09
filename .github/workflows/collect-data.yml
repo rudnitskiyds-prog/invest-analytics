@@ -220,8 +220,9 @@ jobs:
         # public/data/news.json: MarketTwits и RSS Банка России — снимок для локального запуска и запасного
         # варианта; свежий поток сайт получает из live/news.json (news.yml). Сбой не трогает прежний файл
         if: success() || failure()
-        timeout-minutes: 5
+        timeout-minutes: 8       # модель: до DEADLINE_S = 240 с + последний вызов с повторами
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}         # приоритетнее Anthropic (бесплатный тариф)
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # пусто — запасной режим без модели
           NEWS_LLM_MODEL: ${{ vars.NEWS_LLM_MODEL }}
         run: python -m scripts.collect_news

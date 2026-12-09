@@ -17,6 +17,7 @@ T0 = dt.datetime(2026, 12, 9, 9, 0, tzinfo=dt.timezone.utc)   # 12:00 МСК
 def no_llm_network(monkeypatch, request):
     """Ключ разработчика не используется, реальный requests.post в редакторе запрещён, пауза повторов не ждёт."""
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("NEWS_LLM_MODEL", raising=False)
     monkeypatch.setattr(ne.requests, "post", lambda *a, **k: pytest.fail("запрос в сеть"))
     monkeypatch.setattr(ne.time, "sleep", lambda s: None)
@@ -586,3 +587,103 @@ def test_validate_why_free_small_numbers_not_allowed():
 def test_validate_buy_advice_in_text_rejected_even_with_known_numbers():
     with pytest.raises(ValueError):
         val(text="Аналитики советуют купить акции, дивиденды 33,3 рубля.")
+
+
+# ---------------------------------------------------------------- провайдер Gemini
+
+def gem_resp(obj=GOOD, status=200):
+    return Resp(status, body={"candidates": [{"content": {"parts": [{"text": json.dumps(obj, ensure_ascii=False)}]}}]})
+
+
+@pytest.mark.parametrize("gem, ant, want", [
+    ("g", "a", ("gemini", "g")), ("g", None, ("gemini", "g")), (None, "a", ("anthropic", "a")),
+    (None, None, ("", "")), ("  ", "a", ("anthropic", "a"))])
+def test_provider_priority(monkeypatch, gem, ant, want):
+    for var, val_ in (("GEMINI_API_KEY", gem), ("ANTHROPIC_API_KEY", ant)):
+        if val_ is not None:
+            monkeypatch.setenv(var, val_)
+    assert ne.provider() == want
+
+
+def test_gemini_request_shape_and_parsing(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-secret")
+    c = Client(gem_resp())
+    assert ne.edit(cluster(), "", client=c) == {**GOOD, "keep": True}
+    url, kw = c.calls[0]
+    assert url == ne.GEMINI_URL.format(model="gemini-2.5-flash") and "gem-secret" not in url and "key=" not in url
+    assert kw["headers"]["x-goog-api-key"] == "gem-secret" and "x-api-key" not in kw["headers"]
+    body = kw["json"]
+    assert body["systemInstruction"] == {"parts": [{"text": ne.SYSTEM}]}
+    assert body["contents"][0]["role"] == "user" and "<post>" in body["contents"][0]["parts"][0]["text"]
+    cfg = body["generationConfig"]
+    assert cfg["temperature"] == ne.TEMPERATURE and cfg["maxOutputTokens"] == ne.MAX_TOKENS * 2
+    assert cfg["responseMimeType"] == "application/json" and cfg["thinkingConfig"] == {"thinkingBudget": 0}
+
+
+def test_gemini_model_override(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.setenv("NEWS_LLM_MODEL", "gemini-x")
+    c = Client(gem_resp())
+    ne.edit(cluster(), "", client=c)
+    assert c.calls[0][0] == ne.GEMINI_URL.format(model="gemini-x")
+
+
+def test_both_keys_use_gemini_only(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
+    c = Client(gem_resp())
+    ne.edit(cluster(), "", client=c)
+    assert len(c.calls) == 1 and "googleapis" in c.calls[0][0]
+
+
+@pytest.mark.parametrize("body", [{"candidates": []}, {}, {"candidates": [{}]}, {"candidates": [{"content": {"parts": []}}]},
+                                  {"promptFeedback": {"blockReason": "SAFETY"}}])
+def test_gemini_empty_or_blocked_response_returns_none(monkeypatch, body):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    assert ne.edit(cluster(), "", client=Client(Resp(body=body))) is None
+
+
+def test_gemini_retries_429_with_long_pause(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    sleeps = []
+    monkeypatch.setattr(ne.time, "sleep", sleeps.append)
+    c = Client(Resp(429), Resp(429), gem_resp())
+    assert ne.edit(cluster(), "", client=c)["keep"] and len(c.calls) == 3
+    assert sleeps == [15, 30]
+
+
+def test_anthropic_429_keeps_short_pause(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(ne.time, "sleep", sleeps.append)
+    c = Client(Resp(429), ok_resp())
+    assert ne.edit(cluster(), "", client=c, api_key="k")["keep"] and sleeps == [2]
+
+
+def test_gemini_500_short_pause(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    sleeps = []
+    monkeypatch.setattr(ne.time, "sleep", sleeps.append)
+    assert ne.edit(cluster(), "", client=Client(Resp(500), gem_resp()))["keep"] and sleeps == [2]
+
+
+def test_run_gemini_pause_between_calls_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    sleeps = []
+    monkeypatch.setattr(ne.time, "sleep", sleeps.append)
+    c = Client(gem_resp({"keep": False}))
+    run(_topics(3), tmp=tmp_path, client=c)
+    assert len(c.calls) == 3 and sleeps == [ne.MIN_INTERVAL_S] * 2, "перед первым вызовом паузы нет"
+    assert ne.MIN_INTERVAL_S == 4
+
+
+def test_run_anthropic_has_no_pause(tmp_path, monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    sleeps = []
+    monkeypatch.setattr(ne.time, "sleep", sleeps.append)
+    c = Client(Resp(text='{"keep": false}'))
+    run(_topics(3), tmp=tmp_path, client=c)
+    assert len(c.calls) == 3 and sleeps == []
+
+
+def test_run_default_deadline():
+    assert ne.DEADLINE_S == 240

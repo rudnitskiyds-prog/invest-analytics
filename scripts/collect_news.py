@@ -2,7 +2,7 @@
 Сборщик новостей (MarketTwits и Банк России) в news.json: `python -m scripts.collect_news [--out ПУТЬ]`.
 
 Прежний файл по пути --out дополняется (разбор, фильтр и объединение — core/data/news.py; жёсткий фильтр,
-склейка и правка моделью — core/data/news_editor.py). Ключ модели — только из ANTHROPIC_API_KEY; без него или
+склейка и правка моделью — core/data/news_editor.py). Ключ модели — только из GEMINI_API_KEY или ANTHROPIC_API_KEY (Gemini в приоритете); без него или
 с --no-llm работает запасной режим (edited=false). Сбой одного источника не мешает другому и не теряет прежние записи; если не ответили оба,
 файл не меняется и код возврата 1.
 """
@@ -70,7 +70,8 @@ def main(argv: list[str] | None = None) -> int:
     if not ok:
         return 1
 
-    use_llm = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip()) and not args.no_llm
+    name = news_editor.provider()[0]
+    use_llm = bool(name) and not args.no_llm
     old = _previous(out)
     res = news_editor.run(mt_items, old, _previous_seen(out), DATA, use_llm=use_llm)
     stats = res["stats"]
@@ -96,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         tmp.unlink(missing_ok=True)
     print(f"{out}: записей {len(items)}")
     filtered = {k: v for k, v in stats.items() if k.startswith("фильтр: ")}
-    print(f"Редактор ({'модель' if use_llm else 'запасной режим'}): получено {stats['received'] + len(cbr_items)}, "
+    print(f"Редактор ({name if use_llm else 'запасной режим'}): получено {stats['received'] + len(cbr_items)}, "
           f"отсеяно фильтром {sum(filtered.values())} ({', '.join(f'{k[8:]} {v}' for k, v in filtered.items()) or '—'}), "
           f"склеено постов {stats['merged posts']}, отредактировано {stats['edited']}, "
           f"отброшено моделью {stats['dropped by model']}, отложено {stats['deferred']}")

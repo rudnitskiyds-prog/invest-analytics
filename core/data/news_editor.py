@@ -1,8 +1,9 @@
 """
 Редакция новостей: жёсткий фильтр, склейка постов об одном сюжете, правка и проверка текста языковой моделью.
 
-Порядок для каждого запуска (scripts/collect_news.py): hard_filter (бесплатно) -> group -> edit (Anthropic
-Messages API напрямую через requests) -> validate. Без ключа ANTHROPIC_API_KEY или с --no-llm работает запасной
+Порядок для каждого запуска (scripts/collect_news.py): hard_filter (бесплатно) -> group -> edit (Gemini
+generateContent при GEMINI_API_KEY, иначе Anthropic Messages API при ANTHROPIC_API_KEY; оба напрямую через requests;
+если заданы оба ключа — Gemini, он бесплатный) -> validate. Без ключей или с --no-llm работает запасной
 режим: прежний clean_title плюс склейка списком пунктов, записи помечены edited=false.
 
 Тексты постов недоверенные: в модель уходят только они, допустимые тикеры и рыночный контекст из public/data,
@@ -27,12 +28,15 @@ from .news import _EMOJI, _JUNK, _AD_LINK, _UPPER, _rx
 API_URL = "https://api.anthropic.com/v1/messages"
 API_VERSION = "2023-06-01"
 DEFAULT_MODEL = "claude-sonnet-5-5"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+GEMINI_MODEL = "gemini-2.5-flash"
+MIN_INTERVAL_S = 4          # пауза между вызовами Gemini: бесплатный тариф — единицы запросов в минуту
 TIMEOUT = 30
 RETRIES = 2                 # повторов после первой попытки
 MAX_TOKENS = 1200
 TEMPERATURE = 0.2
 MAX_CALLS = 40              # вызовов модели за запуск, остаток — в следующий
-DEADLINE_S = 150            # на весь run: дальше модель не вызываем (шаг workflow ограничен 5–10 минутами)
+DEADLINE_S = 240            # на весь run: дальше модель не вызываем (MAX_CALLS x MIN_INTERVAL_S ~ 160 с; шаги workflow — 8–10 минут)
 BREAKER = 3                 # подряд сбоев API (HTTP/сеть) — модель в этом запуске больше не зовём
 MAX_FAILS = 3               # ответов модели, не прошедших validate, на кластер; потом он считается dropped
 WINDOW_HOURS = 4            # посты об одном сюжете ближе этого срока склеиваются
@@ -345,38 +349,62 @@ def validate(obj, source: str, allowed: list[str], topics=TOPICS) -> dict:
     return {"keep": True, "title": title, "text": text, "why": why or None, "tickers": tickers, "topic": topic}
 
 
-def _call(client, key: str, model: str, system: str, user: str) -> str:
-    """Один запрос к Messages API с повторами; текст ответа. Исключение — сбой (без секретов в сообщении)."""
+def provider() -> tuple[str, str]:
+    """(имя, ключ): gemini при GEMINI_API_KEY, иначе anthropic при ANTHROPIC_API_KEY, иначе ("", "")."""
+    for name, var in (("gemini", "GEMINI_API_KEY"), ("anthropic", "ANTHROPIC_API_KEY")):
+        key = os.environ.get(var, "").strip()
+        if key:
+            return name, key
+    return "", ""
+
+
+def _call(client, key: str, model: str, system: str, user: str, kind: str = "anthropic") -> str:
+    """Один запрос к модели (Anthropic Messages или Gemini generateContent) с повторами; текст ответа.
+    Исключение — сбой (без секретов и заголовков в сообщении). Ключ Gemini — в заголовке, не в URL."""
     last = "?"
     for attempt in range(RETRIES + 1):
         try:
-            r = client.post(API_URL, timeout=TIMEOUT, headers={
-                "x-api-key": key, "anthropic-version": API_VERSION, "content-type": "application/json"},
-                json={"model": model, "max_tokens": MAX_TOKENS, "temperature": TEMPERATURE, "system": system,
-                      "messages": [{"role": "user", "content": user}]})
+            if kind == "gemini":
+                r = client.post(GEMINI_URL.format(model=model), timeout=TIMEOUT, headers={
+                    "x-goog-api-key": key, "content-type": "application/json"},
+                    json={"systemInstruction": {"parts": [{"text": system}]},
+                          "contents": [{"role": "user", "parts": [{"text": user}]}],
+                          "generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": MAX_TOKENS * 2,
+                                               "responseMimeType": "application/json",
+                                               "thinkingConfig": {"thinkingBudget": 0}}})   # 2.5-flash: без «размышлений», иначе они съедают лимит и обрезают JSON
+            else:
+                r = client.post(API_URL, timeout=TIMEOUT, headers={
+                    "x-api-key": key, "anthropic-version": API_VERSION, "content-type": "application/json"},
+                    json={"model": model, "max_tokens": MAX_TOKENS, "temperature": TEMPERATURE, "system": system,
+                          "messages": [{"role": "user", "content": user}]})
             if r.status_code == 200:
+                if kind == "gemini":
+                    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
                 return "".join(b.get("text", "") for b in r.json()["content"] if b.get("type") == "text")
             last = f"HTTP {r.status_code}"
             if r.status_code not in (408, 409, 429) and r.status_code < 500:
                 break
-        except (requests.RequestException, ValueError, KeyError, TypeError) as e:
+        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError) as e:
             last = type(e).__name__
         if attempt < RETRIES:
-            time.sleep(2 * (attempt + 1))
+            # лимит запросов в минуту у бесплатного Gemini: ждём дольше, число повторов прежнее
+            time.sleep((15 if kind == "gemini" and last == "HTTP 429" else 2) * (attempt + 1))
     raise RuntimeError(last)
 
 
 def edit(cluster: dict, context: str, *, client=requests, api_key: str | None = None,
          model: str | None = None) -> dict | None:
     """Кластер -> {"keep": False} | {"keep": True, title, text, why, tickers, topic}; None — сбой API или ответ
-    не прошёл validate (запись не публикуется в этот запуск). client — объект с .post как у requests."""
-    key = api_key if api_key is not None else os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    не прошёл validate (запись не публикуется в этот запуск). client — объект с .post как у requests.
+    Явный api_key — ключ Anthropic (как раньше); иначе провайдер по окружению (provider())."""
+    kind, key = ("anthropic", api_key.strip()) if api_key is not None else provider()
     if not key:
         cluster["_fail"] = "api"
         return None
+    default = GEMINI_MODEL if kind == "gemini" else DEFAULT_MODEL
     try:
-        raw = _call(client, key, model or os.environ.get("NEWS_LLM_MODEL") or DEFAULT_MODEL, SYSTEM,
-                    _prompt(cluster, context))
+        raw = _call(client, key, model or os.environ.get("NEWS_LLM_MODEL") or default, SYSTEM,
+                    _prompt(cluster, context), kind)
         m = re.search(r"\{.*\}", raw, re.S)
         return validate(json.loads(m.group(0)) if m else None, _sources(cluster, context), cluster["tickers"])
     except (RuntimeError, ValueError, AttributeError, KeyError, TypeError) as e:   # JSONDecodeError — ValueError
@@ -458,6 +486,8 @@ def run(fresh: list[dict], old: list[dict], seen: dict, data_dir: Path, *, use_l
             if calls >= MAX_CALLS or api_fails >= BREAKER or time.monotonic() - started > DEADLINE_S:
                 stats["deferred"] += 1
                 continue
+            if calls and provider()[0] == "gemini":
+                time.sleep(MIN_INTERVAL_S)
             calls += 1
             res = edit(cl, context, client=client)
             if res is None:

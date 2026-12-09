@@ -23,6 +23,7 @@ def no_network(monkeypatch):
     monkeypatch.setattr(news.requests, "get", lambda *a, **k: pytest.fail("запрос в сеть"))
     # ключ из окружения разработчика не должен уйти в сеть; тесты с моделью задают ключ и подмену сами
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(news_editor.requests, "post", lambda *a, **k: pytest.fail("запрос к модели"))
     monkeypatch.setattr(news_editor.time, "sleep", lambda s: None)
 
@@ -304,7 +305,7 @@ def test_collect_with_key_uses_model_and_never_prints_key(monkeypatch, tmp_path,
     assert (rec["edited"], rec["title"], rec["source"], rec["url"]) == (True, "ЦБ сохранил ключевую ставку", None, None)
     assert _read(out)["seen"] == {"mt-1": "kept"}
     captured = capsys.readouterr()
-    assert "Редактор (модель)" in captured.out and "отредактировано 1" in captured.out
+    assert "Редактор (anthropic)" in captured.out and "отредактировано 1" in captured.out
     assert "sk-test-secret" not in captured.out + captured.err and "sk-test-secret" not in out.read_text(encoding="utf-8")
 
 
@@ -337,3 +338,37 @@ def test_telegram_item_exposes_raw_and_links_for_editor():
     ("https://ratings.ru/ratings/press-releases/TMK-RA-091226/", False)])
 def test_ad_link(url, ad):
     assert bool(news._AD_LINK.search(url)) is ad
+
+
+def _gem_post(sent, obj=None):
+    class R:
+        status_code = 200
+
+        def json(self):
+            o = obj or {"keep": True, "title": "ЦБ сохранил ключевую ставку", "text": "Ставка осталась на уровне 21 %.",
+                        "why": "", "tickers": [], "topic": "rate"}
+            return {"candidates": [{"content": {"parts": [{"text": json.dumps(o, ensure_ascii=False)}]}}]}
+
+    return lambda url, **k: sent.append((url, k["headers"])) or R()
+
+
+def test_collect_gemini_summary_and_key_never_leaks(monkeypatch, tmp_path, capsys):
+    sent = []
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-secret")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "ant-secret")
+    monkeypatch.setattr(news_editor.requests, "post", _gem_post(sent))
+    code, out = _run(monkeypatch, tmp_path, lambda *a: [_mt(1, "ЦБ сохранил ключевую ставку на уровне 21 %")], lambda: [])
+    assert code == 0 and len(sent) == 1 and "googleapis" in sent[0][0] and "gem-secret" not in sent[0][0]
+    assert _read(out)["items"][0]["edited"] is True
+    captured = capsys.readouterr()
+    assert "Редактор (gemini)" in captured.out and "отредактировано 1" in captured.out
+    blob = captured.out + captured.err + out.read_text(encoding="utf-8")
+    assert "gem-secret" not in blob and "ant-secret" not in blob
+
+
+def test_collect_no_key_is_fallback_and_gemini_no_llm_flag(monkeypatch, tmp_path, capsys):
+    code, out = _run(monkeypatch, tmp_path, lambda *a: [_mt(1, "ЦБ сохранил ключевую ставку на уровне 21 %")], lambda: [])
+    assert code == 0 and "Редактор (запасной режим)" in capsys.readouterr().out
+    monkeypatch.setenv("GEMINI_API_KEY", "gem-secret")       # post() подменён на pytest.fail
+    assert collect_news.main(["--out", str(out), "--no-llm"]) == 0
+    assert "Редактор (запасной режим)" in capsys.readouterr().out
