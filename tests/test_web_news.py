@@ -252,3 +252,136 @@ def test_entries_without_url_and_not_edited_are_shown(demo):
     assert page.locator("#news-root .news-title a").count() == 0 and page.locator("#news-root a[href^='javascript']").count() == 0
     assert page.evaluate("() => window.__xss") is None
     demo.check_clean()
+
+
+# ---------------------------------------------------------------- ссылка на новость, закрепление, ссылки на индексы и тикеры
+
+REFS = "Индекс RGBI вырос, а MCFTR снизился; SBER и SBERP торгуются, rgbi и XRGBI — не ссылки."
+
+
+def _refs(page, root):
+    return page.locator(f"{root} a.news-ref").evaluate_all("(a) => a.map((x) => [x.textContent, x.getAttribute('href')])")
+
+
+def test_home_plate_is_link_to_news_id_with_readmore_and_no_nested_links(demo):
+    demo.news = [edited("e1", "Сбербанк и RGBI", text=REFS, tickers=["SBER"], origin_url="https://example.org/src"),
+                 news_item("n2", "Старая запись", 2)]
+    demo.goto("?demo=1")
+    page = demo.page
+    page.wait_for_selector("#home-news .news-item", timeout=TIMEOUT)
+    first = page.locator("#home-news .news-item").first
+    assert first.locator(".news-title a.news-open").get_attribute("href") == "#/news?id=e1"
+    assert first.locator(".news-readmore").inner_text() == "Читать далее →"
+    assert page.locator("#home-news .news-readmore").count() == 2, "подпись у каждой плашки"
+    assert page.locator("#home-news a.news-ref").count() == 0, "индексы и тикеры на главной не ссылки"
+    assert first.locator(".news-title a, .news-body a").count() == 1
+    assert "RGBI" in first.locator(".news-body").inner_text(), "текст остался текстом"
+    first.locator("a.news-open").click()
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert demo.hash() == "#/news?id=e1" and demo.visible_panel() == ["panel-news"]
+    demo.check_clean()
+
+
+def _feed(**first):
+    return ([news_item(f"r{i}", f"Ставка {i}", i, topic="rate") for i in range(1, 4)]
+            + [news_item("t", "Нужная старая", 30, topic="bonds", **first)]
+            + [news_item(f"c{i}", f"Компания {i}", i + 3, topic="companies") for i in range(1, 4)])
+
+
+def test_news_id_pins_record_first_and_topic_does_not_hide_it(demo):
+    demo.news = _feed()
+    demo.goto("?demo=1", "#/news?id=t")
+    page = demo.page
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert _titles(page, "#news-root")[0] == "Нужная старая" and len(_titles(page, "#news-root")) == 7
+    assert page.locator("#news-root .news-pinned").count() == 1
+    assert page.locator("#news-root .news-item").first.get_attribute("data-id") == "t"
+    assert "news-lead" in page.locator("#news-root .news-item").first.get_attribute("class"), "крупно"
+    assert page.locator("#news-root .news-pinned").evaluate("(e) => getComputedStyle(e).borderTopWidth") != "0px", "с рамкой"
+    # фильтр темы другой темы запись не скрывает
+    demo.goto("?demo=1", "#/news?id=t&topic=rate")
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert _titles(page, "#news-root") == ["Нужная старая", "Ставка 1", "Ставка 2", "Ставка 3"]
+    assert page.locator("#news-root .news-pinned").count() == 1
+    # клик по вкладке темы снимает id
+    page.get_by_role("button", name="Компании").click()
+    page.wait_for_function("() => document.querySelectorAll('#news-root .news-item').length === 3", timeout=TIMEOUT)
+    assert "id=" not in demo.hash() and "topic=companies" in demo.hash()
+    assert page.locator("#news-root .news-pinned").count() == 0
+    demo.check_clean()
+
+
+def test_news_unknown_id_is_plain_feed(demo):
+    demo.news = _feed()
+    demo.goto("?demo=1", "#/news?id=nope")
+    page = demo.page
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert page.locator("#news-root .news-pinned").count() == 0
+    assert _titles(page, "#news-root")[:3] == ["Ставка 1", "Ставка 2", "Ставка 3"] and len(_titles(page, "#news-root")) == 7
+    demo.check_clean()
+
+
+def test_news_full_view_links_indices_and_tickers(demo):
+    demo.news = [edited("e1", "Рынок облигаций и SBER", text=REFS, tickers=["SBER"])]
+    demo.goto("?demo=1", "#/news")
+    page = demo.page
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert _refs(page, "#news-root") == [["SBER", "#/symbol/SBER"], ["RGBI", "#/symbol/RGBI"], ["MCFTR", "#/symbol/MCFTR"],
+                                          ["SBER", "#/symbol/SBER"]]
+    assert page.locator("#news-root .news-body").inner_text() == REFS, "текст не изменился"
+    page.locator("#news-root .news-body a.news-ref", has_text="RGBI").click()
+    page.wait_for_function("() => location.hash === '#/symbol/RGBI'", timeout=TIMEOUT)
+    demo.check_clean(allow=[r"RGBI"])
+
+
+def test_news_links_without_edited_title_when_title_has_ticker(demo):
+    demo.news = [edited("e1", "RGBI и MCFTR", text="", tickers=[])]
+    demo.goto("?demo=1", "#/news")
+    demo.page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert _refs(demo.page, "#news-root .news-title") == [["RGBI", "#/symbol/RGBI"], ["MCFTR", "#/symbol/MCFTR"]]
+    demo.check_clean()
+
+
+def test_news_linkify_is_safe_against_markup(demo):
+    evil = '<img src=x onerror="window.__xss=1"> RGBI <b>жирный</b>'
+    demo.news = [edited("x", evil, text=evil, tickers=["<b>x</b>", 'SBER" onclick="window.__xss=2'])]
+    demo.goto("?demo=1", "#/news")
+    page = demo.page
+    page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+    assert page.locator("#news-root img[src='x'], #news-root .news-text img, #news-root .news-text b").count() == 0
+    assert page.evaluate("() => window.__xss") is None
+    assert _refs(page, "#news-root") == [["RGBI", "#/symbol/RGBI"], ["RGBI", "#/symbol/RGBI"]], "только индекс, чужие «тикеры» отброшены"
+    assert page.locator("#news-root [onclick]").count() == 0
+    assert page.locator("#news-root .news-body").inner_text() == evil
+    demo.check_clean()
+
+
+def test_symbol_card_news_links_indices(live):
+    live.news = [edited("s", "Сбер и RGBI", text="RGBI снижается, MCFTR растёт", tickers=["SBER"])]
+    page = _open_symbol(live)
+    page.wait_for_selector("#sym-news .news-item", timeout=TIMEOUT)
+    assert _refs(page, "#sym-news") == [["RGBI", "#/symbol/RGBI"], ["RGBI", "#/symbol/RGBI"], ["MCFTR", "#/symbol/MCFTR"]]
+    live.check_clean()
+
+
+def test_news_gone_notice_only_for_unknown_id(demo):
+    demo.news = _feed()
+    page = demo.page
+    for hash_, shown in (("#/news?id=nope", True), ("#/news?id=t", False), ("#/news", False)):
+        demo.goto("?demo=1", hash_)
+        page.wait_for_selector("#news-root .news-item", timeout=TIMEOUT)
+        note = page.get_by_role("status").filter(has_text="Эта новость больше не доступна. Показаны последние.")
+        assert note.count() == (1 if shown else 0), hash_
+    demo.check_clean()
+
+
+def test_home_plate_shows_outline_on_focus_within(demo):
+    demo.news = [news_item("n1", "Обычная запись", 1)]
+    demo.goto("?demo=1")
+    page = demo.page
+    page.wait_for_selector("#home-news .news-item", timeout=TIMEOUT)
+    plate = page.locator("#home-news .news-clamp").first
+    assert plate.evaluate("(e) => getComputedStyle(e).outlineStyle") == "none"
+    page.locator("#home-news a.news-open").first.focus()
+    assert plate.evaluate("(e) => [getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth]") == ["solid", "2px"]
+    demo.check_clean()

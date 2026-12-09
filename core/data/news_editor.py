@@ -37,6 +37,7 @@ RETRIES = 2                 # повторов после первой попы�
 MAX_TOKENS = 1200
 TEMPERATURE = 0.2
 MAX_CALLS = 40              # вызовов модели за запуск, остаток — в следующий
+REDO_SHARE = 4              # из MAX_CALLS не меньше 1/4 (10 вызовов) — очереди переобработки, если она есть: свежие её не вытесняют
 DEADLINE_S = 240            # на весь run: дальше модель не вызываем (MAX_CALLS x MIN_INTERVAL_S ~ 160 с; шаги workflow — 8–10 минут)
 BREAKER = 3                 # подряд сбоев API (HTTP/сеть) — модель в этом запуске больше не зовём
 MAX_FAILS = 3               # ответов модели, не прошедших validate, на кластер; потом он считается dropped
@@ -82,11 +83,18 @@ _CAUSE = _rx(r"из-за|на фоне|после\b|вслед|потому|в �
              r"вследствие|на (?:новост|заявлен|данных)|заявил|сообщ|исторически|обычно|корреляц|сигнал|"
              r"buyback|байб[эе]к|выкуп|отч[её]т|дивиденд|дивгэп|рейтинг|прогноз|сделк|оферт|слиян|поглощ|решени")
 _MOVE_LINE = re.compile(r"^[\w.]+\s*[=:]?\s*[+−–-]\s?\d+(?:[.,]\d+)?\s?%$")
+# «KLVZ = -10% = планка вниз», «#SBER = +5% (…)», «обновил минимум»: движение без названной причины
+_TICKER_MOVE = re.compile(r"^[A-Z]{3,5}\s*[=:]\s*[+−–-]?\s?\d+(?:[.,]\d+)?\s?%")
+_LIMIT = _rx(r"планк[аиуе]\s+(?:вниз|вверх)|обновил\w*\s+(?:минимум|максимум)|(?:минимум|максимум)\s+за\b")
+# статистический сигнал/примета («RGBI < 110 исторически bearish для IMOEX»); публикуем только с причиной в посте
+_SIGNAL = _rx(r"\bbearish\b|\bbullish\b|обычно\s+с\s+лаг|исторически\W+(?:\w+\W+){0,3}?(?:для\s+(?:IMOEX|RGBI)|предшеству|сигнал)")
+_REASON = _rx(r"из-за|на фоне|после\b|вслед|потому|в связи|по причине|благодаря|так как|поскольку|под давлением|вследствие")
+SIGNAL_MAX = 200
 BARE_MOVE_MAX = 110         # знаков без хэштегов и эмодзи: короче — «голое» движение, если нет причины
 
 
 def hard_filter(text: str, links=()) -> str | None:
-    """Причина отказа (реклама / призыв / провокация / слух / голое движение / служебное) или None.
+    """Причина отказа (реклама / призыв / провокация / слух / голое движение / сигнал без причины / служебное) или None.
 
     Правила детерминированные и регистронезависимые (кроме СРОЧНО/ШОК капсом); включают прежние _JUNK и _AD_LINK
     из core/data/news.py. Текст — сырой пост (с хэштегами), links — ссылки поста."""
@@ -106,6 +114,11 @@ def hard_filter(text: str, links=()) -> str | None:
     lines = [l for l in lines if l]
     if lines and all(_MOVE_LINE.match(l) for l in lines):
         return "голое движение"
+    flat = " ".join(_EMOJI.sub("", text).replace("#", " ").split())
+    if len(flat) <= BARE_MOVE_MAX and (_TICKER_MOVE.match(flat) or _LIMIT.search(flat)) and not _CAUSE.search(flat):
+        return "голое движение"
+    if len(flat) <= SIGNAL_MAX and _SIGNAL.search(flat) and not _REASON.search(flat):
+        return "сигнал без причины"
     if (len(plain) <= BARE_MOVE_MAX and _MOVE.search(plain) and _PRICE.search(_EMOJI.sub("", text))
             and not _CAUSE.search(plain)):
         return "голое движение"
@@ -241,9 +254,12 @@ SYSTEM = """Ты — редактор деловых новостей. Тебе 
 Каждое число в title и text должно быть в постах или контексте.
 4. Если в постах только голое движение цены, курса или индекса без названной в посте причины, либо новость \
 рекламная, пустая или бессмысленная — верни {"keep": false}.
-5. Статистический сигнал или примета (например, «RGBI ниже 110 исторически bearish для IMOEX») публикуй как есть, без пояснений от себя.
-6. Тон нейтральный, русский безупречный: орфография, пунктуация, склонения, построение предложений; каждое \
-предложение с заглавной буквы и со знаком в конце; без капса, эмодзи, хэштегов, ссылок и «@». Не упоминай Telegram, \
+5. Статистический сигнал или примета без названной в посте причины (например, «RGBI ниже 110 исторически bearish \
+для IMOEX») и голое движение («KLVZ = -10% = планка вниз») — верни {"keep": false}.
+6. Вычитка обязательна: орфография, пунктуация, склонения; опечатки и имена собственные исправляй по общеизвестным \
+написаниям (Трамп, Сбербанк, Газпром, Мосбиржа…); каждое предложение с заглавной буквы и со знаком в конце, \
+title с заглавной; никаких маркеров «•», «-» в начале строк и списков — пункты (например, про нефть) объединяй в связный \
+текст, а не список. Тон нейтральный; без капса, эмодзи, хэштегов, ссылок и «@». Не упоминай Telegram, \
 канал и источник-посредника; первоисточник (агентство, компанию) назвать можно, если он есть в посте.
 7. Ответ — ровно один JSON-объект без пояснений и без обрамления:
 {"keep": true, "title": "…", "text": "…", "tickers": [...], "topic": "…"}
@@ -328,6 +344,8 @@ def validate(obj, source: str, allowed: list[str], topics=TOPICS) -> dict:
     if topic not in topics:
         raise ValueError("topic вне списка")
     for part in (title, text):
+        if any(re.match(r"(?:•|[-–—*]\s)", l.strip()) for l in part.split("\n")):
+            raise ValueError("маркер списка в начале строки")
         if _BAD_OUT.search(part) or _EMOJI.search(part):
             raise ValueError("ссылка, эмодзи, хэштег или упоминание канала")
         if any(w not in _UPPER for w in _CYR_CAPS.findall(part)):
@@ -446,43 +464,27 @@ def _bullets(prev: dict) -> list[str]:
     return lines if all(l.startswith("• ") for l in lines) else ["• " + lines[0]]
 
 
-def cleanup_old(old: list[dict]) -> tuple[list[dict], int, int]:
-    """Чистка прежних записей (не edited, не «Банк России»): провалившие hard_filter по title+text удаляются;
-    не отредактированные записи про нефть (без тикеров, по _OIL как в group) склеиваются в слот «oil-ГГГГММДД-N»
-    запасным способом (список пунктов, без модели). Идемпотентна. -> (записи, удалено по фильтру, склеено нефтяных)."""
-    out, removed, pool = [], 0, {}
-    edited_ids = {o["id"] for o in old if o.get("edited")}
-    for o in old:
-        if o.get("edited") or o.get("source") == "Банк России":
-            out.append(o)
-        elif hard_filter(f"{o['title']}\n{o.get('text') or ''}"):
-            removed += 1
-        elif not o.get("tickers") and _OIL.search(f"{o['title']}\n{o.get('text') or ''}"):
-            t = _time(o).astimezone(MSK)
-            pool.setdefault(f"oil-{t:%Y%m%d}-{t.hour // 6}", []).append(o)
-        else:
-            out.append(o)
-    merged = 0
-    for cid, recs in pool.items():
-        if len(recs) < 2 or cid in edited_ids:
-            out += recs
-            continue
-        recs.sort(key=lambda r: (r["time"], r["id"]))
-        lines = list(dict.fromkeys(l for r in recs for l in _bullets(r)))
-        members = list(dict.fromkeys(m for r in recs for m in [r["id"], *(r.get("members") or ())] if m != cid))
-        lead = next((r for r in recs if r.get("important")), recs[-1])
-        out.append({**lead, "id": cid, "time": recs[-1]["time"], "title": "\n".join(lines), "text": "", "why": None,
-                    "url": None, "origin_url": None, "source": None, "tickers": [], "important": any(r.get("important") for r in recs),
-                    "edited": False, "merged": len(members), "members": members})
-        merged += len(recs)
-    return out, removed, merged
+_MARK = re.compile(r"^\s*(?:[•·*]|[-–—]\s)\s*")
+
+
+def redo_cluster(rec: dict) -> dict:
+    """Старая не отредактированная запись -> входной кластер для модели: каждая строка title/text (пункты «•» разворачиваются)
+    — отдельный пост; id, время и тикеры записи сохраняются, чтобы правка заменила её (тот же id)."""
+    lines = [_MARK.sub("", l).strip() for l in f"{rec['title']}\n{rec.get('text') or ''}".split("\n")]
+    posts = [{"id": f"{rec['id']}~{n}", "time": rec["time"], "title": l, "_raw": l, "tickers": rec.get("tickers") or [],
+              "topic": rec.get("topic", "market"), "photo": rec.get("photo", "market"), "important": bool(rec.get("important"))}
+             for n, l in enumerate(filter(None, lines))]
+    return {"id": rec["id"], "time": rec["time"], "items": posts, "oil": False, "tickers": list(rec.get("tickers") or []),
+            "redo": rec, "seen_ids": [rec["id"], *(rec.get("members") or ())]}
 
 
 def run(fresh: list[dict], old: list[dict], seen: dict, data_dir: Path, *, use_llm: bool, client=requests,
-        now: dt.datetime | None = None) -> dict:
+        now: dt.datetime | None = None, redo: list[dict] = ()) -> dict:
     """Посты MarketTwits -> {"records", "absorbed" (id старых записей, замещённых склейкой), "seen", "stats"}.
 
     seen: id поста -> "kept" | "dropped" | "fail:N" (N ответов модели без validate; на MAX_FAILS — dropped).
+    redo — старые не отредактированные записи: после свежих кластеров обрабатываются так же, но с тем же id (замена);
+    keep=false / провал validate / hard_filter -> запись исчезает (seen dropped); необработанные — в "pending".
     Предохранители: BREAKER сбоев API подряд, DEADLINE_S на весь запуск, MAX_CALLS вызовов."""
     started = time.monotonic()
     stats: Counter = Counter(received=len(fresh))
@@ -497,21 +499,39 @@ def run(fresh: list[dict], old: list[dict], seen: dict, data_dir: Path, *, use_l
     old_by_id = {o["id"]: o for o in old}
     context, calls, api_fails = (build_context(data_dir, old, now) if use_llm else ""), 0, 0
     records, absorbed, seen = [], set(), dict(seen)
+    claimed, resolved = set(), set()      # claimed — id, уже занятые свежими кластерами; resolved — старые записи, обработанные в запуск
+    fresh_cap = MAX_CALLS - min(MAX_CALLS // REDO_SHARE, len(redo))
 
     def mark(i, v):
         seen.pop(i, None)                       # свежие решения — в конец, старые вылетают первыми
         seen[i] = v
 
     def fails(cl):
-        return max((int(seen[p["id"]][5:]) for p in cl["items"] if str(seen.get(p["id"])).startswith("fail:")),
+        return max((int(seen[i][5:]) for i in cl.get("seen_ids") or [p["id"] for p in cl["items"]] if str(seen.get(i)).startswith("fail:")),
                    default=0)
 
     # кластеры с прежними отказами — после свежих, чтобы не съедать MAX_CALLS
-    for cl in sorted(group(kept), key=fails):
-        ids = [p["id"] for p in cl["items"]]
-        prev = old_by_id.get(cl["id"]) if cl["oil"] else next((old_members[i] for i in ids if i in old_members), None)
+    queue = [*sorted(group(kept), key=fails),
+             *(redo_cluster(r) for r in sorted(redo, key=lambda r: r["time"], reverse=True))]
+    for cl in queue:
+        ids = cl.get("seen_ids") or [p["id"] for p in cl["items"]]
+        if cl.get("redo"):
+            if cl["id"] in claimed:                 # свежие посты уже обновляют эту запись; из pending снимет `done`, когда она опубликована
+                continue
+            reason = hard_filter("\n".join(p["_raw"] for p in cl["items"]))
+            if reason or not cl["items"]:
+                stats[f"фильтр: {reason or 'пусто'}"] += 1
+                for i in ids:
+                    mark(i, "dropped")
+                resolved.add(cl["id"])
+                continue
+            prev = None
+        else:
+            claimed |= {cl["id"], *ids}
+            prev = old_by_id.get(cl["id"]) if cl["oil"] else next((old_members[i] for i in ids if i in old_members), None)
         if prev:                                    # состав растёт — id прежней записи не меняется
             cl["id"] = prev["id"]
+            claimed.add(prev["id"])
             cl["items"] = sorted(cl["items"], key=lambda p: p["time"])
             cl["merged_prev"] = [m for m in prev.get("members") or () if m not in set(ids)]
             cl["prev_members"] = prev.get("members") or ()
@@ -521,9 +541,9 @@ def run(fresh: list[dict], old: list[dict], seen: dict, data_dir: Path, *, use_l
                 cl["prev_lines"] = _bullets(prev)
         res = None
         if use_llm:
-            if all(seen.get(i) == "kept" for i in ids):
+            if not cl.get("redo") and all(seen.get(i) == "kept" for i in ids):
                 continue
-            if calls >= MAX_CALLS or api_fails >= BREAKER or time.monotonic() - started > DEADLINE_S:
+            if calls >= (MAX_CALLS if cl.get("redo") else fresh_cap) or api_fails >= BREAKER or time.monotonic() - started > DEADLINE_S:
                 stats["deferred"] += 1
                 continue
             if calls and provider()[0] == "gemini":
@@ -538,23 +558,31 @@ def run(fresh: list[dict], old: list[dict], seen: dict, data_dir: Path, *, use_l
                 else:
                     api_fails = 0
                     n = fails(cl) + 1
+                    if cl.get("redo") and n >= MAX_FAILS:
+                        resolved.add(cl["id"])
                     for i in ids:
-                        if seen.get(i) != "kept":
+                        if seen.get(i) != "kept" or cl.get("redo"):
                             mark(i, "dropped" if n >= MAX_FAILS else f"fail:{n}")
                 continue
             api_fails = 0
             if not res["keep"]:
                 for i in ids:
-                    if seen.get(i) != "kept":
+                    if seen.get(i) != "kept" or cl.get("redo"):
                         mark(i, "dropped")
+                if cl.get("redo"):
+                    resolved.add(cl["id"])
                 stats["dropped by model"] += 1
                 continue
             for i in ids:
                 mark(i, "kept")
             stats["edited"] += 1
-        elif prev and prev.get("edited"):
-            continue                                # запасной режим не портит отредактированную запись
+        elif cl.get("redo") or prev and prev.get("edited"):
+            continue                                # запасной режим не портит отредактированную запись и не трогает redo
         rec = _record(cl, res)
+        if cl.get("redo"):                          # id/источники старой записи, а не служебные id строк
+            r = cl["redo"]
+            rec |= {"members": list(r.get("members") or ()), "merged": r.get("merged", 1), "origin_url": r.get("origin_url")}
+            resolved.add(r["id"])
         rec["members"] += cl.get("merged_prev", [])
         rec["merged"] = len(rec["members"]) if prev else rec["merged"]
         stats["merged posts"] += len(ids) - 1
@@ -562,4 +590,7 @@ def run(fresh: list[dict], old: list[dict], seen: dict, data_dir: Path, *, use_l
         absorbed |= set(rec["members"]) - {rec["id"]}
     for k in list(seen)[:-SEEN_LIMIT]:
         del seen[k]
-    return {"records": records, "absorbed": absorbed, "seen": seen, "stats": stats}
+    # старая запись снимается с очереди, только если её заменила (тот же id) или поглотила реально опубликованная запись
+    done = {r["id"] for r in records if r["edited"]} | {m for r in records if r["edited"] for m in r["members"]}
+    return {"records": records, "absorbed": absorbed, "seen": seen, "stats": stats,
+            "pending": [r for r in redo if r["id"] not in resolved and r["id"] not in done]}

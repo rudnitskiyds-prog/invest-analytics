@@ -35,3 +35,14 @@
 /* компактный вид (главная) */
 .news-clamp .news-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .news-clamp .news-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+.news-ref { color: var(--deep); text-decoration: underline dotted; text-underline-offset: 2px; }
+.news-pinned { outline: 2px solid var(--brand); outline-offset: 2px; scroll-margin-top: 80px; }
+.news-clamp { position: relative; }
+.news-clamp:hover, .news-clamp:focus-within { border-color: var(--border-strong); }
+.news-open { color: var(--deep); text-decoration: none; }
+.news-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }   /* вся плашка — ссылка */
+.news-open:focus-visible::after { outline: 2px solid var(--brand); outline-offset: 2px; }
+.news-readmore { display: inline-block; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--deep); }
+.news-clamp .news-chips { position: relative; z-index: 1; }
+.news-clamp:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
