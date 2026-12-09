@@ -273,7 +273,7 @@ def test_handler_ok(ygpt):
     assert msgs[-1]["text"].endswith("Вопрос: Почему CAGR ниже, чем у индекса?")
     assert chat["headers"]["Authorization"] == "Bearer iam1"
     assert chat["headers"]["x-folder-id"] == "b1gfolder"
-    assert chat["timeout"] == index.CHAT_TIMEOUT
+    assert chat["timeout"] == (3, 11.0)
 
 
 def test_handler_default_model(ygpt, monkeypatch):
@@ -290,8 +290,8 @@ def test_handler_base64_body(ygpt):
 def test_handler_refuses_advice_without_model(ygpt):
     status, data, _ = _call(_event(_body("Стоит ли продавать Сбер?")))
     assert status == 200
-    assert data["answer"] == logic.REFUSAL and data["label"] == logic.LABEL
-    assert data["facts_used"] == [] and data["unverified_numbers"] == []
+    assert data["answer"] == logic.REFUSAL and data["label"] == logic.label("none")
+    assert data["provider"] == "none" and data["facts_used"] == [] and data["unverified_numbers"] == []
     assert ygpt.calls == [], "на запрос рекомендации YandexGPT не вызывается"
 
 
@@ -338,18 +338,18 @@ def test_handler_502_chat(ygpt, chat):
     ygpt.responses = [chat]
     status, data, _ = _call(_event())
     assert status == 502 and "недоступен" in data["error"]
-    assert data["detail"].startswith("chat: ")
+    assert data["detail"].startswith("chat[yandex]: ")
 
 
 def test_handler_502_timeout_detail(ygpt):
     ygpt.responses = [requests.ReadTimeout()]
     status, data, _ = _call(_event())
-    assert status == 502 and data["detail"] == "chat: ReadTimeout"
+    assert status == 502 and data["detail"] == "chat[yandex]: ReadTimeout"
 
 
 def test_handler_502_no_context(ygpt):
     status, data, _ = _call(_event(), context=None)
-    assert status == 502 and "Нет доступа к YandexGPT" in data["error"]
+    assert status == 502 and "Нет доступа к ассистенту" in data["error"]
     assert data["detail"].startswith("auth")
     assert ygpt.calls == []
 
@@ -363,7 +363,7 @@ def test_handler_502_context_without_token(ygpt):
 def test_handler_502_no_folder(ygpt, monkeypatch):
     monkeypatch.delenv("YC_FOLDER_ID")
     status, data, _ = _call(_event())
-    assert status == 502 and "Нет доступа к YandexGPT" in data["error"] and data["detail"].startswith("auth")
+    assert status == 502 and "Нет доступа к ассистенту" in data["error"] and data["detail"].startswith("auth")
     assert ygpt.calls == []
 
 
@@ -372,16 +372,16 @@ def test_handler_502_no_access(ygpt, code):
     ygpt.responses = [FakeResp(code, {"error": "denied"})]
     status, data, _ = _call(_event())
     assert status == 502 and "Нет доступа" in data["error"]
-    assert data["detail"] == f"chat: {code}"
+    assert data["detail"] == f"chat[yandex]: {code}"
     assert len(ygpt.calls) == 1, "без повторов"
 
 
 def test_handler_502_rate_limit(ygpt, capsys):
     ygpt.responses = [FakeResp(429, {})]
     status, data, _ = _call(_event())
-    assert status == 502 and "Лимит запросов" in data["error"] and data["detail"] == "chat: 429"
+    assert status == 502 and "Лимит запросов" in data["error"] and data["detail"] == "chat[yandex]: 429"
     log = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-    assert log["upstream"] == "chat: 429" and log["status"] == 502
+    assert log["upstream"] == "chat[yandex]: 429" and log["status"] == 502
 
 
 def test_handler_content_filter_is_refusal(ygpt, capsys):
@@ -525,7 +525,7 @@ def test_handler_502_token_not_a_dict(ygpt):
 def test_handler_502_empty_answer_text(ygpt, status_text):
     ygpt.responses = [_ok(text="   ", status=status_text)]
     status, data, _ = _call(_event())
-    assert status == 502 and data["detail"] == "chat: empty"
+    assert status == 502 and data["detail"] == "chat[yandex]: empty"
 
 
 def test_handler_415(ygpt):

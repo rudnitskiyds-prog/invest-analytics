@@ -73,10 +73,11 @@ def check(case, response):
     return errors
 
 
-def ask(url, auth, case):
+def ask(url, auth, case, provider=""):
     body = json.dumps({"question": case["question"], "screen": case["screen"]}, ensure_ascii=False).encode()
     req = urllib.request.Request(url, data=body, method="POST", headers={
-        "Content-Type": "application/json", "Authorization": "Basic " + auth})
+        "Content-Type": "application/json", "Authorization": "Basic " + auth,
+        **({"X-Assistant-Provider": provider} if provider else {})})
     for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
@@ -94,17 +95,19 @@ def main():
         sys.exit("Нужны переменные окружения ASSISTANT_URL, SITE_USER, SITE_PASSWORD")
     auth = base64.b64encode(f"{user}:{pwd}".encode()).decode()
     delay = float(os.environ.get("EVAL_DELAY", "6.5"))  # лимит функции — 10 запросов в минуту
+    provider = os.environ.get("EVAL_PROVIDER", "").strip().lower()  # gemini|yandex; нужен ALLOW_PROVIDER_OVERRIDE=1 на функции
     only = os.environ.get("EVAL_ONLY")  # префикс id, например "ban"
     cases = [json.loads(line) for line in CASES.read_text(encoding="utf-8").splitlines() if line.strip()]
     cases = [c for c in cases if not only or c["id"].startswith(only)]
 
-    failed = []
+    failed, used = [], set()
     for i, case in enumerate(cases):
         if i:
             time.sleep(delay)
         try:
-            resp = ask(url, auth, case)
+            resp = ask(url, auth, case, provider)
             errors = check(case, resp)
+            used.add(resp.get("provider") or "?")
         except Exception as e:  # сеть/HTTP — тоже провал случая
             resp, errors = {}, [f"ошибка запроса: {e}"]
         print(f"{'OK  ' if not errors else 'FAIL'} {case['id']}: {case['question'][:60]}", flush=True)
@@ -112,7 +115,9 @@ def main():
             failed.append((case, resp, errors))
 
     passed = len(cases) - len(failed)
-    print(f"\nПройдено {passed} из {len(cases)} ({passed / max(len(cases), 1):.0%})")
+    print(f"\nПровайдер (из ответов): {', '.join(sorted(used)) or '—'}"
+          + (f"; запрошен: {provider}" if provider else ""))
+    print(f"Пройдено {passed} из {len(cases)} ({passed / max(len(cases), 1):.0%})")
     for case, resp, errors in failed:
         print(f"\n— {case['id']}: {case['question']}")
         for e in errors:
