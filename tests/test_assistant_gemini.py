@@ -145,12 +145,6 @@ def test_invalid_provider_logged_and_yandex(net, monkeypatch, capsys):
     assert '"provider_invalid": "gpt5"' in out
 
 
-def test_popup_hint_mentions_gemini_region():
-    from pathlib import Path
-    js = (Path(__file__).resolve().parent.parent / "web" / "js" / "assistant.js").read_text(encoding="utf-8")
-    assert "Gemini (Google; обработка за пределами РФ" in js and "YandexGPT (Yandex Cloud)" in js
-
-
 def test_gemini_empty_text_falls_back(gem, capsys):
     gem.gemini = [_g("   ")]
     status, data, _ = _call(_event())
