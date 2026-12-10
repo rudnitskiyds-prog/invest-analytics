@@ -299,3 +299,14 @@ def test_workflow_deploys_iss_proxy_without_secrets():
     assert "--memory 256m" in wf and "--execution-timeout 30s" in wf
     # архив функции — каталог целиком, значит russian_trusted_ca.pem уезжает вместе с index.py
     assert 'zip -qr "$zip_path" .' in wf
+
+
+def test_deploy_yc_gemini_key_masked_not_printed():
+    wf = WORKFLOW.read_text(encoding="utf-8")
+    assert "ASSISTANT_PROVIDER=${ASSISTANT_PROVIDER:-yandex}" in wf
+    assert 'echo "::add-mask::$GEMINI_KEY"' in wf
+    lines = [ln for ln in wf.splitlines() if "GEMINI_KEY" in ln and "echo" in ln]
+    assert all("::add-mask::" in ln for ln in lines), "ключ нигде не печатается без маски"
+    assert not re.search(r"echo[^;\n]*\$\{?GEMINI_KEY", wf.replace('echo "::add-mask::$GEMINI_KEY"', ""))
+    assert wf.index("::add-mask::$GEMINI_KEY") < wf.index("GEMINI_API_KEY=${GEMINI_KEY}")
+    assert "secrets.GEMINI_API_KEY" in wf and "set -x" not in wf

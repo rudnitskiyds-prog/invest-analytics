@@ -100,13 +100,13 @@ def test_main_session_prices_before_evening_boundary(monkeypatch):
 
 @pytest.mark.parametrize("failure", [iss.ISSError("ISS недоступен"), float("nan")])
 def test_failed_collect_keeps_previous_file(monkeypatch, tmp_path, failure):
-    """Сбой на последнем индексе или NaN в результате — прежний файл не затирается."""
+    """Сбой на последнем обязательном индексе или NaN в результате — прежний файл не затирается."""
     path = tmp_path / "index_composition.json"
     path.write_text("прежний", encoding="utf-8")
     monkeypatch.setattr(col, "DATA", tmp_path)
 
     def build(code, today):
-        last = code == list(col.INDICES)[-1]
+        last = code == [c for c in col.INDICES if c not in col.OPTIONAL][-1]
         if last and isinstance(failure, Exception):
             raise failure
         return {"as_of": "x", "members": [], "changes": [], "periods": {}, "bad": failure if last else 0}
@@ -118,6 +118,21 @@ def test_failed_collect_keeps_previous_file(monkeypatch, tmp_path, failure):
         with pytest.raises(ValueError):
             col.main()
     assert path.read_text(encoding="utf-8") == "прежний"
+
+
+def test_optional_sector_failure_does_not_abort_collect(monkeypatch, tmp_path):
+    """Сбой отраслевого индекса пропускает только его: остальные собраны, файл записан."""
+    monkeypatch.setattr(col, "DATA", tmp_path)
+
+    def build(code, today):
+        if code in col.OPTIONAL:
+            raise iss.ISSError("ISS недоступен")
+        return {"as_of": "x", "members": [], "changes": [], "periods": {}}
+
+    monkeypatch.setattr(col, "build", build)
+    assert col.main() == 0
+    saved = json.loads((tmp_path / "index_composition.json").read_text(encoding="utf-8"))["indices"]
+    assert set(saved) == set(col.INDICES) - col.OPTIONAL
 
 
 def test_successful_collect_replaces_file(monkeypatch, tmp_path):
