@@ -158,6 +158,32 @@ def kb_topics(question: str, route: str = "") -> list:
     return [t for t, keys in KB_TOPICS.items() if any(k in text for k in keys)]
 
 
+_WORD = re.compile(r"[a-zа-я0-9]{3,}", re.IGNORECASE)
+
+
+def trim_kb(text: str, question: str, head: int = 30, hit_limit: int = 30, max_hits: int = 40) -> str:
+    """Раздел базы знаний -> заголовок + первые head строк каждой таблицы (таблицы отсортированы: самые дешёвые/доходные
+    сверху) + до max_hits строк, где встречается редкое слово вопроса («LQDT», «Сбербанк», «газпром»). Слово, которое
+    есть больше чем в hit_limit строках («фонд», «комиссия»), строк не выбирает. Цель — короткий запрос, он быстрее."""
+    stems = {w.lower().replace("ё", "е")[:6] for w in _WORD.findall(question)}
+    lines = text.split("\n")
+    rows = [(i, ln.lower().replace("ё", "е")) for i, ln in enumerate(lines) if "|" in ln]
+    rare = [s for s in stems if 0 < sum(1 for _, ln in rows if s in ln) <= hit_limit]
+    keep, seen, hits = set(), 0, 0
+    for i, ln in enumerate(lines):
+        if "|" not in ln:                     # «## заголовок», пустая строка
+            keep.add(i); seen = -1
+            continue
+        seen += 1
+        if seen == 0:                         # шапка таблицы
+            keep.add(i)
+        elif seen <= head:
+            keep.add(i)
+        elif hits < max_hits and any(s in ln.lower().replace("ё", "е") for s in rare):
+            keep.add(i); hits += 1
+    return "\n".join(lines[i] for i in sorted(keep))
+
+
 def kb_fact(text: str) -> dict:
     """Текст базы знаний как один «факт»: числа из него допустимы в ответе (verify_numbers не подсвечивает их как выдумку)."""
     return {"id": "kb", "label": "", "value": None, "unit": "", "text": text, "source": ""}

@@ -10,7 +10,7 @@ from pathlib import Path
 import requests
 
 from logic import (FALLBACK_SYSTEM_PROMPT, KB_ALWAYS, REFUSAL, BadRequest, build_messages,
-                   is_advice_request, kb_fact, kb_topics, label, parse_request, verify_numbers)
+                   is_advice_request, kb_fact, kb_topics, label, parse_request, trim_kb, verify_numbers)
 
 CHAT_URL = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
 CHAT_TIMEOUT = (3, 20)  # YandexGPT: подключение, чтение
@@ -25,7 +25,7 @@ TOTAL_BUDGET = 27.0    # общий дедлайн от старта (запас
 GEMINI_SHORT_COOLDOWN = 90.0  # с: после ReadTimeout
 GEMINI_BLOCK = {"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT"}
 MAX_TOKENS = 800
-KB_MAX_CHARS = 120_000  # ~50 тыс. токенов на русском тексте с цифрами, остальное окна — вопрос, факты экрана и ответ
+KB_MAX_CHARS = 40_000  # ~17 тыс. токенов: чем короче запрос, тем быстрее ответ (полные таблицы давали >40 с и срабатывание модерации)
 
 
 def _load_kb() -> dict:
@@ -235,8 +235,8 @@ def handler(event, context):
             print(json.dumps({"provider_invalid": provider[:32]}, ensure_ascii=False))
         provider = "yandex"
 
-    kb = "\n".join(KB[t] for t in (*KB_ALWAYS, *kb_topics(question, screen["route"])) if t in KB)
-    if len(kb) > KB_MAX_CHARS:  # окно Alice AI LLM Flash — 65 тыс. токенов; шире — обрезаем хвост (в таблицах он наименее важный)
+    kb = "\n".join(trim_kb(KB[t], question) for t in (*KB_ALWAYS, *kb_topics(question, screen["route"])) if t in KB)
+    if len(kb) > KB_MAX_CHARS:  # страховка: обрезаем хвост
         kb = kb[:KB_MAX_CHARS]
     messages = build_messages(SYSTEM_PROMPT, question, screen, kb)
     used, fallback, answer, err, ymodel = provider, False, None, None, ""

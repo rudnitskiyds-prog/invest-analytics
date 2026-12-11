@@ -617,3 +617,12 @@ def test_kb_builder_makes_all_topics(tmp_path, monkeypatch):
     assert {p.stem for p in tmp_path.glob("*.txt")} == set(m.TOPICS)
     funds = (tmp_path / "funds.txt").read_text(encoding="utf-8")
     assert "комиссия" in funds.splitlines()[1] and len(funds) > 5000
+
+
+def test_trim_kb_keeps_head_and_rare_word_hits():
+    rows = "\n".join(f"T{i}|Фонд {i}|0,{i}" for i in range(100))
+    kb = "## Фонды\nтикер|название|комиссия\n" + rows + "\nLQDT|Ликвидность|9,9"
+    out = logic.trim_kb(kb, "Какая комиссия у LQDT?")
+    assert "T0|" in out and "T29|" in out and "T30|" not in out, "первые 30 строк таблицы"
+    assert "LQDT|Ликвидность" in out, "строка с редким словом вопроса из хвоста"
+    assert "T99|" not in out, "частое слово («комиссия») хвост не раскрывает"
