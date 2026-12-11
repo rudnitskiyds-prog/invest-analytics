@@ -642,3 +642,68 @@ def test_kb_builder_makes_db(tmp_path, monkeypatch):
     db = json.loads((tmp_path / "db.json").read_text(encoding="utf-8"))
     assert {"funds", "pif", "stocks", "bonds", "deposits", "npf_years", "dividends", "blog"} <= set(db)
     assert all(len(r) == len(t["cols"]) for t in db.values() for r in t["rows"]), "строки совпадают по ширине со столбцами"
+
+
+def test_tool_garbage_arguments_never_raise():
+    tl = index.tools
+    for args in ({"table": ["funds"]}, {"table": {"a": 1}}, {"table": "funds", "limit": float("inf")}, {"table": "funds", "limit": "abc"},
+                 {"table": "funds", "filter_column": "commission_pct", "filter_op": ">", "filter_value": 5}, {"table": "funds", "sort_by": ["x"]}, "строка", None):
+        out = tl.run_tool(DB, "query_table", args)
+        assert isinstance(out, str) and out, args
+
+
+def test_tool_date_and_text_comparison_not_silently_empty():
+    db = {"d": {"title": "t", "cols": ["id", "date"], "rows": [["a", "2026-01-05"], ["b", "2025-12-31"]]}}
+    out = index.tools.run_tool(db, "query_table", {"table": "d", "filter_column": "date", "filter_op": ">=", "filter_value": "2026-01-01"})
+    assert "a|2026-01-05" in out and "b|" not in out
+
+
+def test_arguments_as_json_string_and_bad_toolcall(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    call = FakeResp(200, {"result": {"alternatives": [{"message": {"role": "assistant", "toolCallList": {"toolCalls": [
+        {"functionCall": {"name": "query_table", "arguments": '{"table": "funds", "limit": 1}'}}]}}}]}})
+    ygpt.responses = [call]
+    status, data, _ = _call(_event())
+    assert status == 200 and "BBB" in ygpt.calls[1]["json"]["messages"][-1]["toolResultList"]["toolResults"][0]["functionResult"]["content"] or "AAA" in str(ygpt.calls[1]["json"]["messages"][-1])
+    ygpt.calls.clear()
+    ygpt.responses = [FakeResp(200, {"result": {"alternatives": [{"message": {"role": "assistant", "toolCallList": {"toolCalls": [{}]}}}]}})]
+    status, data, _ = _call(_event())
+    assert status == 502, "кривой toolCall — понятная ошибка, а не падение"
+
+
+def test_400_with_tools_retries_without_tools(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [FakeResp(400, {})]
+    status, data, _ = _call(_event())
+    assert status == 200 and data["answer"]
+    assert "tools" in ygpt.calls[0]["json"] and "tools" not in ygpt.calls[1]["json"], "повтор без инструментов"
+
+
+def test_tool_loop_after_limit_is_error_not_refusal(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [_tool_call(table="funds") for _ in range(index.MAX_TOOL_ROUNDS + 1)]
+    status, data, _ = _call(_event())
+    assert status == 502 and "tool loop" in data["detail"]
+
+
+def test_second_call_not_started_when_budget_spent(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [_tool_call(table="funds")]
+    t = {"now": 1000.0}
+    monkeypatch.setattr(index.time, "time", lambda: t["now"])
+    orig = ygpt.__call__
+
+    def slow(url, **kw):
+        t["now"] += 25  # первый вызов «съел» бюджет
+        return orig(url, **kw)
+    monkeypatch.setattr(index.requests, "post", slow)
+    status, data, _ = _call(_event())
+    assert status == 502 and "timeout" in data["detail"] and len(ygpt.calls) == 1
+
+
+def test_tool_results_do_not_confirm_foreign_numbers(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [_tool_call(table="funds", sort_by="commission_pct", order="asc")]
+    ygpt.answer = "У BBB комиссия 0.4, а у AAA — 7.7."
+    status, data, _ = _call(_event())
+    assert "7.7" in " ".join(data["unverified_numbers"]) and "0.4" not in " ".join(data["unverified_numbers"])

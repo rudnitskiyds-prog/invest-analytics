@@ -36,6 +36,8 @@ def _load_overview() -> str:
 
 DB = tools.load_db()  # таблицы платформы (kb/db.json, собирается при выкладке); нет файла — работаем по фактам экрана
 OVERVIEW = _load_overview()
+if not DB:
+    print("assistant: kb/db.json не найден, ответы только по фактам экрана")
 
 
 def _load_prompt() -> str:
@@ -143,17 +145,45 @@ def _chat_gemini(messages: list, budget: float = GEMINI_BUDGET):
     raise last from None
 
 
-def _chat(messages: list, context, timeout=CHAT_TIMEOUT, tool_specs=None):
-    """-> (текст ответа или None при фильтре содержимого, фактическая модель). Если выбранная модель недоступна
-    (400/404: нет в каталоге) — откат на yandexgpt."""
+def _timeout(deadline: float):
+    """Таймаут запроса к модели (connect, read) из остатка общего бюджета; connect+read <= left."""
+    left = min(YANDEX_MAX, deadline - time.time())
+    if left < 4:
+        raise Upstream("chat", "timeout")
+    return (min(3, left), max(left - 3, 1))
+
+
+def _plain(msgs: list) -> list:
+    """История без tool-сообщений: результаты инструментов — обычным текстом (для повтора без tools)."""
+    out = []
+    for m in msgs:
+        if "toolCallList" in m:
+            continue
+        if "toolResultList" in m:
+            body = "\n".join(r["functionResult"]["content"] for r in m["toolResultList"]["toolResults"])
+            out.append({"role": "user", "text": "Результат запроса данных платформы:\n" + body})
+        else:
+            out.append(m)
+    return out
+
+
+def _chat(messages: list, context, deadline: float, tool_specs=None):
+    """-> ((текст | None при фильтре содержимого | список вызовов инструментов), фактическая модель).
+    При 400/404 (модели нет в каталоге или она не принимает tools) пробуем по очереди: та же модель без tools, затем yandexgpt;
+    таймаут пересчитывается перед каждой попыткой."""
     model = os.environ.get("YANDEX_MODEL") or "yandexgpt"
-    try:
-        return _chat_model(messages, context, timeout, model, tool_specs), model
-    except Upstream as e:
-        if model == "yandexgpt" or e.status not in (400, 404):  # откат только когда модели нет в каталоге
-            raise
-        print(_tag(e, f"yandex:{model}") + " -> откат на yandexgpt")
-        return _chat_model(messages, context, timeout, "yandexgpt", tool_specs), "yandexgpt"
+    cands = [(model, tool_specs)]
+    if tool_specs:
+        cands.append((model, None))
+    if model != "yandexgpt":
+        cands.append(("yandexgpt", None))
+    for i, (m, ts) in enumerate(cands):
+        try:
+            return _chat_model(messages if ts else _plain(messages), context, _timeout(deadline), m, ts), m
+        except Upstream as e:
+            if i == len(cands) - 1 or e.status not in (400, 404):
+                raise
+            print(_tag(e, f"yandex:{m}") + f" -> повтор ({cands[i + 1][0]}{'' if cands[i + 1][1] else ', без инструментов'})")
 
 
 def _chat_model(messages: list, context, timeout, model: str, tool_specs=None):
@@ -181,7 +211,20 @@ def _chat_model(messages: list, context, timeout, model: str, tool_specs=None):
             return None
         calls = ((alt.get("message") or {}).get("toolCallList") or {}).get("toolCalls")
         if calls:
-            return [(c["functionCall"]["name"], c["functionCall"].get("arguments") or {}) for c in calls]
+            parsed = []
+            for c in calls:
+                fc = (c or {}).get("functionCall") or {}
+                args = fc.get("arguments")
+                if isinstance(args, str):  # аргументы бывают строкой JSON
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        args = {}
+                if fc.get("name"):
+                    parsed.append((fc["name"], args if isinstance(args, dict) else {}))
+            if not parsed:
+                raise Upstream("chat", "toolcall")
+            return parsed
         text = re.sub(r"<think>.*?</think>", "", alt["message"]["text"], flags=re.S).strip()  # рассуждения reasoning-моделей
         if not text:  # пустой ответ (например, обрезан без текста) — не отдаём пользователю как успех
             raise Upstream("chat", "empty")
@@ -191,27 +234,24 @@ def _chat_model(messages: list, context, timeout, model: str, tool_specs=None):
 
 
 def _yandex_answer(messages: list, context, started: float):
-    """Цикл «модель -> запрос данных -> результат -> модель». -> (текст | None, фактическая модель, текст всех результатов инструментов)."""
+    """Цикл «модель -> запрос данных -> результат -> модель». -> (текст | None, фактическая модель, текст результатов инструментов)."""
     specs = tools.tool_specs(DB) if DB else None
-    msgs, tool_text, ymodel = list(messages), "", ""
-    for _ in range(MAX_TOOL_ROUNDS + 1):
-        left = min(YANDEX_MAX, TOTAL_BUDGET - (time.time() - started))
-        if left < 4:
-            raise Upstream("chat", "timeout")
-        timeout = (min(3, max(left, 1)), max(left - 3, 1))
-        # после лимита раундов — без инструментов, модель обязана ответить текстом
-        use = specs if _ < MAX_TOOL_ROUNDS else None
-        res, ymodel = _chat(msgs, context, timeout, use)
+    deadline = started + TOTAL_BUDGET
+    msgs, tool_text = list(messages), ""
+    for rnd in range(MAX_TOOL_ROUNDS + 1):
+        # в последнем раунде инструменты не передаём: модель обязана ответить текстом
+        res, ymodel = _chat(msgs, context, deadline, specs if rnd < MAX_TOOL_ROUNDS else None)
         if not isinstance(res, list):
             return res, ymodel, tool_text
+        if rnd == MAX_TOOL_ROUNDS:
+            raise Upstream("chat", "tool loop")
         results = []
         for name, args in res:
             content = tools.run_tool(DB, name, args)
-            tool_text += "\n" + content
+            tool_text += "\n" + content.split("\n", 1)[-1]  # без служебной строки «найдено N, показано M»
             results.append({"functionResult": {"name": name, "content": content}})
         msgs.append({"role": "assistant", "toolCallList": {"toolCalls": [{"functionCall": {"name": n, "arguments": a}} for n, a in res]}})
         msgs.append({"role": "user", "toolResultList": {"toolResults": results}})
-    return None, ymodel, tool_text
 
 
 def _log(**fields):
@@ -279,7 +319,6 @@ def handler(event, context):
             err, used, fallback = e, "yandex", True
             print(_tag(e, "gemini"))
     if used == "yandex":
-        left = min(YANDEX_MAX, TOTAL_BUDGET - (time.time() - started))
         try:
             answer, ymodel, tool_text = _yandex_answer(messages, context, started)
             err = None

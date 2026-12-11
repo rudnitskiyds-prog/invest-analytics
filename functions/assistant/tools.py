@@ -53,15 +53,23 @@ def _match(cell, op, value) -> bool:
     a, b = _num(cell), _num(value)
     if a is not None and b is not None:
         return {"=": a == b, "!=": a != b, ">": a > b, ">=": a >= b, "<": a < b, "<=": a <= b}[op]
-    a, b = str(cell).lower(), str(value).lower()
-    return {"=": a == b, "!=": a != b}.get(op, False)
+    a, b = str(cell).lower(), str(value).lower()  # текст и даты ISO сравниваются как строки
+    return {"=": a == b, "!=": a != b, ">": a > b, ">=": a >= b, "<": a < b, "<=": a <= b}[op]
 
 
 def run_tool(db: dict, name: str, args) -> str:
-    """-> текст-результат для модели (таблица «|»); ошибки — текстом, чтобы модель могла поправить вызов."""
+    """-> текст-результат для модели (таблица «|»); любые ошибки — текстом, чтобы модель могла поправить вызов, а функция не падала."""
+    try:
+        return _run_tool(db, name, args)
+    except Exception as e:  # аргументы пишет модель: любой мусор не должен ронять handler
+        return f"Ошибка при выполнении запроса ({type(e).__name__}). Проверь аргументы."
+
+
+def _run_tool(db: dict, name: str, args) -> str:
     if name != "query_table" or not isinstance(args, dict):
         return "Ошибка: неизвестный инструмент."
-    t = db.get(args.get("table"))
+    tname = args.get("table")
+    t = db.get(tname) if isinstance(tname, str) else None
     if not t:
         return f"Ошибка: нет таблицы {args.get('table')!r}. Доступные: {', '.join(db)}."
     cols, rows = t["cols"], t["rows"]
@@ -87,7 +95,7 @@ def run_tool(db: dict, name: str, args) -> str:
         rows = sorted(have, key=key, reverse=desc) + [r for r in rows if r[i] is None]
     try:
         limit = max(1, min(int(args.get("limit") or 10), MAX_ROWS))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         limit = 10
     out = rows[:limit]
     head = f"{args['table']}: найдено {len(rows)}, показано {len(out)}\n" + "|".join(cols)

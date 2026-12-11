@@ -152,9 +152,16 @@ def blog_news():
 
 
 def build_db():
-    db = {"funds": funds(), "pif": pif(), "stocks": stocks(), "dividends": dividends(), "bonds": bonds(), "deposits": deposits(),
-          "portfolios": portfolios(), "index_members": index_members(), "macro": macro()}
-    db.update(npf()); db.update(blog_news())
+    """Таблица, которую не удалось собрать (сменилась схема данных), пропускается с предупреждением: остальные работают."""
+    db = {}
+    parts = [("funds", funds), ("pif", pif), ("stocks", stocks), ("dividends", dividends), ("bonds", bonds), ("deposits", deposits),
+             ("portfolios", portfolios), ("index_members", index_members), ("macro", macro), ("npf", npf), ("blog_news", blog_news)]
+    for key, fn in parts:
+        try:
+            res = fn()
+            db.update({key: res} if "cols" in res else res)
+        except Exception as e:  # noqa: BLE001
+            print(f"::warning::таблица {key} для ассистента не собрана: {type(e).__name__}: {e}", file=sys.stderr)
     return db
 
 
@@ -166,10 +173,10 @@ OVERVIEW = ("## Разделы платформы FinServ\nГлавная и п�
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     db = build_db()
+    if not db:
+        sys.exit("база ассистента пуста")
     (OUT / "db.json").write_text(json.dumps(db, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     (OUT / "overview.txt").write_text(OVERVIEW, encoding="utf-8")
-    for name in ("overview.txt",):
-        pass
     for k, t in db.items():
         print(f"{k}: {len(t['rows'])} строк", file=sys.stderr)
     print(f"db.json: {(OUT / 'db.json').stat().st_size // 1024} КБ", file=sys.stderr)
