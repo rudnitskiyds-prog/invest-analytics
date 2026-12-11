@@ -9,7 +9,7 @@ MAX_FIELD = 300
 
 PROVIDER_NAMES = {"yandex": "YandexGPT", "gemini": "Gemini"}
 # Модели Yandex AI Studio (YANDEX_MODEL) -> название в подписи ответа.
-YANDEX_MODEL_NAMES = {"aliceai-llm": "Alice AI LLM", "yandexgpt-5.1": "YandexGPT 5.1 Pro", "deepseek-v4.1-flash": "DeepSeek V4.1 Flash", "glm-5.4": "GLM 5.4"}
+YANDEX_MODEL_NAMES = {"aliceai-llm": "Alice AI LLM", "aliceai-llm-flash": "Alice AI LLM Flash", "yandexgpt-5.1": "YandexGPT 5.1 Pro", "deepseek-v4.1-flash": "DeepSeek V4.1 Flash", "glm-5.4": "GLM 5.4"}
 
 
 def label(provider: str = "yandex", model: str = "") -> str:

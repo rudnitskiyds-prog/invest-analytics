@@ -18,13 +18,14 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 GEMINI_FALLBACKS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")  # как в core/data/news_editor.py
 GEMINI_DEFAULT = "gemini-3.8-flash"
 GEMINI_BUDGET = 12.0   # с на все попытки Gemini; таймаут функции — 30 с, лимит шлюза ~35 с
-YANDEX_MAX = 14.0      # потолок на YandexGPT; фактически — остаток от общего дедлайна
+YANDEX_MAX = 15.0      # потолок на YandexGPT; фактически — остаток от общего дедлайна
 TOTAL_BUDGET = 27.0    # общий дедлайн от старта (запас на запуск и разбор)
 # Арифметика: таймаут запроса = (connect<=3, read=left-3), то есть connect+read<=left. Gemini <=12 с, затем Yandex
 # <=min(14, 27-прошло) => худший путь 12+14=26 <= 27 < 30 (таймаут функции) < ~35 (шлюз).
 GEMINI_SHORT_COOLDOWN = 90.0  # с: после ReadTimeout
 GEMINI_BLOCK = {"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT"}
 MAX_TOKENS = 800
+KB_MAX_CHARS = 120_000  # ~50 тыс. токенов на русском тексте с цифрами, остальное окна — вопрос, факты экрана и ответ
 
 
 def _load_kb() -> dict:
@@ -235,6 +236,8 @@ def handler(event, context):
         provider = "yandex"
 
     kb = "\n".join(KB[t] for t in (*KB_ALWAYS, *kb_topics(question, screen["route"])) if t in KB)
+    if len(kb) > KB_MAX_CHARS:  # окно Alice AI LLM Flash — 65 тыс. токенов; шире — обрезаем хвост (в таблицах он наименее важный)
+        kb = kb[:KB_MAX_CHARS]
     messages = build_messages(SYSTEM_PROMPT, question, screen, kb)
     used, fallback, answer, err, ymodel = provider, False, None, None, ""
     if provider == "gemini":

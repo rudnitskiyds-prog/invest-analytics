@@ -39,8 +39,8 @@ def funds():
     out = table("Биржевые фонды (БПИФ/ETF), отсортированы по комиссии от низкой",
                 "тикер|название|УК|класс активов|комиссия, % год.|СЧА, млн руб.|CAGR, %|макс. просадка, %|Шарп", rows)
     cbr = [r for r in load("cbr_funds")["funds"] if r.get("fee_total_pct") is not None]
-    cbr = sorted((r for r in cbr if r["type"] != "Закрытый"), key=lambda r: r["fee_total_pct"])[:120]  # закрытые ЗПИФ недоступны розничному инвестору
-    out += "\n" + table("ОПИФ, интервальные и биржевые ПИФ по данным Банка России: 120 с самой низкой полной комиссией",
+    cbr.sort(key=lambda r: r["fee_total_pct"])
+    out += "\n" + table("Все ПИФ по данным Банка России с известной полной комиссией, по возрастанию комиссии",
                         "ISIN|название|тип|УК|стратегия|полная комиссия, % год.|доходность 12 мес., %",
                         [[r["isin"], s(r["name"], 55), r["type"], s(r.get("uk"), 25), s(r.get("strategy"), 12),
                           n(r["fee_total_pct"]), n(r.get("ret_12m"), 1, 100)] for r in cbr])
@@ -69,11 +69,11 @@ def bonds():
             continue
         rows.append(r)
     ofz = [r for r in rows if r["board"] == "TQOB"]
-    corp = sorted((r for r in rows if r["board"] != "TQOB"), key=lambda r: -r["yield"])[:250]
+    corp = sorted((r for r in rows if r["board"] != "TQOB"), key=lambda r: -r["yield"])
     fmt = lambda r: [r["secid"], s(r["name"], 30), "ОФЗ" if r["board"] == "TQOB" else "корп.", n(r["yield"], 1, 100),
                      n(r.get("coupon_pct"), 1, 100) if r.get("coupon_pct") is not None else "", s(r.get("maturity_date"), 10),
                      n(r.get("price_pct"), 1), n((r.get("duration_days") or 0) / 365, 1)]
-    return table("Облигации в рублях (все ОФЗ и 250 корпоративных с самой высокой доходностью)",
+    return table("Облигации в рублях с известной доходностью, по убыванию доходности: ОФЗ, затем корпоративные",
                  "код|название|тип|доходность к погашению, %|купон, %|погашение|цена, % номинала|дюрация, лет",
                  [fmt(r) for r in sorted(ofz, key=lambda r: -r["yield"]) + corp])
 
@@ -86,8 +86,8 @@ def deposits():
     rows = [r for r in d["rows"] if r[f["rate"]] is not None and r[f["term_days"]]]
     out = f"Вклады: {len(rows)} предложений, {len(banks)} банков; источники: " + ", ".join(f"{x['name']} ({x['count']})" for x in d["sources"]) + ".\n"
     for lo, hi, name in ((0, 120, "до 4 месяцев"), (121, 240, "5-8 месяцев"), (241, 500, "около года"), (501, 5000, "от 1,5 лет")):
-        pick = sorted((r for r in rows if lo <= r[f["term_days"]] <= hi), key=lambda r: -r[f["rate"]])[:25]
-        out += "\n" + table(f"Вклады, срок {name}: 25 лучших по ставке",
+        pick = sorted((r for r in rows if lo <= r[f["term_days"]] <= hi), key=lambda r: -r[f["rate"]])[:40]  # все 2800 предложений не влезают в окно быстрой модели (65 тыс. токенов)
+        out += "\n" + table(f"Вклады, срок {name}: 40 лучших по ставке",
                             "банк|вклад|срок, дней|ставка, % год.|мин. сумма, руб.|капитализация|пополнение",
                             [[s(banks[r[f["bank"]]]["name"], 30), s(cell(r[f["name"]]), 35), str(r[f["term_days"]]), n(r[f["rate"]], 2, 100),
                               str(r[f["amount_min"]] or ""), str(r[f["capitalization"]] or ""), "да" if r[f["replenish"]] else "нет"] for r in pick])
