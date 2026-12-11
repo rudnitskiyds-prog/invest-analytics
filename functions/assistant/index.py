@@ -18,7 +18,7 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:ge
 GEMINI_FALLBACKS = ("gemini-3.6-flash", "gemini-3.5-flash-lite")  # как в core/data/news_editor.py
 GEMINI_DEFAULT = "gemini-3.8-flash"
 GEMINI_BUDGET = 12.0   # с на все попытки Gemini; таймаут функции — 30 с, лимит шлюза ~35 с
-YANDEX_MAX = 15.0      # потолок на YandexGPT; фактически — остаток от общего дедлайна
+YANDEX_MAX = 14.0      # потолок на YandexGPT; фактически — остаток от общего дедлайна
 TOTAL_BUDGET = 27.0    # общий дедлайн от старта (запас на запуск и разбор)
 # Арифметика: таймаут запроса = (connect<=3, read=left-3), то есть connect+read<=left. Gemini <=12 с, затем Yandex
 # <=min(14, 27-прошло) => худший путь 12+14=26 <= 27 < 30 (таймаут функции) < ~35 (шлюз).
