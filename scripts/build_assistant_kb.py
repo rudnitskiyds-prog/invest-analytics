@@ -111,6 +111,41 @@ def macro():
     return out
 
 
+def npf():
+    """НПФ: доходность и активы по годам (Банк России), последний квартал рынка и структура портфеля по классам активов."""
+    base = DATA / "npf"
+    ld = lambda name: json.loads((base / f"{name}.json").read_text(encoding="utf-8"))
+    meta, yl, struct, quarterly = ld("meta"), ld("yields"), ld("struct"), ld("market-quarterly")
+    years = yl["years"][-3:]
+    rows = []
+    for f in yl["funds"]:
+        if not f.get("matched"):
+            continue
+        y = f["rows"]
+        cell = lambda key, scale=1.0: [n((y.get(str(yr)) or {}).get(key), 1 if key.startswith("y_") else 0, scale) for yr in years]
+        rows.append([s(f["name"], 40)] + cell("assets", 1e-9) + cell("y_res_net") + cell("y_acc_net"))
+    rows.sort(key=lambda r: -float((r[1:4][-1] or "0").replace(",", ".")))
+    head = "фонд|" + "|".join(f"активы {yr}, млрд руб." for yr in years) + "|" + "|".join(f"доходность резервов {yr}, %" for yr in years) \
+           + "|" + "|".join(f"доходность накоплений {yr}, %" for yr in years)
+    out = table("НПФ: активы и доходность по годам (Банк России; доходность за вычетом вознаграждения, % годовых; фонды по убыванию активов)", head, rows)
+    last, names = {}, {i: f["name"] for i, f in enumerate(meta["funds"])}
+    for x in struct:
+        k = (x["f"], x["k"])
+        if k not in last or x["d"] > last[k]["d"]:
+            last[k] = x
+    cls = [c["s"] for c in meta["classes"]]
+    srows = []
+    for (fi, kind), x in sorted(last.items()):
+        pairs = sorted(zip(x["r"][0::2], x["r"][1::2]), key=lambda p: -p[1])[:4]
+        srows.append([names[fi], "резервы" if kind == 0 else "накопления", x["d"], "; ".join(f"{cls[i]} {n(v, 1)} %" for i, v in pairs)])
+    out += "\n" + table("НПФ: крупнейшие классы активов в портфеле (последняя дата раскрытия)", "фонд|средства|дата|классы активов, доля", srows)
+    q = quarterly[-1]
+    out += "\n" + table(f"НПФ: активы на {q['date']} (рынок)", "фонд|активы, млрд руб.|резервы, млрд руб.|накопления, млрд руб.",
+                         [[s(f["name"], 40), n(f["assets"], 1, 1e-9), n(f.get("reserves"), 1, 1e-9), n(f.get("accum"), 1, 1e-9)]
+                          for f in sorted(q["funds"], key=lambda f: -(f.get("assets") or 0))])
+    return out
+
+
 def overview():
     blog = load("blog")["posts"]
     return ("## Разделы платформы FinServ\n"
@@ -120,7 +155,7 @@ def overview():
             "## Статьи блога\n" + "\n".join(s(p["title"], 90) for p in blog) + "\n")
 
 
-TOPICS = {"overview": overview, "macro": macro, "portfolios": portfolios, "funds": funds, "stocks": stocks, "bonds": bonds, "deposits": deposits}
+TOPICS = {"overview": overview, "macro": macro, "portfolios": portfolios, "funds": funds, "stocks": stocks, "bonds": bonds, "deposits": deposits, "npf": npf}
 
 
 def main():
