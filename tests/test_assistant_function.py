@@ -572,15 +572,15 @@ def test_verify_numbers_negative_fact_round3(answer, expected):
 
 
 def test_model_not_in_catalog_falls_back_to_yandexgpt(ygpt, monkeypatch):
-    monkeypatch.setenv("YANDEX_MODEL", "qwen3-235b-a22b-fp8")
+    monkeypatch.setenv("YANDEX_MODEL", "aliceai-llm")
     ygpt.responses = [FakeResp(404, {})]
     status, data, _ = _call(_event())
     assert status == 200 and "YandexGPT" in data["label"]
-    assert "qwen3-235b-a22b-fp8" in ygpt.calls[0]["json"]["modelUri"] and "/yandexgpt/" in ygpt.calls[1]["json"]["modelUri"]
+    assert "aliceai-llm" in ygpt.calls[0]["json"]["modelUri"] and "/yandexgpt/" in ygpt.calls[1]["json"]["modelUri"]
 
 
 def test_reasoning_block_is_stripped(ygpt, monkeypatch):
-    monkeypatch.setenv("YANDEX_MODEL", "deepseek-v32")
+    monkeypatch.setenv("YANDEX_MODEL", "deepseek-v4.1-flash")
     ygpt.answer = "<think>думаю</think>Просадка — падение от пика."
     status, data, _ = _call(_event())
     assert data["answer"] == "Просадка — падение от пика." and "DeepSeek" in data["label"]
