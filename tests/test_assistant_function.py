@@ -584,3 +584,9 @@ def test_reasoning_block_is_stripped(ygpt, monkeypatch):
     ygpt.answer = "<think>думаю</think>Просадка — падение от пика."
     status, data, _ = _call(_event())
     assert data["answer"] == "Просадка — падение от пика." and "DeepSeek" in data["label"]
+
+
+def test_reasoning_disabled_for_deepseek(ygpt, monkeypatch):
+    monkeypatch.setenv("YANDEX_MODEL", "deepseek-v4.1-flash")
+    _call(_event())
+    assert ygpt.calls[0]["json"]["reasoningOptions"] == {"mode": "DISABLED"}

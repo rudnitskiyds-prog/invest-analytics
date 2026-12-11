@@ -156,6 +156,8 @@ def _chat_model(messages: list, context, timeout, model: str):
     payload = {"modelUri": f"gpt://{folder}/{model}/latest",
                "completionOptions": {"stream": False, "temperature": 0.2, "maxTokens": str(MAX_TOKENS)},
                "messages": messages}
+    if model.startswith(("deepseek", "glm")):  # у этих моделей рассуждение включено по умолчанию: съедает токены и время
+        payload["reasoningOptions"] = {"mode": "DISABLED"}
     try:
         r = requests.post(CHAT_URL, json=payload, timeout=timeout,
                           headers={"Authorization": f"Bearer {token}", "x-folder-id": folder})
