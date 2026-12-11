@@ -626,3 +626,7 @@ def test_trim_kb_keeps_head_and_rare_word_hits():
     assert "T0|" in out and "T29|" in out and "T30|" not in out, "первые 30 строк таблицы"
     assert "LQDT|Ликвидность" in out, "строка с редким словом вопроса из хвоста"
     assert "T99|" not in out, "частое слово («комиссия») хвост не раскрывает"
+
+
+def test_kb_npf_topic_by_question():
+    assert logic.kb_topics("У какого НПФ самая высокая доходность накоплений?") == ["npf"]
