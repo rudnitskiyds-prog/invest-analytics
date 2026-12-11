@@ -9,8 +9,9 @@ from pathlib import Path
 
 import requests
 
-from logic import (FALLBACK_SYSTEM_PROMPT, KB_ALWAYS, REFUSAL, BadRequest, build_messages,
-                   is_advice_request, kb_fact, kb_topics, label, parse_request, trim_kb, verify_numbers)
+import tools
+from logic import (FALLBACK_SYSTEM_PROMPT, REFUSAL, BadRequest, build_messages, is_advice_request, kb_fact, label,
+                   parse_request, verify_numbers)
 
 CHAT_URL = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
 CHAT_TIMEOUT = (3, 20)  # YandexGPT: подключение, чтение
@@ -25,16 +26,18 @@ TOTAL_BUDGET = 27.0    # общий дедлайн от старта (запас
 GEMINI_SHORT_COOLDOWN = 90.0  # с: после ReadTimeout
 GEMINI_BLOCK = {"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT"}
 MAX_TOKENS = 800
-KB_MAX_CHARS = 40_000  # ~17 тыс. токенов: чем короче запрос, тем быстрее ответ (полные таблицы давали >40 с и срабатывание модерации)
+MAX_TOOL_ROUNDS = 3    # сколько раз подряд модель может запросить данные, потом — итоговый ответ
 
 
-def _load_kb() -> dict:
-    """База знаний (kb/*.txt) собирается при выкладке из public/data (scripts/build_assistant_kb.py); нет файлов — работаем по фактам экрана."""
-    d = Path(__file__).with_name("kb")
-    return {p.stem: p.read_text(encoding="utf-8") for p in d.glob("*.txt")} if d.is_dir() else {}
+def _load_overview() -> str:
+    p = Path(__file__).with_name("kb") / "overview.txt"
+    return p.read_text(encoding="utf-8") if p.is_file() else ""
 
 
-KB = _load_kb()
+DB = tools.load_db()  # таблицы платформы (kb/db.json, собирается при выкладке); нет файла — работаем по фактам экрана
+OVERVIEW = _load_overview()
+if not DB:
+    print("assistant: kb/db.json не найден, ответы только по фактам экрана")
 
 
 def _load_prompt() -> str:
@@ -142,20 +145,49 @@ def _chat_gemini(messages: list, budget: float = GEMINI_BUDGET):
     raise last from None
 
 
-def _chat(messages: list, context, timeout=CHAT_TIMEOUT):
-    """-> (текст ответа или None при фильтре содержимого, фактическая модель). Если выбранная модель недоступна
-    (400/404: нет в каталоге) — откат на yandexgpt."""
+def _timeout(deadline: float):
+    """Таймаут запроса к модели (connect, read) из остатка общего бюджета; connect+read <= left."""
+    left = min(YANDEX_MAX, deadline - time.time())
+    if left < 4:
+        raise Upstream("chat", "timeout")
+    return (min(3, left), max(left - 3, 1))
+
+
+def _plain(msgs: list) -> list:
+    """История без tool-сообщений: результаты инструментов — обычным текстом (для повтора без tools)."""
+    out = []
+    for m in msgs:
+        if "toolCallList" in m:
+            continue
+        if "toolResultList" in m:
+            body = "\n".join(r["functionResult"]["content"] for r in m["toolResultList"]["toolResults"])
+            out.append({"role": "user", "text": "Результат запроса данных платформы:\n" + body})
+        else:
+            out.append(m)
+    return out
+
+
+def _chat(messages: list, context, deadline: float, tool_specs=None):
+    """-> ((текст | None при фильтре содержимого | список вызовов инструментов), фактическая модель).
+    При 400/404 (модели нет в каталоге или она не принимает tools) пробуем по очереди: та же модель без tools, затем yandexgpt;
+    таймаут пересчитывается перед каждой попыткой."""
     model = os.environ.get("YANDEX_MODEL") or "yandexgpt"
-    try:
-        return _chat_model(messages, context, timeout, model), model
-    except Upstream as e:
-        if model == "yandexgpt" or e.status not in (400, 404):  # откат только когда модели нет в каталоге
-            raise
-        print(_tag(e, f"yandex:{model}") + " -> откат на yandexgpt")
-        return _chat_model(messages, context, timeout, "yandexgpt"), "yandexgpt"
+    cands = [(model, tool_specs)]
+    if tool_specs:
+        cands.append((model, None))
+    if model != "yandexgpt":
+        cands.append(("yandexgpt", None))
+    for i, (m, ts) in enumerate(cands):
+        try:
+            return _chat_model(messages if ts else _plain(messages), context, _timeout(deadline), m, ts), m
+        except Upstream as e:
+            if i == len(cands) - 1 or e.status not in (400, 404):
+                raise
+            print(_tag(e, f"yandex:{m}") + f" -> повтор ({cands[i + 1][0]}{'' if cands[i + 1][1] else ', без инструментов'})")
 
 
-def _chat_model(messages: list, context, timeout, model: str):
+def _chat_model(messages: list, context, timeout, model: str, tool_specs=None):
+    """-> текст | None (фильтр содержимого) | список (name, arguments) — модель просит данные."""
     tok = getattr(context, "token", None)
     token = tok.get("access_token") if isinstance(tok, dict) else None
     folder = os.environ.get("YC_FOLDER_ID")
@@ -166,6 +198,8 @@ def _chat_model(messages: list, context, timeout, model: str):
     payload = {"modelUri": f"gpt://{folder}/{model}/latest",
                "completionOptions": {"stream": False, "temperature": 0.2, "maxTokens": str(MAX_TOKENS)},
                "messages": messages}
+    if tool_specs:
+        payload["tools"] = tool_specs
     if model.startswith(("deepseek", "glm")):  # у этих моделей рассуждение включено по умолчанию: съедает токены и время
         payload["reasoningOptions"] = {"mode": "DISABLED"}
     try:
@@ -175,12 +209,49 @@ def _chat_model(messages: list, context, timeout, model: str):
         alt = r.json()["result"]["alternatives"][0]
         if "CONTENT_FILTER" in str(alt.get("status", "")):
             return None
+        calls = ((alt.get("message") or {}).get("toolCallList") or {}).get("toolCalls")
+        if calls:
+            parsed = []
+            for c in calls:
+                fc = (c or {}).get("functionCall") or {}
+                args = fc.get("arguments")
+                if isinstance(args, str):  # аргументы бывают строкой JSON
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        args = {}
+                if fc.get("name"):
+                    parsed.append((fc["name"], args if isinstance(args, dict) else {}))
+            if not parsed:
+                raise Upstream("chat", "toolcall")
+            return parsed
         text = re.sub(r"<think>.*?</think>", "", alt["message"]["text"], flags=re.S).strip()  # рассуждения reasoning-моделей
         if not text:  # пустой ответ (например, обрезан без текста) — не отдаём пользователю как успех
             raise Upstream("chat", "empty")
         return text
     except (requests.RequestException, ValueError, KeyError, IndexError, AttributeError, TypeError) as e:
         raise Upstream("chat", *_reason(e)) from None
+
+
+def _yandex_answer(messages: list, context, started: float):
+    """Цикл «модель -> запрос данных -> результат -> модель». -> (текст | None, фактическая модель, текст результатов инструментов)."""
+    specs = tools.tool_specs(DB) if DB else None
+    deadline = started + TOTAL_BUDGET
+    msgs, tool_text = list(messages), ""
+    for rnd in range(MAX_TOOL_ROUNDS + 1):
+        # в последнем раунде инструменты не передаём: модель обязана ответить текстом
+        res, ymodel = _chat(msgs, context, deadline, specs if rnd < MAX_TOOL_ROUNDS else None)
+        if not isinstance(res, list):
+            return res, ymodel, tool_text
+        if rnd == MAX_TOOL_ROUNDS:
+            raise Upstream("chat", "tool loop")
+        results = []
+        for name, args in res:
+            content = tools.run_tool(DB, name, args)
+            tool_text += "\n" + content.split("\n", 1)[-1]  # без служебной строки «найдено N, показано M»
+            results.append({"functionResult": {"name": name, "content": content}})
+        msgs.append({"role": "assistant", "toolCallList": {"toolCalls": [{"functionCall": {"name": n, "arguments": a}} for n, a in res]}})
+        msgs.append({"role": "user", "toolResultList": {"toolResults": results}})
 
 
 def _log(**fields):
@@ -235,10 +306,9 @@ def handler(event, context):
             print(json.dumps({"provider_invalid": provider[:32]}, ensure_ascii=False))
         provider = "yandex"
 
-    kb = "\n".join(trim_kb(KB[t], question) for t in (*KB_ALWAYS, *kb_topics(question, screen["route"])) if t in KB)
-    if len(kb) > KB_MAX_CHARS:  # страховка: обрезаем хвост
-        kb = kb[:KB_MAX_CHARS]
+    kb = (OVERVIEW + "\nТаблицы данных платформы (строки из них запрашивай инструментом query_table):\n" + tools.catalog(DB)) if DB else ""
     messages = build_messages(SYSTEM_PROMPT, question, screen, kb)
+    tool_text = ""
     used, fallback, answer, err, ymodel = provider, False, None, None, ""
     if provider == "gemini":
         try:
@@ -249,9 +319,8 @@ def handler(event, context):
             err, used, fallback = e, "yandex", True
             print(_tag(e, "gemini"))
     if used == "yandex":
-        left = min(YANDEX_MAX, TOTAL_BUDGET - (time.time() - started))
         try:
-            answer, ymodel = _chat(messages, context, (min(3, max(left, 1)), max(left - 3, 1)))
+            answer, ymodel, tool_text = _yandex_answer(messages, context, started)
             err = None
         except Upstream as e:
             text = ("Нет доступа к ассистенту (настройка доступа)." if e.status in (401, 403)
@@ -263,7 +332,7 @@ def handler(event, context):
     if answer is None:  # блокировка по безопасности / CONTENT_FILTER
         return done(200, refusal(used), refused=True, content_filter=True, provider=used, fallback=fallback)
 
-    facts_used, unverified = verify_numbers(answer, screen["facts"] + ([kb_fact(kb)] if kb else []), question)
+    facts_used, unverified = verify_numbers(answer, screen["facts"] + ([kb_fact(OVERVIEW + tool_text)] if tool_text or OVERVIEW else []), question)
     return done(200, {"answer": answer, "facts_used": facts_used, "unverified_numbers": unverified,
                       "label": label(used, ymodel), "provider": used},
                 answer_len=len(answer), unverified=len(unverified), provider=used, fallback=fallback)

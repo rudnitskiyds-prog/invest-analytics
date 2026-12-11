@@ -29,6 +29,7 @@ def _load(name: str, path: Path):
 
 
 logic = _load("logic", FN / "logic.py")
+_load("tools", FN / "tools.py")
 index = _load("assistant_index", FN / "index.py")
 
 NBSP, NNBSP = " ", " "
@@ -233,7 +234,7 @@ def ygpt(monkeypatch):
     monkeypatch.setenv("YC_FOLDER_ID", "b1gfolder")
     monkeypatch.setenv("YANDEX_MODEL", "yandexgpt-lite")
     monkeypatch.delenv("RATE_LIMIT_PER_MIN", raising=False)
-    monkeypatch.setattr(index, "KB", {})  # не зависеть от локально собранной kb/
+    monkeypatch.setattr(index, "DB", {})  # не зависеть от локально собранной kb/
     index._hits.clear()
     g = YGPT()
     monkeypatch.setattr(index.requests, "post", g)
@@ -593,36 +594,116 @@ def test_reasoning_disabled_for_deepseek(ygpt, monkeypatch):
     assert ygpt.calls[0]["json"]["reasoningOptions"] == {"mode": "DISABLED"}
 
 
-def test_kb_topics_by_question_and_route():
-    assert logic.kb_topics("Какой фонд имеет самую низкую комиссию?") == ["funds"]
-    assert "deposits" in logic.kb_topics("лучший вклад на год") and "bonds" in logic.kb_topics("доходность ОФЗ")
-    assert logic.kb_topics("что такое просадка", "/screener/stocks") == ["stocks"]
+DB = {"funds": {"title": "Фонды", "cols": ["ticker", "name", "commission_pct", "trade_status"],
+                "rows": [["AAA", "Дорогой", 1.5, "Торгуется"], ["BBB", "Дешёвый", 0.4, "Торгуется"], ["CCC", "Закрыт", 0.1, "Заблокирован"], ["DDD", "Без данных", None, "Торгуется"]]}}
 
 
-def test_kb_goes_to_model_and_its_numbers_are_not_unverified(ygpt, monkeypatch):
-    monkeypatch.setattr(index, "KB", {"overview": "О", "funds": "## Фонды\nLQDT|Короткие РЕПО|0,40|"})
-    ygpt.answer = "Самая низкая комиссия у LQDT: 0,40 % годовых."
+def _tool_call(**args):
+    return FakeResp(200, {"result": {"alternatives": [{"status": "ALTERNATIVE_STATUS_TOOL_CALLS", "message": {"role": "assistant", "toolCallList": {
+        "toolCalls": [{"functionCall": {"name": "query_table", "arguments": args}}]}}}]}})
+
+
+def test_tool_query_sort_filter_and_contains():
+    tl = index.tools
+    out = tl.run_tool(DB, "query_table", {"table": "funds", "sort_by": "commission_pct", "order": "asc", "filter_column": "trade_status",
+                                          "filter_op": "=", "filter_value": "Торгуется", "limit": 2})
+    rows = out.splitlines()[2:]
+    assert rows[0].startswith("BBB|") and rows[1].startswith("AAA|") and len(rows) == 2, "CCC заблокирован, DDD без комиссии в конце и за пределами limit"
+    assert "найдено 3" in out
+    assert tl.run_tool(DB, "query_table", {"table": "funds", "contains": "ccc"}).splitlines()[2].startswith("CCC|")
+    assert "Ошибка" in tl.run_tool(DB, "query_table", {"table": "nope"}) and "Ошибка" in tl.run_tool(DB, "query_table", {"table": "funds", "sort_by": "x"})
+
+
+def test_model_calls_tool_then_answers(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [_tool_call(table="funds", sort_by="commission_pct", order="asc", filter_column="trade_status", filter_op="=", filter_value="Торгуется")]
+    ygpt.answer = "Самая низкая комиссия у BBB: 0.4"
     status, data, _ = _call(_event(_body(question="Какой фонд имеет самую низкую комиссию?")))
-    assert status == 200 and data["unverified_numbers"] == []
-    user = ygpt.calls[0]["json"]["messages"][1]["text"]
-    assert "LQDT|Короткие РЕПО|0,40" in user and "База знаний платформы" in user
+    assert status == 200 and data["answer"].startswith("Самая низкая") and data["unverified_numbers"] == []
+    assert len(ygpt.calls) == 2 and "tools" in ygpt.calls[0]["json"]
+    second = ygpt.calls[1]["json"]["messages"]
+    assert second[-2]["toolCallList"]["toolCalls"][0]["functionCall"]["name"] == "query_table"
+    assert "BBB|Дешёвый|0.4" in second[-1]["toolResultList"]["toolResults"][0]["functionResult"]["content"]
 
 
-def test_kb_builder_makes_all_topics(tmp_path, monkeypatch):
+def test_tool_rounds_are_limited(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [_tool_call(table="funds") for _ in range(index.MAX_TOOL_ROUNDS)]
+    status, data, _ = _call(_event())
+    assert status == 200 and len(ygpt.calls) == index.MAX_TOOL_ROUNDS + 1 and "tools" not in ygpt.calls[-1]["json"]
+
+
+def test_kb_builder_makes_db(tmp_path, monkeypatch):
     import importlib.util
     spec = importlib.util.spec_from_file_location("kbb", FN.parent.parent / "scripts" / "build_assistant_kb.py")
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     monkeypatch.setattr(m, "OUT", tmp_path)
     m.main()
-    assert {p.stem for p in tmp_path.glob("*.txt")} == set(m.TOPICS)
-    funds = (tmp_path / "funds.txt").read_text(encoding="utf-8")
-    assert "комиссия" in funds.splitlines()[1] and len(funds) > 5000
+    db = json.loads((tmp_path / "db.json").read_text(encoding="utf-8"))
+    assert {"funds", "pif", "stocks", "bonds", "deposits", "npf_years", "dividends", "blog"} <= set(db)
+    assert all(len(r) == len(t["cols"]) for t in db.values() for r in t["rows"]), "строки совпадают по ширине со столбцами"
 
 
-def test_trim_kb_keeps_head_and_rare_word_hits():
-    rows = "\n".join(f"T{i}|Фонд {i}|0,{i}" for i in range(100))
-    kb = "## Фонды\nтикер|название|комиссия\n" + rows + "\nLQDT|Ликвидность|9,9"
-    out = logic.trim_kb(kb, "Какая комиссия у LQDT?")
-    assert "T0|" in out and "T29|" in out and "T30|" not in out, "первые 30 строк таблицы"
-    assert "LQDT|Ликвидность" in out, "строка с редким словом вопроса из хвоста"
-    assert "T99|" not in out, "частое слово («комиссия») хвост не раскрывает"
+def test_tool_garbage_arguments_never_raise():
+    tl = index.tools
+    for args in ({"table": ["funds"]}, {"table": {"a": 1}}, {"table": "funds", "limit": float("inf")}, {"table": "funds", "limit": "abc"},
+                 {"table": "funds", "filter_column": "commission_pct", "filter_op": ">", "filter_value": 5}, {"table": "funds", "sort_by": ["x"]}, "строка", None):
+        out = tl.run_tool(DB, "query_table", args)
+        assert isinstance(out, str) and out, args
+
+
+def test_tool_date_and_text_comparison_not_silently_empty():
+    db = {"d": {"title": "t", "cols": ["id", "date"], "rows": [["a", "2026-01-05"], ["b", "2025-12-31"]]}}
+    out = index.tools.run_tool(db, "query_table", {"table": "d", "filter_column": "date", "filter_op": ">=", "filter_value": "2026-01-01"})
+    assert "a|2026-01-05" in out and "b|" not in out
+
+
+def test_arguments_as_json_string_and_bad_toolcall(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    call = FakeResp(200, {"result": {"alternatives": [{"message": {"role": "assistant", "toolCallList": {"toolCalls": [
+        {"functionCall": {"name": "query_table", "arguments": '{"table": "funds", "limit": 1}'}}]}}}]}})
+    ygpt.responses = [call]
+    status, data, _ = _call(_event())
+    assert status == 200 and "BBB" in ygpt.calls[1]["json"]["messages"][-1]["toolResultList"]["toolResults"][0]["functionResult"]["content"] or "AAA" in str(ygpt.calls[1]["json"]["messages"][-1])
+    ygpt.calls.clear()
+    ygpt.responses = [FakeResp(200, {"result": {"alternatives": [{"message": {"role": "assistant", "toolCallList": {"toolCalls": [{}]}}}]}})]
+    status, data, _ = _call(_event())
+    assert status == 502, "кривой toolCall — понятная ошибка, а не падение"
+
+
+def test_400_with_tools_retries_without_tools(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [FakeResp(400, {})]
+    status, data, _ = _call(_event())
+    assert status == 200 and data["answer"]
+    assert "tools" in ygpt.calls[0]["json"] and "tools" not in ygpt.calls[1]["json"], "повтор без инструментов"
+
+
+def test_tool_loop_after_limit_is_error_not_refusal(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [_tool_call(table="funds") for _ in range(index.MAX_TOOL_ROUNDS + 1)]
+    status, data, _ = _call(_event())
+    assert status == 502 and "tool loop" in data["detail"]
+
+
+def test_second_call_not_started_when_budget_spent(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [_tool_call(table="funds")]
+    t = {"now": 1000.0}
+    monkeypatch.setattr(index.time, "time", lambda: t["now"])
+    orig = ygpt.__call__
+
+    def slow(url, **kw):
+        t["now"] += 25  # первый вызов «съел» бюджет
+        return orig(url, **kw)
+    monkeypatch.setattr(index.requests, "post", slow)
+    status, data, _ = _call(_event())
+    assert status == 502 and "timeout" in data["detail"] and len(ygpt.calls) == 1
+
+
+def test_tool_results_do_not_confirm_foreign_numbers(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "DB", DB)
+    ygpt.responses = [_tool_call(table="funds", sort_by="commission_pct", order="asc")]
+    ygpt.answer = "У BBB комиссия 0.4, а у AAA — 7.7."
+    status, data, _ = _call(_event())
+    assert "7.7" in " ".join(data["unverified_numbers"]) and "0.4" not in " ".join(data["unverified_numbers"])

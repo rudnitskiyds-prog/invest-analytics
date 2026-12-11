@@ -132,60 +132,19 @@ def build_messages(system_prompt: str, question: str, screen: dict, kb: str = ""
             f["source"] = sources.index(src)
         facts.append(f)
     facts_msg = (
-        f"Факты экрана «{screen['title']}» ({screen['route']}). Это числа текущего экрана (остальные — в базе знаний выше); "
+        f"Факты экрана «{screen['title']}» ({screen['route']}). Это числа текущего экрана (остальное — в таблицах платформы, их строки запрашивает инструмент); "
         "source у факта — номер в списке sources:\n"
         + json.dumps({"sources": sources, "facts": facts}, ensure_ascii=False)
     )
-    kb_msg = f"База знаний платформы (данные всех разделов; числа бери и отсюда):\n{kb}\n\n" if kb else ""
+    kb_msg = f"Данные платформы:\n{kb}\n\n" if kb else ""
     return [
         {"role": "system", "text": system_prompt},
         {"role": "user", "text": f"{kb_msg}{facts_msg}\n\nВопрос: {question}"},
     ]
 
 
-# Раздел базы знаний -> по каким основам слов в вопросе или маршруте экрана он подключается. overview/macro/portfolios — всегда.
-KB_ALWAYS = ("overview", "macro", "portfolios")
-KB_TOPICS = {
-    "funds": ("фонд", "etf", "бпиф", "пиф", "комисси", "/funds", "/symbol/"),
-    "stocks": ("акци", "дивиденд", "мультипликатор", "p/e", "сектор", "капитализац", "эмитент", "/stocks", "/symbol/"),
-    "bonds": ("облигаци", "офз", "купон", "погашени", "дюрац", "/bonds"),
-    "deposits": ("вклад", "депозит", "банк", "/deposits"),
-}
-
-
-def kb_topics(question: str, route: str = "") -> list:
-    text = (question + " " + route).lower().replace("ё", "е")
-    return [t for t, keys in KB_TOPICS.items() if any(k in text for k in keys)]
-
-
-_WORD = re.compile(r"[a-zа-я0-9]{3,}", re.IGNORECASE)
-
-
-def trim_kb(text: str, question: str, head: int = 30, hit_limit: int = 30, max_hits: int = 40) -> str:
-    """Раздел базы знаний -> заголовок + первые head строк каждой таблицы (таблицы отсортированы: самые дешёвые/доходные
-    сверху) + до max_hits строк, где встречается редкое слово вопроса («LQDT», «Сбербанк», «газпром»). Слово, которое
-    есть больше чем в hit_limit строках («фонд», «комиссия»), строк не выбирает. Цель — короткий запрос, он быстрее."""
-    stems = {w.lower().replace("ё", "е")[:6] for w in _WORD.findall(question)}
-    lines = text.split("\n")
-    rows = [(i, ln.lower().replace("ё", "е")) for i, ln in enumerate(lines) if "|" in ln]
-    rare = [s for s in stems if 0 < sum(1 for _, ln in rows if s in ln) <= hit_limit]
-    keep, seen, hits = set(), 0, 0
-    for i, ln in enumerate(lines):
-        if "|" not in ln:                     # «## заголовок», пустая строка
-            keep.add(i); seen = -1
-            continue
-        seen += 1
-        if seen == 0:                         # шапка таблицы
-            keep.add(i)
-        elif seen <= head:
-            keep.add(i)
-        elif hits < max_hits and any(s in ln.lower().replace("ё", "е") for s in rare):
-            keep.add(i); hits += 1
-    return "\n".join(lines[i] for i in sorted(keep))
-
-
 def kb_fact(text: str) -> dict:
-    """Текст базы знаний как один «факт»: числа из него допустимы в ответе (verify_numbers не подсвечивает их как выдумку)."""
+    """Результаты инструментов как один «факт»: числа из них допустимы в ответе (verify_numbers не подсвечивает их как выдумку)."""
     return {"id": "kb", "label": "", "value": None, "unit": "", "text": text, "source": ""}
 
 
