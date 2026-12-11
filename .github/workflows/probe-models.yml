@@ -12,6 +12,7 @@ jobs:
           YC_SA_JSON: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
           YC_CLOUD_ID: ${{ secrets.YC_CLOUD_ID }}
           YC_FOLDER_ID: ${{ secrets.YC_FOLDER_ID }}
+          YC_SA_ID: ${{ vars.YC_SA_ID }}
         run: |
           set -u
           curl -fsSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -i "$HOME/yandex-cloud" -n
@@ -19,7 +20,9 @@ jobs:
           ( umask 077; printf '%s' "$YC_SA_JSON" > "$RUNNER_TEMP/k.json" )
           yc config profile create ci >/dev/null
           yc config set service-account-key "$RUNNER_TEMP/k.json"
-          TOKEN=$(yc iam create-token); echo "::add-mask::$TOKEN"
+          echo "--- роли папки"; yc resource-manager folder list-access-bindings "$YC_FOLDER_ID" 2>&1 | head -30
+          TOKEN=$(yc iam create-token --impersonate-service-account-id "$YC_SA_ID" 2>/tmp/e) || { echo "impersonate: $(cat /tmp/e)"; TOKEN=$(yc iam create-token); }
+          echo "::add-mask::$TOKEN"
           rm -f "$RUNNER_TEMP/k.json"
           echo "--- OpenAI-совместимый список моделей"
           curl -s -m 30 -w '\nHTTP %{http_code}\n' -H "Authorization: Bearer $TOKEN" -H "x-folder-id: $YC_FOLDER_ID" https://llm.api.cloud.yandex.net/v1/models | head -c 3000
