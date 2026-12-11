@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 import time
 from collections import defaultdict, deque
 from pathlib import Path
@@ -132,7 +133,19 @@ def _chat_gemini(messages: list, budget: float = GEMINI_BUDGET):
 
 
 def _chat(messages: list, context, timeout=CHAT_TIMEOUT):
-    """-> текст ответа или None, если сработал фильтр содержимого."""
+    """-> (текст ответа или None при фильтре содержимого, фактическая модель). Если выбранная модель недоступна
+    (400/404: нет в каталоге) — откат на yandexgpt."""
+    model = os.environ.get("YANDEX_MODEL") or "yandexgpt"
+    try:
+        return _chat_model(messages, context, timeout, model), model
+    except Upstream as e:
+        if model == "yandexgpt" or e.status not in (400, 404):  # откат только когда модели нет в каталоге
+            raise
+        print(_tag(e, f"yandex:{model}") + " -> откат на yandexgpt")
+        return _chat_model(messages, context, timeout, "yandexgpt"), "yandexgpt"
+
+
+def _chat_model(messages: list, context, timeout, model: str):
     tok = getattr(context, "token", None)
     token = tok.get("access_token") if isinstance(tok, dict) else None
     folder = os.environ.get("YC_FOLDER_ID")
@@ -140,9 +153,11 @@ def _chat(messages: list, context, timeout=CHAT_TIMEOUT):
         raise Upstream("auth", "нет IAM-токена в context (сервисный аккаунт функции)", 403)
     if not folder:
         raise Upstream("auth", "YC_FOLDER_ID не задан", 403)
-    payload = {"modelUri": f"gpt://{folder}/{os.environ.get('YANDEX_MODEL', 'yandexgpt')}/latest",
+    payload = {"modelUri": f"gpt://{folder}/{model}/latest",
                "completionOptions": {"stream": False, "temperature": 0.2, "maxTokens": str(MAX_TOKENS)},
                "messages": messages}
+    if model.startswith(("deepseek", "glm")):  # у этих моделей рассуждение включено по умолчанию: съедает токены и время
+        payload["reasoningOptions"] = {"mode": "DISABLED"}
     try:
         r = requests.post(CHAT_URL, json=payload, timeout=timeout,
                           headers={"Authorization": f"Bearer {token}", "x-folder-id": folder})
@@ -150,7 +165,7 @@ def _chat(messages: list, context, timeout=CHAT_TIMEOUT):
         alt = r.json()["result"]["alternatives"][0]
         if "CONTENT_FILTER" in str(alt.get("status", "")):
             return None
-        text = alt["message"]["text"].strip()
+        text = re.sub(r"<think>.*?</think>", "", alt["message"]["text"], flags=re.S).strip()  # рассуждения reasoning-моделей
         if not text:  # пустой ответ (например, обрезан без текста) — не отдаём пользователю как успех
             raise Upstream("chat", "empty")
         return text
@@ -211,7 +226,7 @@ def handler(event, context):
         provider = "yandex"
 
     messages = build_messages(SYSTEM_PROMPT, question, screen)
-    used, fallback, answer, err = provider, False, None, None
+    used, fallback, answer, err, ymodel = provider, False, None, None, ""
     if provider == "gemini":
         try:
             answer = _chat_gemini(messages, min(GEMINI_BUDGET, TOTAL_BUDGET - (time.time() - started)))
@@ -223,7 +238,7 @@ def handler(event, context):
     if used == "yandex":
         left = min(YANDEX_MAX, TOTAL_BUDGET - (time.time() - started))
         try:
-            answer = _chat(messages, context, (min(3, max(left, 1)), max(left - 3, 1)))
+            answer, ymodel = _chat(messages, context, (min(3, max(left, 1)), max(left - 3, 1)))
             err = None
         except Upstream as e:
             text = ("Нет доступа к ассистенту (настройка доступа)." if e.status in (401, 403)
@@ -237,5 +252,5 @@ def handler(event, context):
 
     facts_used, unverified = verify_numbers(answer, screen["facts"], question)
     return done(200, {"answer": answer, "facts_used": facts_used, "unverified_numbers": unverified,
-                      "label": label(used), "provider": used},
+                      "label": label(used, ymodel), "provider": used},
                 answer_len=len(answer), unverified=len(unverified), provider=used, fallback=fallback)
