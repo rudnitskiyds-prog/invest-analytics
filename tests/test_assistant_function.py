@@ -707,3 +707,10 @@ def test_tool_results_do_not_confirm_foreign_numbers(ygpt, monkeypatch):
     ygpt.answer = "У BBB комиссия 0.4, а у AAA — 7.7."
     status, data, _ = _call(_event())
     assert "7.7" in " ".join(data["unverified_numbers"]) and "0.4" not in " ".join(data["unverified_numbers"])
+
+
+def test_tool_two_filters_combine():
+    db = {"d": {"title": "t", "cols": ["bank", "term", "rate"], "rows": [["a", 30, 15], ["b", 365, 14], ["c", 370, 13], ["d", 800, 20]]}}
+    out = index.tools.run_tool(db, "query_table", {"table": "d", "filter_column": "term", "filter_op": ">=", "filter_value": "330",
+                                                    "filter2_column": "term", "filter2_op": "<=", "filter2_value": "400", "sort_by": "rate", "order": "desc"})
+    assert out.splitlines()[2].startswith("b|") and out.splitlines()[3].startswith("c|") and "a|" not in out and "d|" not in out
