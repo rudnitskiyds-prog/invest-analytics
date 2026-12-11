@@ -172,6 +172,7 @@ jobs:
               --runtime python312 --entrypoint index.handler --memory 256m --execution-timeout 30s \
               --service-account-id "$YC_SA_ID" --source-path "$zip_path" "$@" >/dev/null
           }
+          python3 scripts/build_assistant_kb.py   # база знаний ассистента из public/data, попадает в архив функции
           ASSISTANT_FUNCTION_ID=$(fid assistant)
           AUTH_FUNCTION_ID=$(fid auth)
           ISS_PROXY_FUNCTION_ID=$(fid iss-proxy)

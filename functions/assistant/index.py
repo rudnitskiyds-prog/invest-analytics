@@ -9,8 +9,8 @@ from pathlib import Path
 
 import requests
 
-from logic import (FALLBACK_SYSTEM_PROMPT, REFUSAL, BadRequest, build_messages,
-                   is_advice_request, label, parse_request, verify_numbers)
+from logic import (FALLBACK_SYSTEM_PROMPT, KB_ALWAYS, REFUSAL, BadRequest, build_messages,
+                   is_advice_request, kb_fact, kb_topics, label, parse_request, verify_numbers)
 
 CHAT_URL = "https://llm.api.cloud.yandex.net/foundationModels/v1/completion"
 CHAT_TIMEOUT = (3, 20)  # YandexGPT: подключение, чтение
@@ -24,7 +24,17 @@ TOTAL_BUDGET = 27.0    # общий дедлайн от старта (запас
 # <=min(14, 27-прошло) => худший путь 12+14=26 <= 27 < 30 (таймаут функции) < ~35 (шлюз).
 GEMINI_SHORT_COOLDOWN = 90.0  # с: после ReadTimeout
 GEMINI_BLOCK = {"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT"}
-MAX_TOKENS = 500
+MAX_TOKENS = 800
+KB_MAX_CHARS = 120_000  # ~50 тыс. токенов на русском тексте с цифрами, остальное окна — вопрос, факты экрана и ответ
+
+
+def _load_kb() -> dict:
+    """База знаний (kb/*.txt) собирается при выкладке из public/data (scripts/build_assistant_kb.py); нет файлов — работаем по фактам экрана."""
+    d = Path(__file__).with_name("kb")
+    return {p.stem: p.read_text(encoding="utf-8") for p in d.glob("*.txt")} if d.is_dir() else {}
+
+
+KB = _load_kb()
 
 
 def _load_prompt() -> str:
@@ -225,7 +235,10 @@ def handler(event, context):
             print(json.dumps({"provider_invalid": provider[:32]}, ensure_ascii=False))
         provider = "yandex"
 
-    messages = build_messages(SYSTEM_PROMPT, question, screen)
+    kb = "\n".join(KB[t] for t in (*KB_ALWAYS, *kb_topics(question, screen["route"])) if t in KB)
+    if len(kb) > KB_MAX_CHARS:  # окно Alice AI LLM Flash — 65 тыс. токенов; шире — обрезаем хвост (в таблицах он наименее важный)
+        kb = kb[:KB_MAX_CHARS]
+    messages = build_messages(SYSTEM_PROMPT, question, screen, kb)
     used, fallback, answer, err, ymodel = provider, False, None, None, ""
     if provider == "gemini":
         try:
@@ -250,7 +263,7 @@ def handler(event, context):
     if answer is None:  # блокировка по безопасности / CONTENT_FILTER
         return done(200, refusal(used), refused=True, content_filter=True, provider=used, fallback=fallback)
 
-    facts_used, unverified = verify_numbers(answer, screen["facts"], question)
+    facts_used, unverified = verify_numbers(answer, screen["facts"] + ([kb_fact(kb)] if kb else []), question)
     return done(200, {"answer": answer, "facts_used": facts_used, "unverified_numbers": unverified,
                       "label": label(used, ymodel), "provider": used},
                 answer_len=len(answer), unverified=len(unverified), provider=used, fallback=fallback)
