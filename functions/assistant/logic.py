@@ -119,7 +119,7 @@ def parse_request(body) -> tuple:
     }
 
 
-def build_messages(system_prompt: str, question: str, screen: dict) -> list:
+def build_messages(system_prompt: str, question: str, screen: dict, kb: str = "") -> list:
     """Системный промпт и одно сообщение пользователя: факты экрана (строка JSON), затем вопрос.
     Источники перечисляются один раз (`sources`), у факта — индекс источника: экономия токенов."""
     sources, facts = [], []
@@ -132,14 +132,35 @@ def build_messages(system_prompt: str, question: str, screen: dict) -> list:
             f["source"] = sources.index(src)
         facts.append(f)
     facts_msg = (
-        f"Факты экрана «{screen['title']}» ({screen['route']}). Это единственный источник чисел для ответа; "
+        f"Факты экрана «{screen['title']}» ({screen['route']}). Это числа текущего экрана (остальные — в базе знаний выше); "
         "source у факта — номер в списке sources:\n"
         + json.dumps({"sources": sources, "facts": facts}, ensure_ascii=False)
     )
+    kb_msg = f"База знаний платформы (данные всех разделов; числа бери и отсюда):\n{kb}\n\n" if kb else ""
     return [
         {"role": "system", "text": system_prompt},
-        {"role": "user", "text": f"{facts_msg}\n\nВопрос: {question}"},
+        {"role": "user", "text": f"{kb_msg}{facts_msg}\n\nВопрос: {question}"},
     ]
+
+
+# Раздел базы знаний -> по каким основам слов в вопросе или маршруте экрана он подключается. overview/macro/portfolios — всегда.
+KB_ALWAYS = ("overview", "macro", "portfolios")
+KB_TOPICS = {
+    "funds": ("фонд", "etf", "бпиф", "пиф", "комисси", "/funds", "/symbol/"),
+    "stocks": ("акци", "дивиденд", "мультипликатор", "p/e", "сектор", "капитализац", "эмитент", "/stocks", "/symbol/"),
+    "bonds": ("облигаци", "офз", "купон", "погашени", "дюрац", "/bonds"),
+    "deposits": ("вклад", "депозит", "банк", "/deposits"),
+}
+
+
+def kb_topics(question: str, route: str = "") -> list:
+    text = (question + " " + route).lower().replace("ё", "е")
+    return [t for t, keys in KB_TOPICS.items() if any(k in text for k in keys)]
+
+
+def kb_fact(text: str) -> dict:
+    """Текст базы знаний как один «факт»: числа из него допустимы в ответе (verify_numbers не подсвечивает их как выдумку)."""
+    return {"id": "kb", "label": "", "value": None, "unit": "", "text": text, "source": ""}
 
 
 # --- числа ---------------------------------------------------------------------------------

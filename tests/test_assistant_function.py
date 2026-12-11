@@ -233,6 +233,7 @@ def ygpt(monkeypatch):
     monkeypatch.setenv("YC_FOLDER_ID", "b1gfolder")
     monkeypatch.setenv("YANDEX_MODEL", "yandexgpt-lite")
     monkeypatch.delenv("RATE_LIMIT_PER_MIN", raising=False)
+    monkeypatch.setattr(index, "KB", {})  # не зависеть от локально собранной kb/
     index._hits.clear()
     g = YGPT()
     monkeypatch.setattr(index.requests, "post", g)
@@ -266,7 +267,7 @@ def test_handler_ok(ygpt):
     assert len(ygpt.calls) == 1
     chat = ygpt.calls[0]
     assert chat["json"]["modelUri"] == "gpt://b1gfolder/yandexgpt-lite/latest"
-    assert chat["json"]["completionOptions"] == {"stream": False, "temperature": 0.2, "maxTokens": "500"}
+    assert chat["json"]["completionOptions"] == {"stream": False, "temperature": 0.2, "maxTokens": "800"}
     msgs = chat["json"]["messages"]
     assert msgs[0] == {"role": "system", "text": index.SYSTEM_PROMPT}
     assert len(msgs) == 2 and msgs[-1]["role"] == "user"
@@ -590,3 +591,29 @@ def test_reasoning_disabled_for_deepseek(ygpt, monkeypatch):
     monkeypatch.setenv("YANDEX_MODEL", "deepseek-v4.1-flash")
     _call(_event())
     assert ygpt.calls[0]["json"]["reasoningOptions"] == {"mode": "DISABLED"}
+
+
+def test_kb_topics_by_question_and_route():
+    assert logic.kb_topics("Какой фонд имеет самую низкую комиссию?") == ["funds"]
+    assert "deposits" in logic.kb_topics("лучший вклад на год") and "bonds" in logic.kb_topics("доходность ОФЗ")
+    assert logic.kb_topics("что такое просадка", "/screener/stocks") == ["stocks"]
+
+
+def test_kb_goes_to_model_and_its_numbers_are_not_unverified(ygpt, monkeypatch):
+    monkeypatch.setattr(index, "KB", {"overview": "О", "funds": "## Фонды\nLQDT|Короткие РЕПО|0,40|"})
+    ygpt.answer = "Самая низкая комиссия у LQDT: 0,40 % годовых."
+    status, data, _ = _call(_event(_body(question="Какой фонд имеет самую низкую комиссию?")))
+    assert status == 200 and data["unverified_numbers"] == []
+    user = ygpt.calls[0]["json"]["messages"][1]["text"]
+    assert "LQDT|Короткие РЕПО|0,40" in user and "База знаний платформы" in user
+
+
+def test_kb_builder_makes_all_topics(tmp_path, monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("kbb", FN.parent.parent / "scripts" / "build_assistant_kb.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    monkeypatch.setattr(m, "OUT", tmp_path)
+    m.main()
+    assert {p.stem for p in tmp_path.glob("*.txt")} == set(m.TOPICS)
+    funds = (tmp_path / "funds.txt").read_text(encoding="utf-8")
+    assert "комиссия" in funds.splitlines()[1] and len(funds) > 5000
