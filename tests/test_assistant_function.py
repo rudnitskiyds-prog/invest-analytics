@@ -714,3 +714,15 @@ def test_tool_two_filters_combine():
     out = index.tools.run_tool(db, "query_table", {"table": "d", "filter_column": "term", "filter_op": ">=", "filter_value": "330",
                                                     "filter2_column": "term", "filter2_op": "<=", "filter2_value": "400", "sort_by": "rate", "order": "desc"})
     assert out.splitlines()[2].startswith("b|") and out.splitlines()[3].startswith("c|") and "a|" not in out and "d|" not in out
+
+
+def test_kb_fund_names_match_screener_chain(tmp_path, monkeypatch):
+    """Название фонда в базе — как в скринере: витрина ЦБ по ISIN, а не короткое «РЕПО-сделки» из RusETFs; закрытые/заблокированные не попадают."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("kbb2", FN.parent.parent / "scripts" / "build_assistant_kb.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    t = m.funds()
+    ci = t["cols"].index
+    row = next(r for r in t["rows"] if r[ci("ticker")] == "AKMM")
+    assert "Альфа-Капитал Денежный рынок" in row[ci("name")] and row[ci("name")] != "РЕПО-сделки"
+    assert all(r[ci("trade_status")] not in ("Заблокирован", "Закрыт") for r in t["rows"])

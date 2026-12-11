@@ -34,24 +34,33 @@ def table(title, cols, rows):
 
 
 def funds():
+    """Биржевые фонды. Название — как в скринере фондов (web/lib/screener.js): витрина ЦБ по ISIN, иначе T-Invest, иначе RusETFs.
+    Заблокированные и закрытые фонды скринер не показывает — их нет и здесь."""
     stats, track = load("symbol_stats")["items"], {f["ticker"]: f for f in load("fund_tracking")["funds"]}
     bench = {f["ticker"]: f for f in load("fund_benchmarks")}
+    cbr = {c["isin"]: c for c in load("cbr_funds")["funds"] if c.get("isin")}
+    tin = {t["ticker"]: t for t in load("tinvest_etfs")["data"]}
     rows = []
     for f in load("rusetfs_funds")["data"]:
-        t, st, b = f["ticker"], stats.get(f["ticker"], {}), bench.get(f["ticker"], {})
+        t = f["ticker"]
+        if f.get("trade_status") in ("Заблокирован", "Закрыт") or re.match(r"finex", (tin.get(t) or {}).get("name") or f["name"], re.I):
+            continue
+        st, b = stats.get(t, {}), bench.get(t, {})
+        isin = (tin.get(t) or {}).get("isin") or f.get("isin")
+        name = (cbr.get(isin) or {}).get("name") or (tin.get(t) or {}).get("name") or f["name"]
         p1 = (track.get(t, {}).get("periods") or {}).get("1Y") or {}
-        rows.append([t, tx(f["name"]), tx(f.get("issuer"), 30), f.get("asset_class"), f.get("asset_subclass"), f.get("region"), f.get("currency"),
+        rows.append([t, tx(name, 120), tx(f.get("issuer"), 30), f.get("asset_class"), f.get("asset_subclass"), f.get("region"), f.get("currency"),
                      f.get("commission_pct"), r(f.get("aum_rub"), 1, 1e-6), pc(st.get("cagr"), 1), pc(st.get("volatility"), 1),
                      pc(st.get("max_drawdown"), 1), r(st.get("sharpe")), tx(b.get("index_name"), 50), b.get("strategy"),
                      pc(p1.get("td_ann")), pc(p1.get("te_ann")), f.get("trade_status")])
     cols = ["ticker", "name", "issuer", "asset_class", "asset_subclass", "region", "currency", "commission_pct", "aum_mln_rub", "cagr_pct",
             "volatility_pct", "max_drawdown_pct", "sharpe", "index_name", "strategy", "tracking_diff_1y_pct", "tracking_error_1y_pct", "trade_status"]
-    return table("Биржевые фонды (БПИФ/ETF): комиссия, СЧА, риск-доходность (по истории), индекс, отклонение от индекса за год", cols, rows)
+    return table("Биржевые фонды (БПИФ/ETF), как в скринере фондов: полное название, УК, комиссия, СЧА, риск-доходность (по истории), индекс", cols, rows)
 
 
 def pif():
     cols = ["isin", "name", "type", "category", "uk", "strategy", "fee_total_pct", "fee_uk_pct", "ret_1m_pct", "ret_3m_pct", "ret_6m_pct", "ret_12m_pct"]
-    rows = [[f["isin"], tx(f["name"], 90), f["type"], f["category"], tx(f.get("uk"), 40), f.get("strategy"), f.get("fee_total_pct"), f.get("fee_uk_pct"),
+    rows = [[f["isin"], tx(f["name"], 120), f["type"], f["category"], tx(f.get("uk"), 40), f.get("strategy"), f.get("fee_total_pct"), f.get("fee_uk_pct"),
              pc(f.get("ret_1m"), 1), pc(f.get("ret_3m"), 1), pc(f.get("ret_6m"), 1), pc(f.get("ret_12m"), 1)] for f in load("cbr_funds")["funds"]]
     return table("Все ПИФ по данным Банка России (открытые, закрытые, интервальные, биржевые): тип, УК, полная комиссия, доходность пая", cols, rows)
 
