@@ -30,6 +30,9 @@ def tool_specs(db: dict) -> list:
                 "filter_column": {"type": "string", "description": "Столбец для условия (из списка столбцов таблицы). Необязательно."},
                 "filter_op": {"type": "string", "enum": list(OPS), "description": "Сравнение для filter_column."},
                 "filter_value": {"type": "string", "description": "Значение для сравнения (число или текст)."},
+                "filter2_column": {"type": "string", "description": "Второе условие (все условия применяются вместе): столбец. Необязательно."},
+                "filter2_op": {"type": "string", "enum": list(OPS), "description": "Сравнение для filter2_column."},
+                "filter2_value": {"type": "string", "description": "Значение для filter2_column."},
                 "sort_by": {"type": "string", "description": "Столбец сортировки (из списка столбцов). Пустые значения всегда в конце."},
                 "order": {"type": "string", "enum": ["asc", "desc"], "description": "asc — от меньшего (самая низкая комиссия), desc — от большего (самая высокая доходность)."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": MAX_ROWS, "description": f"Сколько строк вернуть, до {MAX_ROWS}. По умолчанию 10."},
@@ -76,15 +79,18 @@ def _run_tool(db: dict, name: str, args) -> str:
     if args.get("contains"):
         w = str(args["contains"]).lower()
         rows = [r for r in rows if any(w in str(c).lower() for c in r if c is not None)]
-    fc = args.get("filter_column")
-    if fc:
+    for pre in ("filter", "filter2"):
+        fc = args.get(f"{pre}_column")
+        if not fc:
+            continue
         if fc not in cols:
             return f"Ошибка: нет столбца {fc!r}. Столбцы: {', '.join(cols)}."
-        op = args.get("filter_op") or "="
-        if op not in OPS or args.get("filter_value") in (None, ""):
-            return f"Ошибка: нужны filter_op из {', '.join(OPS)} и filter_value."
+        op = args.get(f"{pre}_op") or "="
+        val = args.get(f"{pre}_value")
+        if op not in OPS or val in (None, ""):
+            return f"Ошибка: нужны {pre}_op из {', '.join(OPS)} и {pre}_value."
         i = cols.index(fc)
-        rows = [r for r in rows if _match(r[i], op, args["filter_value"])]
+        rows = [r for r in rows if _match(r[i], op, val)]
     sc = args.get("sort_by")
     if sc:
         if sc not in cols:

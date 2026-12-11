@@ -78,7 +78,7 @@ def bonds():
     cols = ["id", "name", "type", "yield_pct", "coupon_pct", "maturity_date", "offer_date", "price_pct", "duration_years", "currency"]
     rows = [[b["secid"], tx(b["name"], 40), "ОФЗ" if b["board"] == "TQOB" else "корп.", pc(b["yield"], 1), pc(b.get("coupon_pct"), 2), b.get("maturity_date"),
              b.get("offer_date"), r(b.get("price_pct")), r((b.get("duration_days") or 0) / 365, 1), b.get("face_currency")]
-            for b in load("screener_bonds")["data"] if b.get("yield") is not None]
+            for b in load("screener_bonds")["data"] if b.get("yield") is not None and b["yield"] <= 0.3]  # доходность выше 30 % при ключевой 14 % — бумаги в дефолте/реструктуризации, не «самые доходные»
     return table("Облигации (ОФЗ и корпоративные) с известной доходностью к погашению", cols, rows)
 
 
