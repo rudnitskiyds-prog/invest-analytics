@@ -13,7 +13,8 @@
 | `tinvest_shares.json` | Акции TQBR по справочнику T-Invest API: ISIN, сектор, лот, uid, флаги |
 | `tinvest_etfs.json` | Фонды TQBR/TQTF: тип активов, комиссия (`fixed_commission`, % годовых), ребалансировка |
 | `dividends.json` | Дивиденды по тикерам (T-Invest `GetDividends`), с 2008 г. и объявленные на год вперёд |
-| `fundamentals.json` | Фундаментальные показатели и мультипликаторы (T-Invest `GetAssetFundamentals`) |
+| `issuers.json` | Отчётность эмитентов по МСФО из ГИР БО ФНС (`scripts/collect_issuers.py`): периоды (год, полугодие), строки отчётов в млн руб., статус проверок `ok`/`review`, цены ISS на концы периодов. Формат — `web/CONTRACT.md`, «Эмитенты» |
+| `fundamentals.json` | Фундаментальные показатели T-Invest `GetAssetFundamentals` (на сайте — дивидендная доходность; мультипликаторы считаются по `issuers.json`) |
 | `rusetfs_funds.json` | Фонды по данным [RusETFs](https://rusetfs.com) (JSON-API скринера `https://rusetfs.com/api/v1/screener`): УК, комиссия (`commission_pct`, % годовых), СЧА (`aum_rub`, руб.), класс активов, статус торгов |
 | `portfolios.json` | Портфели и стратегии: строка листинга и отчёт по каждому портфелю, месячная стоимость 100 000 ₽ (расчёт по индексам полной доходности ISS и рядам ЦБ), точки «риск — доходность»; доли — в долях |
 | `npf/` | «НПФ»: составы портфелей и отчёты о структуре 33 НПФ. Не от сборщика: `python -m scripts.import_npf <html владельца>`; `manifest.json` + куски ≤ 3 МБ, формат — `web/CONTRACT.md`. Отдельно `yields.json` (доходность и активы по годам, Банк России): `python -m scripts.import_npf_yields <xlsx владельца>`, раздел `yields` в `manifest.json` |

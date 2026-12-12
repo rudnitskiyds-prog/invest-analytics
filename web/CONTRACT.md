@@ -1293,3 +1293,106 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
   `.price-news` — ссылка на новость (только http/https); после ухода со свечи остаётся с датой («Новость от …»), чтобы
   до ссылки можно было дойти мышью или тапом, и сбрасывается при смене таймфрейма.
 * Период, выбранный в «Росте 100 ₽» или пока библиотека грузится, применяется при показе графика цены.
+
+## Эмитенты: отчётность МСФО из ГИР БО (ветка `feature/issuers-ifrs`)
+
+Решение владельца (12.12.2026): мультипликаторы считаем сами по консолидированной отчётности МСФО (КФО), которую
+компании сдают в ГИР БО ФНС (bo.nalog.gov.ru, открытые данные, JSON API + PDF). Мультипликаторы T-Invest во вкладке
+«Акции» заменяются нашими; нет отчётности — пусто (не подмешиваем T-Invest). Банки (формы 101/102 ЦБ) — следующий этап.
+
+### Сборщик `python -m scripts.collect_issuers [--only TICKER,…] [--force] [--prices-only]` (api)
+* Акции: `public/data/tinvest_shares.json` (ticker, isin). ISIN → ИНН: ISS `securities.json?q=<ISIN>` (`emitent_inn`).
+  ИНН → ГИР БО: `GET https://bo.nalog.gov.ru/advanced-search/organizations/search?query=<ИНН>&page=0` → `content[0].id`;
+  список КФО: `GET /nbo/organizations/<id>/kfo` → `[{period, periodTypes: {TWELVE_MONTHS|SIX_MONTHS|…: {disclosed: {id}}}}]`;
+  файл: `POST /download/kfo` с JSON `{"inn","periods":[{"period":2025,"periodTypes":[{"periodType":"TWELVE_MONTHS","includeReportFiles":true}]}]}`
+  → zip, внутри вложенный zip с PDF. Пауза между запросами к ГИР БО ≥ 1 с. Несколько тикеров одного ИНН — один эмитент.
+* Страницы основных форм: текстовый слой PDF (PyMuPDF, регулярка заголовков форм) → иначе (скан, битые шрифты)
+  миниатюры первых ~25 страниц модели с вопросом «номера страниц четырёх основных форм». Извлечение — модель
+  `deepseek-v4.1-flash` Yandex AI Studio (OpenAI-совместимый `POST https://llm.api.cloud.yandex.net/v1/chat/completions`,
+  `Authorization: Api-Key $YC_LLM_API_KEY`, `OpenAI-Project: $YC_FOLDER_ID`, `model: gpt://$YC_FOLDER_ID/deepseek-v4.1-flash`,
+  `temperature: 0`, `reasoning_effort: "none"`, страницы JPEG ~110 dpi) — обе колонки отчёта: текущий и сравнительный период.
+* Нормализация в коде (не в модели): единицы → млн руб. (EPS — руб.), знаки (dividends_paid, capex, lease_payments,
+  depreciation — положительные), `shares_mln` пусто → `net_income_parent / eps_basic` (флаг `shares_derived`).
+  У промежуточного отчёта сравнительная колонка баланса — на 31.12 прошлого года: в период «H1 прошлого года» идут только
+  потоки (ОПиУ, ДДС), поля баланса — null.
+* Проверки (не прошла — `status: "review"`, период в расчёты не идёт, на сайте помечен «на проверке»):
+  1) активы = обязательства + капитал (±0,1 %); 2) |net_income_parent / shares_mln − eps_basic| ≤ 5 % (если всё есть);
+  3) баланс на 31.12 из сравнительной колонки H1-отчёта = баланс годового отчёта (активы ±0,5 %); 4) валюта — RUB.
+* Кэш: отчёт с тем же `report_id` (ГИР БО `disclosed.id`) повторно не извлекается (кроме `--force`). Сбой сети/модели —
+  прежние данные эмитента не затираются. Цены: закрытие ISS (TQBR) основной акции на концы периодов и последнее.
+* Workflow: шаг в `collect-data.yml` (секреты `YC_LLM_API_KEY`, `YC_FOLDER_ID`), `continue-on-error`.
+
+### Файл `public/data/issuers.json`
+```
+{ "updated": "YYYY-MM-DD", "source": "ГИР БО ФНС (bo.nalog.gov.ru), консолидированная отчётность МСФО", "unit": "млн руб.",
+  "issuers": { "<ИНН>": {
+    "inn", "name": "ПАО «МТС»", "ticker": "MTSS" (основная — обыкновенная), "tickers": ["MTSS"], "sector": "telecom"|null,
+    "gir_id": 10433563, "url": "https://bo.nalog.gov.ru/organizations-card/<gir_id>",
+    "prices": {"2024-12-31": 230.1, "2025-12-31": …, "2026-06-30": …}, "last_price": 210.5, "last_date": "YYYY-MM-DD",
+    "periods": [ {                         // по возрастанию end; ключ period уникален
+      "period": "2025" | "2026-H1" | "2025-9M" | "2026-Q1",  "end": "2025-12-31", "months": 12|9|6|3,
+      "report_id": 2379, "from": "2025"|"2026-H1" (из какого отчёта взят период: свой или сравнительная колонка),
+      "status": "ok" | "review", "issues": ["баланс не сходится: …"],
+      "values": { revenue, operating_profit, net_income_total, net_income_parent, net_income_parent_continuing,
+                  total_assets, total_liabilities, equity_total, equity_parent, cash,
+                  debt,            // кредиты, займы, облигации (долг. + кратк.), БЕЗ аренды и средств клиентов банка
+                  lease,           // обязательства по аренде (долг. + кратк.)
+                  lease_payments,  // выплаты по аренде за период: основная сумма (+ проценты, если показаны отдельно)
+                  cfo, capex, depreciation /* вся: ОС, НМА, права пользования */, dividends_paid,
+                  eps_basic /* руб. */, shares_mln /* средневзвешенное число акций в обращении */, shares_derived: bool } } ] } } }
+```
+Все значения — числа или null; млн руб., кроме EPS (руб.) и shares_mln (млн шт.).
+
+### Формулы: `issuer_metrics` в `core/analytics/metrics.py` ≡ `issuerMetrics` в `web/lib/metrics.js` (api) + «Методика»
+`issuerMetrics(v, price)` → объект; v — values периода с потоками за 12 мес. (год или LTM), price — руб. за акцию или null.
+Деление на ≤ 0 там, где знаменатель обязан быть положительным (прибыль в P/E, капитал в P/B, EBITDA в EV/EBITDA, FCF в
+окупаемости) → null. Нет входа → null.
+* `eps` = net_income_parent_continuing / shares_mln (руб.) — прибыль акционеров от продолжающейся деятельности на акцию в обращении
+* `market_cap` = price × shares_mln (млн руб.); `pe` = price / eps; `payback_years` = market_cap / fcf
+* `pb` = market_cap / equity_parent; `ps` = market_cap / revenue
+* `net_debt` = debt − cash (аренда не включается); `ev` = market_cap + net_debt + (equity_total − equity_parent)
+* `ebitda` = operating_profit + depreciation − lease_payments (EBITDA без эффекта МСФО 16, согласована с долгом без аренды)
+* `ev_ebitda` = ev / ebitda; `nd_ebitda` = net_debt / ebitda (при ebitda ≤ 0 — null)
+* `fcf` = cfo − capex − lease_payments; `fcf_yield` = fcf / market_cap
+* `roe` = net_income_parent_continuing / equity_parent (ROE и P/B — null, если equity_parent < 5 % total_assets: при почти нулевом капитале показатели не информативны); `roa` = net_income_total / total_assets;
+  `roic` = operating_profit × (1 − 0,25) / (equity_total + debt)  (ставка налога на прибыль 25 % с 2025 г.)
+* `ebitda_margin`, `operating_margin` = operating_profit / revenue, `net_margin` = net_income_total / revenue
+* `debt_equity` = debt / equity_total; `payout` = dividends_paid / net_income_parent_continuing
+* доли — в долях (0.12), кратные — числа, деньги — млн руб.
+
+`ltm(fy, cur, prev)` (оба файла): потоки = fy + cur − prev (по каждому полю потоков; null, если любого нет), баланс и
+shares_mln — из cur, eps_basic — null. Поля потоков: revenue, operating_profit, net_income_total, net_income_parent,
+net_income_parent_continuing, lease_payments, cfo, capex, depreciation, dividends_paid.
+
+### `web/lib/issuers.js` (api)
+* `loadIssuers({base, fetchImpl}) -> {updated, source, url, issuers: [issuer…]}` (issuer — как в файле + `periods` только из файла).
+* `issuerPeriods(issuer) -> [{key, label, end, months, annual: bool, status, values, price}]` — периоды отчётности
+  (status ok/review) и вычисленные LTM: для каждого промежуточного периода P года N, если есть год N−1 и тот же период
+  N−1 (все status ok) — key `"<P>-LTM"`, label «12 мес. до 30.06.2026», annual: true. Подписи: «2025», «1 пол. 2026»,
+  «9 мес. 2025», «1 кв. 2026». price — prices[end] или null.
+* `issuerTable(issuer) -> [{key, label, annual, status, values, metrics}]` — по всем периодам; metrics = issuerMetrics
+  для annual (год, LTM) и только маржи/долг/net_debt для неполных периодов (мультипликаторы — null).
+* `currentMetrics(issuer) -> {period: key, label, metrics} | null` — последний annual-период со status ok и last_price
+  (для «Акций» и колонки «сейчас»).
+* `loadIssuersScreener(periodKey|null, {base, fetchImpl}) -> {updated, source, periods: [{key, label}], columns, rows}`:
+  periodKey null — «Текущие» (currentMetrics, цена последняя); иначе — год/LTM по выбранному ключу (одинаковые ключи у
+  всех эмитентов: "2024", "2025", "2026-H1-LTM"). Строки: `{inn, ticker, name, sector, logo, logo_color, period_label, ...metrics,
+  revenue, net_income_parent_continuing, ebitda, net_debt, lease}`; columns — как у loadScreener (key, label, type, group).
+* `findIssuer(issuers, tickerOrInn)` — по ИНН или любому тикеру.
+* `loadScreener('stocks')`: колонки `pe, pb, ev_ebitda, roe` теперь из `currentMetrics` эмитента (T-Invest для них не
+  используется), добавить `ps` и `nd_ebitda`; строка получает `issuer: <тикер страницы эмитента> | null`.
+  `dividend_yield` остаётся из T-Invest (это не отчётность).
+
+### Интерфейс (site)
+* Вкладка «Эмитенты» в `screenerTabs` (после «Акции»), маршрут `#/screener/issuers?p=<periodKey>`; меню «Скринеры» —
+  пункт «Эмитенты». Таблица как у скринеров (сортировка, выбор колонок, поиск, CSV), над ней — выбор периода
+  (`periods`), дата и источник со ссылкой на ГИР БО. Клик по эмитенту → `#/issuer/<ticker>`.
+* Страница эмитента `#/issuer/<ticker>?vs=<ticker2>`: шапка (название, тикеры — ссылки на страницы бумаг, ИНН, ссылка
+  «Отчётность в ГИР БО» → url); таблица «показатель × период» (абсолютные: выручка, EBITDA, прибыль акционеров
+  (продолж. деят.), активы, капитал, долг, аренда, денежные средства, FCF; мультипликаторы и рентабельность);
+  периоды «на проверке» — серым с подсказкой issues; графики динамики (barChart) по выбранному показателю;
+  выбор второго эмитента для сравнения — его ряды рядом на тех же графиках и в таблице текущих мультипликаторов.
+* «Акции»: при наведении на название/тикер — ссылка «Эмитент →» на страницу эмитента (если row.issuer); источник
+  мультипликаторов в подписи — «отчётность МСФО (ГИР БО), расчёт FinServ».
+* «Методика»: раздел «Показатели эмитентов» — формулы выше, аренда и МСФО 16, продолжающаяся деятельность, LTM,
+  проверки отчётов, источник.
