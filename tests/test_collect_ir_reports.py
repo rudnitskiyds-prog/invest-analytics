@@ -28,7 +28,7 @@ def test_collect_ok(monkeypatch, tmp_path):
 
 
 def test_foreign_currency_goes_to_review(monkeypatch, tmp_path):
-    it = run(monkeypatch, tmp_path, {**ANS, "currency": "USD"})["1"]
+    it = run(monkeypatch, tmp_path, {**ANS, "currency": "XYZ"})["1"]
     assert {p["status"] for p in it["periods"]} == {"review"}
 
 

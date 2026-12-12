@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import base64
 import datetime as dt
+import functools
 import io
 import json
 import math
@@ -184,6 +185,66 @@ def normalize_column(col: dict, unit, shares_unit) -> dict:
     return out
 
 
+FLOW_MONEY = tuple(k for k in VALUE_FIELDS if k not in BALANCE_FIELDS and k != "shares_mln")   # потоки и EPS — по среднему курсу
+CCY_WORDS = {"USD": "USD", "ДОЛЛ": "USD", "$": "USD", "EUR": "EUR", "ЕВРО": "EUR", "€": "EUR",
+             "CNY": "CNY", "ЮАН": "CNY", "RMB": "CNY"}
+
+
+def ccy_code(raw) -> Optional[str]:
+    """'USD', 'долл. США' → 'USD'; рубль → 'RUB'; неизвестная валюта → None."""
+    t = str(raw or "RUB").strip().upper()
+    if t in ("RUB", "РУБ", "RUR") or t.startswith("РУБ"):
+        return "RUB"
+    return next((c for w, c in CCY_WORDS.items() if w in t), None)
+
+
+@functools.lru_cache(maxsize=8)
+def _fx_series(code: str):
+    from core.data import cbr
+    return cbr.currency_rate(code, "2019-01-01")
+
+
+def fx_rates(code: str, start: str, end: str, balance_end: str) -> tuple[float, float]:
+    """(средний курс ЦБ за период start..end, курс ЦБ на balance_end), руб. за единицу валюты."""
+    s = _fx_series(code)
+    avg = float(s.loc[start:end].mean()) if len(s.loc[start:end]) else float(s.loc[:end].iloc[-1])
+    return avg, float(s.loc[:balance_end].iloc[-1])
+
+
+def period_start(end: str, months: int) -> str:
+    d = dt.date.fromisoformat(str(end))
+    m = d.year * 12 + d.month - 1 - months
+    return dt.date(m // 12, m % 12 + 1, 1).isoformat()
+
+
+def convert_values(v: dict, avg: float, bal: float) -> dict:
+    """Суммы валюты отчёта → руб.: баланс по курсу на дату баланса, потоки и EPS — по среднему за период."""
+    out = dict(v)
+    for k in BALANCE_FIELDS:
+        out[k] = None if v.get(k) is None else round(v[k] * bal, 3)
+    for k in FLOW_MONEY:
+        out[k] = None if v.get(k) is None else round(v[k] * avg, 6 if k == "eps_basic" else 3)
+    return out
+
+
+def fix_stored_currency(it: dict) -> int:
+    """Одноразово для записей, собранных до пересчёта валют: суммы лежат в валюте отчёта как «млн руб.»,
+    период на проверке с пометкой «валюта отчёта USD, не RUB». Пересчитывает по курсам ЦБ и снимает пометку."""
+    n = 0
+    for p in it["periods"]:
+        bad = next((i for i in p["issues"] if i.startswith("валюта отчёта") and "не RUB" in i), None)
+        ccy = ccy_code(bad.split()[2].rstrip(",")) if bad else None
+        if not bad or ccy in ("RUB", None) or not p.get("end") or p.get("fx"):
+            continue
+        avg, bal = fx_rates(ccy, period_start(p["end"], p["months"]), p["end"], p["end"])
+        p["values"] = convert_values(p["values"], avg, bal)
+        p["fx"] = {"currency": ccy, "avg": round(avg, 4), "end": round(bal, 4)}
+        p["issues"] = [i for i in p["issues"] if i != bad]
+        p["status"] = "review" if p["issues"] else "ok"
+        n += 1
+    return n
+
+
 def period_key(end: str, months: int) -> Optional[str]:
     """'2025' (12 мес. до 31.12), '2026-H1', '2025-9M', '2026-Q1'; нестандартный период — None."""
     try:
@@ -221,8 +282,9 @@ def report_periods(x: dict, report_key: str, report_id) -> list[dict]:
     в merge_periods; в файл не попадает)."""
     cols = [c for c in (x or {}).get("columns") or [] if isinstance(c, dict)][:2]
     cur_issues = []
-    if str(x.get("currency") or "RUB").upper() not in ("RUB", "РУБ", "RUR"):
-        cur_issues.append(f"валюта отчёта {x.get('currency')}, не RUB")
+    ccy = ccy_code(x.get("currency"))
+    if ccy is None:
+        cur_issues.append(f"валюта отчёта {x.get('currency')} не распознана")
     if unit_mult(x.get("unit")) is None:
         cur_issues.append(f"неизвестная единица измерения: {x.get('unit')}")
     out = []
@@ -237,6 +299,15 @@ def report_periods(x: dict, report_key: str, report_id) -> list[dict]:
                             "values": {k: None for k in VALUE_FIELDS} | {"shares_derived": False}})
             continue
         v = normalize_column(c, x.get("unit"), x.get("shares_unit"))
+        fx = None
+        if ccy not in ("RUB", None):
+            try:
+                avg, bal = fx_rates(ccy, period_start(c.get("flow_end"), months), str(c.get("flow_end")),
+                                    str(c.get("balance_end") or c.get("flow_end")))
+                v = convert_values(v, avg, bal)
+                fx = {"currency": ccy, "avg": round(avg, 4), "end": round(bal, 4)}
+            except Exception as e:  # noqa: BLE001 — нет курса ЦБ: период на проверку, цифры в валюте отчёта
+                cur_issues = [i for i in cur_issues if not i.startswith("валюта")] + [f"валюта отчёта {ccy}: курс ЦБ не получен ({e})"]
         prior_balance = None
         if str(c.get("balance_end")) != str(c.get("flow_end")):
             prior_balance = {k: v[k] for k in BALANCE_FIELDS} | {"end": c.get("balance_end")}
@@ -248,6 +319,8 @@ def report_periods(x: dict, report_key: str, report_id) -> list[dict]:
             issues.append(f"период колонки {key} не совпадает с периодом отчёта {report_key}")
         p = {"period": key, "end": str(c.get("flow_end")), "months": months, "report_id": report_id,
              "from": report_key, "status": "review" if issues else "ok", "issues": issues, "values": v}
+        if fx:
+            p["fx"] = fx   # значения пересчитаны в рубли; курсы — для проверки и подписи на сайте
         out.append(p)
         if prior_balance and out:
             out[0]["_prior_balance"] = prior_balance   # проверка 3 относится к самому промежуточному отчёту
@@ -259,12 +332,12 @@ def months_of(key: str) -> int:
 
 
 def merge_periods(old: list[dict], new: list[dict]) -> list[dict]:
-    """Периоды эмитента: свой отчёт (from == period) важнее сравнительной колонки, при равенстве — более новый отчёт.
+    """Периоды эмитента: проверенный (ok) важнее сомнительного, затем свой отчёт (from == period) важнее сравнительной колонки, затем более новый отчёт.
     Затем проверка 3: баланс на 31.12 из сравнительной колонки промежуточного отчёта против годового (активы ±0,5 %)."""
     best: dict[str, dict] = {}
     for p in [*old, *new]:
         q = best.get(p["period"])
-        rank = lambda r: (r["from"] == r["period"], r["status"] == "ok", str(r["from"]))  # noqa: E731
+        rank = lambda r: (r["status"] == "ok", r["from"] == r["period"], str(r["from"]))  # noqa: E731
         if q is None or rank(p) >= rank(q):
             best[p["period"]] = p
     periods = sorted(best.values(), key=lambda p: (p["end"] or "", p["period"]))
@@ -504,6 +577,8 @@ def adjust_splits(it: dict, splits, iss_mln: Optional[float]) -> None:
     splits — [(дата сплита, before, after)]."""
     if not iss_mln:
         return
+    ends = [p["end"] for p in it["periods"] if p.get("end")]
+    recent = (dt.date.fromisoformat(max(ends)) - dt.timedelta(days=730)).isoformat() if ends else ""
     for p in it["periods"]:
         v = p["values"]
         sh = v.get("shares_mln")
@@ -547,6 +622,8 @@ def check_shares(it: dict, iss_mln: Optional[float]) -> None:
     больше 1,3 или меньше 0,15 — период на проверку. Выкуп, казначейские акции и допэмиссия дают 0,15–1,3."""
     if not iss_mln:
         return
+    ends = [p["end"] for p in it["periods"] if p.get("end")]
+    recent = (dt.date.fromisoformat(max(ends)) - dt.timedelta(days=730)).isoformat() if ends else ""
     for p in it["periods"]:
         v = p["values"]
         sh = v.get("shares_mln")
@@ -563,7 +640,8 @@ def check_shares(it: dict, iss_mln: Optional[float]) -> None:
         sh = v.get("shares_mln") or sh
         r = sh / iss_mln
         p["issues"] = [i for i in p["issues"] if not i.startswith("число акций ")]   # пересчёт: прежняя пометка устарела
-        if not 0.15 <= r <= 1.3:
+        # старые годы с нынешним выпуском не сравниваем: выкуп, допэмиссии и сплиты меняют число акций (проверка EPS остаётся)
+        if (p.get("end") or "") >= recent and not 0.15 <= r <= 1.3:
             p["issues"].append(f"число акций {v['shares_mln']:,.3f} млн не согласуется с выпуском в ISS {iss_mln:,.3f} млн")
         p["status"] = "review" if p["issues"] else "ok"
 

@@ -214,8 +214,8 @@ def test_report_periods_interim_comparative_is_flows_only():
 
 
 def test_report_periods_currency_and_unknown_period():
-    cur, _ = _h1_report(currency="USD")
-    assert cur["status"] == "review" and any("USD" in s for s in cur["issues"])
+    cur, _ = _h1_report(currency="XYZ")
+    assert cur["status"] == "review" and any("XYZ" in s for s in cur["issues"])
     x = {"unit": "млн", "currency": "RUB", "columns": [_col("2026-05-31", "2026-05-31", 5)]}
     (p,) = ci.report_periods(x, "2026-H1", 1)
     assert p["status"] == "review" and p["period"] == "2026-H1" and p["values"]["revenue"] is None
@@ -343,3 +343,32 @@ def test_issuer_metrics_and_ltm_python_equals_js():
         assert _close(issuer_metrics(v, p, pr), got), (v, p, got)
     for (a, b, c), got in zip(LTM_CASES, js["l"]):
         assert _close(ltm(a, b, c), got), got
+
+
+def test_currency_converted_to_rub(monkeypatch):
+    """USD-отчёт: баланс по курсу на дату, потоки и EPS по среднему; период не уходит на проверку из-за валюты."""
+    monkeypatch.setattr(ci, "fx_rates", lambda code, start, end, bal: (80.0, 100.0))
+    col = {"flow_end": "2025-12-31", "flow_months": 12, "balance_end": "2025-12-31", "revenue": 10, "net_income_parent": 2,
+           "eps_basic": 0.5, "shares_weighted": 4, "total_assets": 30, "total_liabilities": 10, "equity_total": 20,
+           "equity_parent": 20}
+    x = {"unit": "млн", "currency": "USD", "shares_unit": "млн", "columns": [col]}
+    p = ci.report_periods(x, "2025", "r")[0]
+    assert p["status"] == "ok" and p["fx"] == {"currency": "USD", "avg": 80.0, "end": 100.0}
+    assert p["values"]["revenue"] == 800 and p["values"]["total_assets"] == 3000 and p["values"]["eps_basic"] == 40.0
+    assert p["values"]["shares_mln"] == 4
+
+
+def test_fix_stored_currency(monkeypatch):
+    monkeypatch.setattr(ci, "fx_rates", lambda code, start, end, bal: (90.0, 100.0))
+    v = {k: None for k in ci.VALUE_FIELDS} | {"revenue": 10, "total_assets": 5, "shares_derived": False}
+    it = {"periods": [{"period": "2024", "end": "2024-12-31", "months": 12, "status": "review", "values": v,
+                       "issues": ["валюта отчёта USD, не RUB"]}]}
+    assert ci.fix_stored_currency(it) == 1
+    p = it["periods"][0]
+    assert p["status"] == "ok" and p["values"]["revenue"] == 900 and p["values"]["total_assets"] == 500
+
+
+def test_merge_prefers_ok_over_own_review():
+    own = {"period": "2024", "from": "2024", "status": "review", "end": "2024-12-31", "months": 12, "values": {}, "issues": ["x"]}
+    cmp_ = {"period": "2024", "from": "2025", "status": "ok", "end": "2024-12-31", "months": 12, "values": {}, "issues": []}
+    assert ci.merge_periods([own], [cmp_])[0]["status"] == "ok"
