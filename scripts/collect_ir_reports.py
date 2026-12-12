@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import time
+import zipfile
 from pathlib import Path
 from typing import Optional
 
@@ -13,6 +15,7 @@ import requests
 from scripts import collect_issuers as ci
 
 SOURCES = Path(__file__).resolve().parent / "ir_sources.json"
+HEADERS = {"User-Agent": "FinServ-collector/1.0 (student project, github.com/rudnitskiyds-prog/invest-analytics)"}
 PAUSE_S = 2.0   # между скачиваниями (источники — разные сайты, но по одному за раз)
 
 
@@ -21,11 +24,22 @@ def report_id(url: str) -> str:
 
 
 def download(url: str, dest: Path) -> Optional[Path]:
-    """Обычный GET без подмены заголовков; не PDF (WAF, страница ошибки) — None."""
-    r = requests.get(url, timeout=120)
-    if r.status_code != 200 or not r.content.startswith(b"%PDF"):
+    """GET с честным User-Agent проекта (часть сайтов режет «python-requests»; браузер не имитируем); не PDF — None."""
+    r = requests.get(url, headers=HEADERS, timeout=120)
+    if r.status_code >= 500:   # shortcut: один повтор, у части сайтов 502 плавающий
+        time.sleep(PAUSE_S)
+        r = requests.get(url, headers=HEADERS, timeout=120)
+    body = r.content
+    if r.status_code == 200 and body[:2] == b"PK":   # e-disclosure отдаёт файлы в ZIP: берём самый большой PDF
+        try:
+            z = zipfile.ZipFile(io.BytesIO(body))
+            pdfs = [i for i in z.infolist() if i.filename.lower().endswith(".pdf") and i.file_size <= ci.MAX_UNZIPPED]
+            body = z.read(max(pdfs, key=lambda i: i.file_size)) if pdfs else b""
+        except (zipfile.BadZipFile, ValueError):
+            body = b""
+    if r.status_code != 200 or not body.startswith(b"%PDF"):
         return None
-    dest.write_bytes(r.content)
+    dest.write_bytes(body)
     return dest
 
 
