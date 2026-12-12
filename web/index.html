@@ -726,7 +726,10 @@
       PDF отчёта, находит четыре основные формы (баланс, отчёт о прибылях и убытках, движение денег, капитал), извлекает
       строки за текущий и сравнительный период и приводит суммы к миллионам рублей. Мультипликаторы во вкладке «Акции»
       и на странице эмитента считает FinServ по этой отчётности; если отчётности нет — ячейка пустая.
-      Банки пока не покрыты: у них другая форма отчётности (формы 101/102 Банка России) — это следующий этап.</p>
+      Банки в ГИР БО отчётность не сдают: для них берутся формы 101 (оборотная ведомость) и 102 (отчёт о финансовых
+      результатах) <a href="https://www.cbr.ru/" target="_blank" rel="noopener">Банка России</a> по РСБУ; капитал и
+      прибыль выводятся из счетов плана счетов, EV/EBITDA, долг и FCF для банков не считаются. Эмитенты, которых нет
+      в ГИР БО, добавлены по МСФО с официальных сайтов компаний; основание отчётности указано на странице эмитента.</p>
     <p><b>Проверки отчёта.</b> Период попадает в расчёты, только если: активы равны обязательствам плюс капитал (±0,1&nbsp;%);
       прибыль акционеров на акцию совпадает с отчётной базовой прибылью на акцию (±5&nbsp;%); баланс на 31&nbsp;декабря из
       полугодового отчёта совпадает с годовым (активы ±0,5&nbsp;%); отчёт в рублях. Не прошедший проверку период
@@ -747,8 +750,8 @@
   <div class="formula-list" id="formula-list-issuers">
     <div class="formula"><div class="f-name">Прибыль на акцию и капитализация<small>Число акций — средневзвешенное число акций в обращении из отчёта; привилегированные акции (число выпущенных — по данным Мосбиржи) входят в капитализацию по своей цене, P/E — по цене обыкновенной акции; цена — закрытие на Мосбирже на конец периода или последняя</small></div>
       <math display="block"><mi>EPS</mi><mo>=</mo><mfrac><mtext>прибыль акционеров (продолж. деят.)</mtext><mtext>акций в обращении</mtext></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>MCap</mi><mo>=</mo><msub><mi>P</mi><mtext>обыкн</mtext></msub><mo>·</mo><mo>(</mo><mtext>акций</mtext><mo>−</mo><mtext>преф</mtext><mo>)</mo><mo>+</mo><msub><mi>P</mi><mtext>преф</mtext></msub><mo>·</mo><mtext>преф</mtext></math></div>
-    <div class="formula"><div class="f-name">P/E, P/B, P/S<small>При убытке или отрицательном капитале P/E и P/B не считаются</small></div>
-      <math display="block"><mi>P/E</mi><mo>=</mo><mfrac><mi>P</mi><mi>EPS</mi></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>P/B</mi><mo>=</mo><mfrac><mi>MCap</mi><mtext>капитал акционеров</mtext></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>P/S</mi><mo>=</mo><mfrac><mi>MCap</mi><mtext>выручка</mtext></mfrac></math></div>
+    <div class="formula"><div class="f-name">P/E, P/B, P/S<small>При убытке или отрицательном капитале P/E и P/B не считаются. Из капитала для P/B вычитаются нематериальные активы и гудвилл: оценка по материальным активам; нет данных о них в отчёте — капитал берётся целиком</small></div>
+      <math display="block"><mi>P/E</mi><mo>=</mo><mfrac><mi>P</mi><mi>EPS</mi></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>P/B</mi><mo>=</mo><mfrac><mi>MCap</mi><mtext>капитал акционеров − НМА − гудвилл</mtext></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>P/S</mi><mo>=</mo><mfrac><mi>MCap</mi><mtext>выручка</mtext></mfrac></math></div>
     <div class="formula"><div class="f-name">Чистый долг и стоимость бизнеса<small>Долг — кредиты, займы и облигации без аренды; доля меньшинства — капитал, не принадлежащий акционерам компании</small></div>
       <math display="block"><mi>ND</mi><mo>=</mo><mtext>долг</mtext><mo>−</mo><mtext>деньги</mtext><mo>,</mo><mspace width="1em"></mspace><mi>EV</mi><mo>=</mo><mi>MCap</mi><mo>+</mo><mi>ND</mi><mo>+</mo><mtext>доля меньшинства</mtext></math></div>
     <div class="formula"><div class="f-name">EBITDA, EV/EBITDA, ND/EBITDA<small>Амортизация — вся (основные средства, нематериальные активы, права пользования); при EBITDA ≤ 0 кратные не считаются</small></div>
@@ -807,7 +810,7 @@
       <ul>
         <li><a href="https://iss.moex.com/iss/reference/" rel="noopener">ISS Московской биржи</a> — котировки, индексы и индикаторы</li>
         <li><a href="https://www.cbr.ru/" rel="noopener">Банк России</a> — ставки и учётная цена золота</li>
-        <li><a href="https://bo.nalog.gov.ru/" rel="noopener">ГИР БО ФНС</a> — отчётность эмитентов по МСФО (мультипликаторы — расчёт FinServ)</li>
+        <li><a href="https://bo.nalog.gov.ru/" rel="noopener">ГИР БО ФНС</a> — отчётность эмитентов по МСФО (мультипликаторы — расчёт FinServ); банки — формы 101/102 Банка России, часть эмитентов — официальные сайты компаний</li>
         <li>T-Invest API — дивиденды, сектора, логотипы</li>
         <li><a href="https://rusetfs.com/" rel="noopener">RusETFs</a> — комиссии, УК и СЧА фондов</li>
         <li><a href="https://www.sravni.ru/vklady/" rel="noopener">Сравни</a>, <a href="https://www.banki.ru/products/deposits/" rel="noopener">Банки.ру</a>, <a href="https://finuslugi.ru/vklady" rel="noopener">Финуслуги</a> — ставки вкладов</li>

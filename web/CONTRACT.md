@@ -1298,7 +1298,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 
 Решение владельца (12.12.2026): мультипликаторы считаем сами по консолидированной отчётности МСФО (КФО), которую
 компании сдают в ГИР БО ФНС (bo.nalog.gov.ru, открытые данные, JSON API + PDF). Мультипликаторы T-Invest во вкладке
-«Акции» заменяются нашими; нет отчётности — пусто (не подмешиваем T-Invest). Банки (формы 101/102 ЦБ) — следующий этап.
+«Акции» заменяются нашими; нет отчётности — пусто (не подмешиваем T-Invest). Банки — формы 101/102 ЦБ (см. ниже «Банки»).
 
 ### Сборщик `python -m scripts.collect_issuers [--only TICKER,…] [--force] [--prices-only]` (api)
 * Акции: `public/data/tinvest_shares.json` (ticker, isin). ISIN → ИНН: ISS `securities.json?q=<ISIN>` (`emitent_inn`).
@@ -1324,11 +1324,44 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
   прежние данные эмитента не затираются. Цены: закрытие ISS (TQBR) основной акции на концы периодов и последнее.
 * Workflow: шаг в `collect-data.yml` (секреты `YC_LLM_API_KEY`, `YC_FOLDER_ID`), `continue-on-error`.
 
+### Эмитенты без ГИР БО: сайты эмитентов (`scripts/collect_ir_reports.py`, `scripts/ir_sources.json`)
+* `ir_sources.json`: `{ИНН: {ticker, name, page, reports: {"2025": pdf-url, "2025-H1": …}}}` — прямые ссылки на PDF консолидированной
+  МСФО (русский/английский) с официального сайта эмитента, подобраны вручную; хэш-URL (`/upload/iblock/…`) нестабильны.
+* `collect_ir(issuers, previous, has_key, force, started, tmp)` вызывается из `collect_issuers.main()` после ГИР БО;
+  `report_id = "ir:" + sha1(url)[:12]` (кэш), дальше те же `extract` / `report_periods` / `merge_periods`, проверки и цены.
+  Запись по одному ИНН с перечиткой файла (`save_one`); отдельный запуск: `python -m scripts.collect_ir_reports [--only …]`.
+* Эмитент в файле: вместо `gir_id` — `"source": "сайт эмитента"`, `url` — страница отчётности эмитента. Валюта не RUB → `review`.
+  Сайты с 403/WAF пропускаются (без обхода); e-disclosure не используется.
+
+### Банки: формы 101 и 102 Банка России (`scripts/collect_banks.py`, api)
+У банков нет КФО в ГИР БО. `collect_banks(issuers, previous)` вызывается из `main()` сборщика эмитентов; отдельно —
+`python -m scripts.collect_banks [--only SBER,VTBR]` (перечитывает файл и обновляет только ключи банков, запись атомарная).
+* Кандидаты — акции `sector=financial` из `tinvest_shares.json`. Привязка к банку: ISS `/emitters/<EMITTER_ID>` → ОГРН;
+  ЦБ `SearchByNameXML(NamePart)` по словам названия → `cregnum` с **полностью совпавшим ОГРН**, затем сверка ОГРН в
+  `CreditInfoByRegCodeShortXML`. Нет совпадения — не банк, пропускается. Эмитент, у которого уже есть МСФО, не подменяется.
+* SOAP 1.2 `https://www.cbr.ru/CreditInfoWebServ/CreditOrgInfo.asmx`, namespace `http://web.cbr.ru/`: даты `GetDatesForF101/F102`;
+  форма 102 `Data102FXML(CredorgNumber, dt)` — `tp3`, тыс. руб. нарастающим итогом с начала года; форма 101
+  `Data101FNewXML(CredorgNumber, Dt)` — строки плана А (`ap` 1 — актив, 2 — пассив, `iitg` — итоговый остаток, **тыс. руб.**; строки `ITGAP`, плана Б/В/Г и счёт 303 не берутся; сумма всех строк плана А ≈ 6,7e11 у Сбера —
+  это двойной счёт (строки-группы 20/45/60 плюс подсчета, 303, 706), а не активы: активы считаются по счетам, ≈ 63,6 трлн ₽ на 01.01.2026).
+* Периоды: даты 1 января (год прошлого года) и 1 июля (`H1`); ключи — те же, что у остальных эмитентов (`2024`, `2025-H1`, `2025`,
+  `2026-H1`), `report_id` = `"cbr:<regnum>:<YYYY-MM-DD>"` (кэш: тот же report_id повторно не запрашивается).
+* values (млн руб.): `total_assets`, `total_liabilities`, `equity_total` (= `equity_parent`) — по счетам формы 101: капитал — счета
+  102–109 и 701–708 (пассив минус актив), активные семейства (20, 32, 44–47, 50–51, 60…) — в активы, пассивные (31, 40–43, 52,
+  476, 615…) — в обязательства, остальные — по знаку остатка; `net_income_total/parent/parent_continuing` = символ 61101 минус 61102
+  формы 102; `shares_mln` — выпуск ISS (обыкновенные + привилегированные), `eps_basic` = прибыль / акции;
+  `revenue`, `operating_profit`, `cash`, `debt`, `lease*`, `cfo`, `capex`, `depreciation`, `dividends_paid`, `intangibles` — null.
+* Проверки (не прошла — `review`): активы = обязательства + капитал (±0,5 %); прибыль формы 102 = результат счёта 706 формы 101
+  (±1 %); число акций против ISS — как у остальных.
+* Корень эмитента-банка: `"basis": "РСБУ (формы 101 и 102 Банка России)"`, `"cbr_regnum"`, `url` — страница ЦБ. Поле `basis`
+  необязательное: нет — основание МСФО; UI показывает его рядом с названием периода/источника.
+* Метрики: P/E, P/B, ROE, ROA, EPS, капитализация считаются; EV/EBITDA, долг, FCF — null (нет входов). Порог капитала 5 % активов
+  у банков не срабатывает (капитал ≈ 10–13 % активов).
+
 ### Файл `public/data/issuers.json`
 ```
 { "updated": "YYYY-MM-DD", "source": "ГИР БО ФНС (bo.nalog.gov.ru), консолидированная отчётность МСФО", "unit": "млн руб.",
   "issuers": { "<ИНН>": {
-    "inn", "name": "ПАО «МТС»", "ticker": "MTSS" (основная — обыкновенная), "tickers": ["MTSS"], "sector": "telecom"|null,
+    "inn", "name": "ПАО «МТС»", "basis"? /* только у банков: "РСБУ (формы 101 и 102 Банка России)" */, "ticker": "MTSS" (основная — обыкновенная), "tickers": ["MTSS"], "sector": "telecom"|null,
     "gir_id": 10433563, "url": "https://bo.nalog.gov.ru/organizations-card/<gir_id>",
     "prices": {"2024-12-31": 230.1, "2025-12-31": …, "2026-06-30": …}, "last_price": 210.5, "last_date": "YYYY-MM-DD",
     "periods": [ {                         // по возрастанию end; ключ period уникален
@@ -1336,7 +1369,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
       "report_id": 2379, "from": "2025"|"2026-H1" (из какого отчёта взят период: свой или сравнительная колонка),
       "status": "ok" | "review", "issues": ["баланс не сходится: …"],
       "values": { revenue, operating_profit, net_income_total, net_income_parent, net_income_parent_continuing,
-                  total_assets, total_liabilities, equity_total, equity_parent, cash,
+                  total_assets, total_liabilities, equity_total, equity_parent, intangibles (НМА + гудвилл), cash,
                   debt,            // кредиты, займы, облигации (долг. + кратк.), БЕЗ аренды и средств клиентов банка
                   lease,           // обязательства по аренде (долг. + кратк.)
                   lease_payments,  // выплаты по аренде за период: основная сумма (+ проценты, если показаны отдельно)
@@ -1351,7 +1384,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 окупаемости) → null. Нет входа → null.
 * `eps` = net_income_parent_continuing / shares_mln (руб.) — прибыль акционеров от продолжающейся деятельности на акцию в обращении
 * `market_cap` = price × shares_mln (млн руб.); есть привилегированные (`pref` эмитента: `{ticker, shares_mln, prices{end}, last_price}` из ISS ISSUESIZE) — price × (shares_mln − pref.shares_mln) + цена префа × pref.shares_mln; третий аргумент `issuerMetrics(v, price, {shares_mln, price})`; `pe` = price / eps; `payback_years` = market_cap / fcf
-* `pb` = market_cap / equity_parent; `ps` = market_cap / revenue
+* `pb` = market_cap / (equity_parent − intangibles) — без нематериальных активов и гудвилла (решение владельца 12.12.2026; `intangibles` null — вычитается 0); `ps` = market_cap / revenue
 * `net_debt` = debt − cash (аренда не включается); `ev` = market_cap + net_debt + (equity_total − equity_parent)
 * `ebitda` = operating_profit + depreciation − lease_payments (EBITDA без эффекта МСФО 16, согласована с долгом без аренды)
 * `ev_ebitda` = ev / ebitda; `nd_ebitda` = net_debt / ebitda (при ebitda ≤ 0 — null)

@@ -996,6 +996,7 @@ export function issuerMetrics(v, price, pref = null) {
   const g = (k) => fin((v || {})[k]);
   const p = fin(price);
   const niC = g('net_income_parent_continuing'), sh = g('shares_mln'), rev = g('revenue'), op = g('operating_profit');
+  const eqTang = g('equity_parent') === null ? null : g('equity_parent') - (g('intangibles') || 0);   // без НМА и гудвилла
   const eqP = g('equity_parent'), eqT = g('equity_total'), debt = g('debt'), cash = g('cash'), lp = g('lease_payments');
   // капитал акционеров < 5 % активов: ROE и P/B не информативны — null (как в Python)
   const eqB = eqP === null || (g('total_assets') !== null && eqP < EQUITY_MIN_SHARE * g('total_assets')) ? null : eqP;
@@ -1010,7 +1011,7 @@ export function issuerMetrics(v, price, pref = null) {
   const fcf = g('cfo') === null || g('capex') === null || lp === null ? null : g('cfo') - g('capex') - lp;
   return {
     eps, market_cap: mcap, pe: divPos(p, eps), payback_years: divPos(mcap, fcf),
-    pb: divPos(mcap, eqB), ps: divPos(mcap, rev),
+    pb: divPos(mcap, eqB === null ? null : eqTang), ps: divPos(mcap, rev),
     net_debt: netDebt, ev, ebitda, ev_ebitda: divPos(ev, ebitda), nd_ebitda: divPos(netDebt, ebitda),
     fcf, fcf_yield: divPos(fcf, mcap),
     roe: divPos(niC, eqB), roa: divPos(g('net_income_total'), g('total_assets')),

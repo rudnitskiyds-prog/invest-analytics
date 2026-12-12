@@ -1,0 +1,55 @@
+{
+ "_readme": "ИНН -> {ticker, name, page (страница отчётности эмитента), reports {период: прямой URL PDF консолидированной МСФО}}. Ссылки подобраны вручную с официальных сайтов и проверены открытием; URL со служебными хэшами (/upload/iblock/...) нестабильны — при 404 обновить со страницы page. Только официальные сайты эмитентов.",
+ "6316031581": {
+  "ticker": "NVTK",
+  "name": "ПАО «НОВАТЭК»",
+  "page": "https://www.novatek.ru/ru/investors/results/",
+  "reports": {
+   "2024": "https://www.novatek.ru/common/upload/doc/Novatek_FS_12m2024_RUS_(disclosable).pdf",
+   "2025-H1": "https://www.novatek.ru/common/upload/doc/Novatek_FS_6m2025_RU.pdf",
+   "2025": "https://www.novatek.ru/common/upload/doc/Novatek_FS_12m2025_RUS.pdf",
+   "2026-H1": "https://www.novatek.ru/common/upload/doc/Novatek_FS_6m2026_RUS_(disclosable).pdf"
+  }
+ },
+ "3906394938": {
+  "ticker": "RUAL",
+  "name": "МКПАО «ОК РУСАЛ»",
+  "page": "https://rusal.ru/investors/financial-stat/",
+  "reports": {
+   "2024": "https://rusal.ru/upload/iblock/53a/qw3ksr0iupk50oay7yk9qya60flvu8yg/RUSAL_consolidated_financial_statement_12m2024_RUS.pdf",
+   "2025-H1": "https://rusal.ru/upload/iblock/063/4m72uogp9gzxld5zvo5y2ym11udgqsa6/Consolidated-Interim-Condensed-Financial-Statements-for-the-six_month-period-ended-30-June-2025_RUS.pdf",
+   "2025": "https://rusal.ru/upload/iblock/c54/klmopdivznm4jibbv02i6a7yy9ywgp7b/RUSAL_Consolidated_Financial_Statements_for_12m2025_RUS.pdf",
+   "2026-H1": "https://rusal.ru/upload/iblock/c58/1gwd96z0mqgs97uvn21ape5kdb8s9p90/RUSAL-Consolidated-Interim-Condensed-Financial-Statements-for-the-six_month-period-ended-30-June-2026-RUS.pdf"
+  }
+ },
+ "1402047184": {
+  "ticker": "SELG",
+  "name": "ПАО «Селигдар»",
+  "page": "http://seligdar.ru/investors/results-and-reports/",
+  "reports": {
+   "2024": "http://seligdar.ru/upload/investors/results-and-reports/Seligdar_12М2024_IFRS_rus.pdf",
+   "2025-H1": "http://seligdar.ru/upload/investors/results-and-reports/Seligdar_6M2025_IFRS_rus.pdf",
+   "2025": "http://seligdar.ru/upload/investors/results-and-reports/Seligdar_12M2025_IFRS_rus.pdf",
+   "2026-H1": "http://seligdar.ru/upload/investors/results-and-reports/Seligdar_6M2026_IFRS_rus.pdf"
+  }
+ },
+ "7726476459": {
+  "ticker": "ASTR",
+  "name": "ПАО Группа Астра",
+  "page": "https://astra.ru/investors/results/",
+  "reports": {
+   "2024": "https://astra.ru/upload/iblock/e7a/z24l1qt5cnq4ybcget9qggaymyos46gw/MSFO_otchetnost_za_2024_g.pdf",
+   "2025-H1": "https://astra.ru/upload/iblock/f44/yzg4wz48w4e40qo6na6837damykm2knw/PAO-Gruppa-Astra_MSFO_6m2025.pdf",
+   "2025": "https://astra.ru/upload/iblock/efa/8j0uaqv0qqbhdnoq6bu0ttblfxzb43a2/MSFO_otchetnost_Gruppy_Astra_za_2025_god.pdf",
+   "2026-H1": "https://astra.ru/upload/iblock/c68/b00qxz90all0psbisd8smf7i19lurgj9/Otchetnost-PAO-Gruppa-Astra-6m26.pdf"
+  }
+ },
+ "7424024375": {
+  "ticker": "UGLD",
+  "name": "ПАО «Южуралзолото ГК»",
+  "page": "https://www.ugold.ru/investors/reporting/",
+  "reports": {
+   "2025-H1": "https://www.ugold.ru/wt/documents/102/ugc-ifrs-cons-fs-q2-25-r_dDzXcrV.pdf"
+  }
+ }
+}

@@ -4,7 +4,7 @@
  */
 import { getCached, DEFAULT_DATA_BASE } from './data.js';
 import { issuerMetrics, ltm } from './metrics.js';
-import { SECTOR_LABELS } from './screener.js';
+import { SECTOR_LABELS } from './sector-labels.js';
 
 export const GIR_URL = 'https://bo.nalog.gov.ru';
 const baseDir = (base) => { const b = base || DEFAULT_DATA_BASE; return b.endsWith('/') ? b : b + '/'; };

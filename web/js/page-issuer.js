@@ -53,6 +53,14 @@ function load() {
 // ссылка только на ГИР БО: адрес из файла данных не доверяем вслепую
 const girUrl = (x) => (String(x && x.url || "").startsWith("https://bo.nalog.gov.ru/") ? x.url : "https://bo.nalog.gov.ru/");
 
+// источник отчётности: ГИР БО (МСФО) | Банк России (РСБУ, формы 101/102) | сайт эмитента (МСФО); ссылка — только https
+function reportSource(x) {
+  const url = /^https?:\/\//.test(String(x && x.url || "")) ? x.url : null;
+  if (x && x.basis) return { label: "Банк России", basis: x.basis, url: url && url.startsWith("https://www.cbr.ru/") ? url : "https://www.cbr.ru/" };
+  if (x && x.source) return { label: "сайт эмитента", basis: "консолидированная отчётность МСФО", url };
+  return { label: "ГИР БО ФНС", basis: "консолидированная отчётность МСФО", url: girUrl(x) };
+}
+
 export function init() {}
 export function onShow(r) {
   route = { ticker: r.params.ticker, query: r.query };
@@ -107,9 +115,7 @@ async function render() {
 
   put(root,
     header(iss),
-    data.updated ? h("p", { class: "scr-meta muted" }, `Отчётность на ${fmtDate(data.updated)} · источник: `,
-      h("a", { href: girUrl(iss), target: "_blank", rel: "noopener" }, "ГИР БО ФНС"),
-      ", консолидированная отчётность МСФО; расчёт FinServ") : null,
+    data.updated ? sourceNote(iss, data) : null,
     vsPicker(list, iss, vs),
     current(mod, iss, vs),
     charts(mod, iss, vs),
@@ -125,7 +131,15 @@ function header(iss) {
       h("p", { class: "lead iss-meta" },
         tickers.flatMap((t, i) => [i ? ", " : "", h("a", { href: symbolHref(t) }, t)]),
         iss.inn ? ` · ИНН ${iss.inn}` : "",
-        [" · ", h("a", { href: girUrl(iss), target: "_blank", rel: "noopener" }, "Отчётность в ГИР БО ↗")])));
+        reportSource(iss).url ? [" · ", h("a", { href: reportSource(iss).url, target: "_blank", rel: "noopener" },
+          `Отчётность: ${reportSource(iss).label} ↗`)] : null)));
+}
+
+function sourceNote(iss, data) {
+  const s = reportSource(iss);
+  return h("p", { class: "scr-meta muted" }, `Отчётность на ${fmtDate(data.updated)} · источник: `,
+    s.url ? h("a", { href: s.url, target: "_blank", rel: "noopener" }, s.label) : s.label,
+    `, ${s.basis}; расчёт FinServ`);
 }
 
 /** Второй эмитент для сравнения: поле с подсказками из списка эмитентов. */

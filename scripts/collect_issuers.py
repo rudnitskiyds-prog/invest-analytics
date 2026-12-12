@@ -16,6 +16,7 @@ import base64
 import datetime as dt
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -33,16 +34,18 @@ GIR = "https://bo.nalog.gov.ru"
 GIR_PAUSE_S = 1.1
 LLM_URL = "https://llm.api.cloud.yandex.net/v1/chat/completions"
 LLM_MODEL = "deepseek-v4.1-flash"
-DEFAULT_FOLDER = "b1g3mnbh6k6pvdjppic0"
 SOURCE = "ГИР БО ФНС (bo.nalog.gov.ru), консолидированная отчётность МСФО"
 BUDGET_S = int(os.environ.get("ISSUERS_BUDGET_S", 20 * 60))   # на извлечение новых отчётов за запуск
 MONTHS = {"THREE_MONTHS": 3, "SIX_MONTHS": 6, "NINE_MONTHS": 9, "TWELVE_MONTHS": 12}
 MAX_PAGES = 14
+MAX_UNZIPPED = 300 * 1024 * 1024   # суммарный размер распакованного архива отчёта
+FAIL_RETRY_DAYS = 7                 # отчёт, по которому модель ничего не вернула, повторно — не чаще раза в неделю
 
 VALUE_FIELDS = ("revenue", "operating_profit", "net_income_total", "net_income_parent", "net_income_parent_continuing",
-                "total_assets", "total_liabilities", "equity_total", "equity_parent", "cash", "debt", "lease",
+                "total_assets", "total_liabilities", "equity_total", "equity_parent", "intangibles", "cash", "debt", "lease",
                 "lease_payments", "cfo", "capex", "depreciation", "dividends_paid", "eps_basic", "shares_mln")
-BALANCE_FIELDS = ("total_assets", "total_liabilities", "equity_total", "equity_parent", "cash", "debt", "lease")
+BALANCE_FIELDS = ("total_assets", "total_liabilities", "equity_total", "equity_parent", "intangibles", "cash", "debt",
+                  "lease")
 POSITIVE = ("dividends_paid", "capex", "lease_payments", "depreciation")
 UNIT = {"руб": 1e-6, "тыс": 1e-3, "млн": 1.0, "млрд": 1e3}
 
@@ -54,7 +57,7 @@ PROMPT = """На изображениях — страницы консолид�
 где каждая колонка:
 {"flow_end":"YYYY-MM-DD","flow_months":12|9|6|3,"balance_end":"YYYY-MM-DD","revenue":,"operating_profit":,\
 "net_income_total":,"net_income_parent":,"net_income_parent_continuing":,"total_assets":,"total_liabilities":,\
-"equity_total":,"equity_parent":,"cash":,"debt_long":,"debt_short":,"lease_long":,"lease_short":,"lease_payments":,\
+"equity_total":,"equity_parent":,"goodwill":,"intangibles_other":,"cash":,"debt_long":,"debt_short":,"lease_long":,"lease_short":,"lease_payments":,\
 "lease_interest_paid":,"cfo":,"capex":,"depreciation":,"eps_basic":,"eps_basic_continuing":,"shares_weighted":,\
 "dividends_paid":}
 Правила:
@@ -78,6 +81,8 @@ PROMPT = """На изображениях — страницы консолид�
 - net_income_parent — прибыль, приходящаяся на акционеров материнской компании; net_income_parent_continuing — то же \
 от продолжающейся деятельности: если в отчёте есть прибыль от прекращённой деятельности, вычти долю акционеров \
 материнской компании в ней из net_income_parent; если прекращённой деятельности нет — равна net_income_parent.
+- goodwill — гудвилл (баланс); intangibles_other — нематериальные активы кроме гудвилла (если гудвилл показан \
+вместе с НМА одной строкой — положи её в goodwill, а intangibles_other = 0); нет таких строк — 0.
 - total_liabilities — итого обязательства; если итоговой строки нет — сумма долгосрочных и краткосрочных.
 - Если показателя нет — null. Не выдумывай и не пересчитывай."""
 
@@ -146,6 +151,7 @@ def normalize_column(col: dict, unit, shares_unit) -> dict:
                                       "net_income_parent_continuing", "total_assets", "total_liabilities",
                                       "equity_total", "equity_parent", "cash", "cfo", "capex", "depreciation",
                                       "dividends_paid")}
+    v["intangibles"] = money(_sum0(g.get("goodwill"), g.get("intangibles_other")))   # НМА + гудвилл (для P/B)
     v["debt"] = money(_sum0(g.get("debt_long"), g.get("debt_short")))
     v["lease"] = money(_sum0(g.get("lease_long"), g.get("lease_short")))
     lp, li = g.get("lease_payments"), g.get("lease_interest_paid")
@@ -375,6 +381,8 @@ def gir_pdf(inn: str, r: dict, tmp: Path) -> Optional[Path]:
         {"periodType": r["type"], "includeReportFiles": True, "includeKfoAz": True}]}]}
     z = zipfile.ZipFile(io.BytesIO(gir("POST", "/download/kfo", json=body).content))
     pdfs = []
+    if sum(i.file_size for i in z.infolist()) > MAX_UNZIPPED:   # zip-бомба или чужой файл: не распаковываем
+        raise RuntimeError("ГИР БО: архив отчёта слишком большой")
     for i in z.infolist():
         data = z.read(i)
         if i.filename.lower().endswith(".zip"):
@@ -392,7 +400,9 @@ def gir_pdf(inn: str, r: dict, tmp: Path) -> Optional[Path]:
 
 def llm(content: list, max_tokens: int = 3000) -> Optional[dict]:
     key = os.environ.get("YC_LLM_API_KEY", "").strip()
-    folder = os.environ.get("YC_FOLDER_ID", "").strip() or DEFAULT_FOLDER
+    folder = os.environ.get("YC_FOLDER_ID", "").strip()
+    if not key or not folder:
+        raise RuntimeError("модель: не заданы YC_LLM_API_KEY и YC_FOLDER_ID")
     err = None
     for attempt in range(3):
         try:
@@ -473,11 +483,62 @@ def load_previous() -> dict:
 
 
 def save(issuers: dict) -> None:
+    """Пишет только записи ГИР БО (есть gir_id): остальные источники (банки ЦБ, сайты эмитентов) пишут тот же файл
+    параллельно — их записи берутся с диска, а не из снимка на старте."""
+    try:
+        disk = json.loads(OUT.read_text(encoding="utf-8")).get("issuers") or {}
+    except (FileNotFoundError, ValueError):
+        disk = {}
+    issuers = {k: v for k, v in disk.items() if not v.get("gir_id")} | {k: v for k, v in issuers.items() if v.get("gir_id")}
     doc = {"updated": dt.date.today().isoformat(), "source": SOURCE, "unit": "млн руб.",
            "issuers": dict(sorted(issuers.items(), key=lambda kv: kv[1].get("ticker") or kv[0]))}
     tmp = OUT.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     os.replace(tmp, OUT)
+
+
+def adjust_splits(it: dict, splits, iss_mln: Optional[float]) -> None:
+    """Период, закончившийся до сплита/консолидации, мог быть опубликован в старых акциях (годовой отчёт до сплита)
+    или в новых (сравнительная колонка свежего отчёта). Выбираем множитель из {1, after/before}, при котором число
+    акций ближе к выпуску ISS; тогда shares × k, EPS / k. Идемпотентно: применённый множитель хранится в split_k.
+    splits — [(дата сплита, before, after)]."""
+    if not iss_mln:
+        return
+    for p in it["periods"]:
+        v = p["values"]
+        sh = v.get("shares_mln")
+        k_all = 1.0
+        for d, b, a in splits:
+            if p.get("end") and p["end"] < d:
+                k_all *= a / b
+        if not sh or k_all == 1.0:
+            continue
+        done = p.get("split_k") or 1.0
+        base = sh / done                                   # число акций как в отчёте
+        k = k_all if abs(math.log(base * k_all / iss_mln)) < abs(math.log(base / iss_mln)) else 1.0
+        if abs(k - done) < 1e-9:
+            continue
+        v["shares_mln"] = round(base * k, 6)
+        if v.get("eps_basic") is not None:
+            v["eps_basic"] = round(v["eps_basic"] * done / k, 6)
+        p["split_k"] = k
+
+
+def _confirm_eps_by_issue(p: dict, iss_mln: float) -> None:
+    """Период с несходимостью «прибыль / акции ≠ EPS»: если число акций, пересчитанное из прибыли и EPS (при ошибке
+    масштаба EPS ×10^±3 — тоже), близко к выпуску в ISS (0,6–1,05: средневзвешенное лишь немного меньше выпущенного),
+    то ошибся порядок или округление модели, а не отчёт: берём производное число акций, пометка снимается.
+    Независимая проверка — ISS, а не те же числа модели; вне окна период остаётся на проверке."""
+    v = p["values"]
+    ni, eps = v.get("net_income_parent"), v.get("eps_basic")
+    if not ni or not eps or not any(i.startswith("прибыль на акцию не сходится") for i in p["issues"]):
+        return
+    for k in (1.0, 1e3, 1e-3):
+        sh = ni / (eps * k)
+        if sh > 0 and 0.6 <= sh / iss_mln <= 1.05:
+            v["eps_basic"], v["shares_mln"], v["shares_derived"] = round(eps * k, 6), round(sh, 6), True
+            p["issues"] = [i for i in p["issues"] if not i.startswith("прибыль на акцию не сходится")]
+            return
 
 
 def check_shares(it: dict, iss_mln: Optional[float]) -> None:
@@ -498,10 +559,13 @@ def check_shares(it: dict, iss_mln: Optional[float]) -> None:
             if v.get("eps_basic") is not None:
                 v["eps_basic"] = round(v["eps_basic"] / k, 6)
             r *= k
-        msg = f"число акций {v['shares_mln']:,.3f} млн не согласуется с выпуском в ISS {iss_mln:,.3f} млн"
-        if not 0.15 <= r <= 1.3 and msg not in p["issues"]:
-            p["issues"].append(msg)
-            p["status"] = "review"
+        _confirm_eps_by_issue(p, iss_mln)
+        sh = v.get("shares_mln") or sh
+        r = sh / iss_mln
+        p["issues"] = [i for i in p["issues"] if not i.startswith("число акций ")]   # пересчёт: прежняя пометка устарела
+        if not 0.15 <= r <= 1.3:
+            p["issues"].append(f"число акций {v['shares_mln']:,.3f} млн не согласуется с выпуском в ISS {iss_mln:,.3f} млн")
+        p["status"] = "review" if p["issues"] else "ok"
 
 
 def update_prices(it: dict) -> None:
@@ -521,9 +585,14 @@ def update_prices(it: dict) -> None:
         if pc and shares:
             it["pref"] = {"ticker": pt, "shares_mln": round(shares / 1e6, 6),
                           "prices": {e: price_on(pc, e) for e in ends}, "last_price": pc[-1][1]}
+    from core.data import iss
     ps = (it.get("pref") or {}).get("shares_mln") or 0
     common = iss_issue_size(it["ticker"])
-    check_shares(it, common / 1e6 + ps if common else None)
+    total = common / 1e6 + ps if common else None
+    sp = iss._all_splits()
+    adjust_splits(it, [(str(r.date)[:10], float(r.before), float(r.after))
+                       for r in sp[sp.secid.isin(it.get("tickers") or [it["ticker"]])].itertuples()], total)
+    check_shares(it, total)
 
 
 def main(argv=None) -> int:
@@ -567,6 +636,11 @@ def main(argv=None) -> int:
                     save(issuers)   # после каждого эмитента: прерванный запуск не теряет уже оплаченные извлечения
                 except Exception as e:  # noqa: BLE001 — сбой эмитента не трогает прежние данные
                     print(f"{inn} {g['tickers']}: ошибка — {e}")
+            if not only:   # эмитенты без ГИР БО — отчёты с их сайтов (scripts/ir_sources.json)
+                from scripts.collect_ir_reports import collect_ir
+                collect_ir(issuers, prev, has_key, a.force, started, Path(tmpd), shares={s["ticker"]: s for s in shares})
+            from scripts.collect_banks import collect_banks   # банки — формы 101/102 ЦБ
+            collect_banks(issuers, prev, only or None)
     for inn, it in issuers.items():
         if only and not (set(it.get("tickers") or []) & only):
             continue
@@ -579,6 +653,16 @@ def main(argv=None) -> int:
     print(f"Эмитентов: {len(issuers)}, периодов: {len(st)}, ok: {sum(p['status'] == 'ok' for p in st)}, "
           f"на проверке: {sum(p['status'] == 'review' for p in st)}")
     return 0
+
+
+def recently_failed(it: dict, report_id) -> bool:
+    """Отчёт, по которому нет PDF или модель ничего не вернула, не извлекаем заново каждую ночь — раз в FAIL_RETRY_DAYS."""
+    d = (it.get("failed") or {}).get(str(report_id))
+    return bool(d) and (dt.date.today() - dt.date.fromisoformat(d)).days < FAIL_RETRY_DAYS
+
+
+def mark_failed(it: dict, report_id) -> None:
+    it.setdefault("failed", {})[str(report_id)] = dt.date.today().isoformat()
 
 
 def collect_one(inn: str, g: dict, issuers: dict, has_key: bool, force: bool, started: float, tmp: Path) -> None:
@@ -600,7 +684,7 @@ def collect_one(inn: str, g: dict, issuers: dict, has_key: bool, force: bool, st
     done = {p["report_id"] for p in it["periods"]}
     new, drop = [], set()
     for r in sorted(gir_reports(org["id"]), key=lambda r: (r["year"], r["months"])):
-        if not has_key or (r["report_id"] in done and not force):
+        if not has_key or (r["report_id"] in done and not force) or (not force and recently_failed(it, r["report_id"])):
             continue
         if time.time() - started > BUDGET_S:
             print(f"{it['ticker']}: бюджет времени исчерпан, отчёт {report_key_of(r)} — в следующий раз")
@@ -609,12 +693,15 @@ def collect_one(inn: str, g: dict, issuers: dict, has_key: bool, force: bool, st
         pdf = gir_pdf(inn, r, tmp)
         if pdf is None:
             print(f"{it['ticker']} {key}: в ГИР БО нет PDF")
+            mark_failed(it, r["report_id"])
             continue
         x, how = extract(pdf)
         pdf.unlink(missing_ok=True)
         if not x:
             print(f"{it['ticker']} {key}: модель не вернула данные (страницы: {how})")
+            mark_failed(it, r["report_id"])
             continue
+        (it.get("failed") or {}).pop(str(r["report_id"]), None)
         ps = report_periods(x, key, r["report_id"])
         if force:
             drop.add(r["report_id"])

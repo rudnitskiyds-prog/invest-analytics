@@ -916,7 +916,7 @@ def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None)
     price — руб. за акцию или None (тогда рыночные показатели — None). Определения — стандартные
     (Damodaran, «Investment Valuation», гл. 17–20; CFA Institute, «Equity Asset Valuation»), методика владельца:
       eps = net_income_parent_continuing / shares_mln (прибыль акционеров от продолжающейся деятельности);
-      market_cap = price × shares_mln (при pref = {shares_mln, price}: price × (shares_mln − pref) + цена префа × pref); pe = price / eps; pb = market_cap / equity_parent; ps = market_cap / revenue;
+      market_cap = price × shares_mln (при pref = {shares_mln, price}: price × (shares_mln − pref) + цена префа × pref); pe = price / eps; pb = market_cap / (equity_parent − intangibles); ps = market_cap / revenue;
       net_debt = debt − cash (аренда не включается); ev = market_cap + net_debt + (equity_total − equity_parent);
       ebitda = operating_profit + depreciation − lease_payments (без эффекта МСФО 16, согласовано с долгом без аренды);
       ev_ebitda = ev / ebitda; nd_ebitda = net_debt / ebitda;
@@ -931,6 +931,7 @@ def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None)
     p = _num(price)
     ni_c, sh, rev, op = g("net_income_parent_continuing"), g("shares_mln"), g("revenue"), g("operating_profit")
     eq_p, eq_t, debt, cash = g("equity_parent"), g("equity_total"), g("debt"), g("cash")
+    eq_tang = None if eq_p is None else eq_p - (g("intangibles") or 0.0)   # материальный капитал: без НМА и гудвилла
     lp = g("lease_payments")
     # капитал акционеров < 5 % активов: ROE и P/B не информативны (МТС: ROE > 2000 %) — не показываем
     eq_b = None if eq_p is None or (g("total_assets") is not None and eq_p < EQUITY_MIN_SHARE * g("total_assets")) else eq_p
@@ -946,7 +947,7 @@ def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None)
     fcf = None if g("cfo") is None or g("capex") is None or lp is None else g("cfo") - g("capex") - lp
     return {
         "eps": eps, "market_cap": mcap, "pe": _div(p, eps), "payback_years": _div(mcap, fcf),
-        "pb": _div(mcap, eq_b), "ps": _div(mcap, rev),
+        "pb": _div(mcap, None if eq_b is None or eq_tang is None else eq_tang), "ps": _div(mcap, rev),
         "net_debt": net_debt, "ev": ev, "ebitda": ebitda,
         "ev_ebitda": _div(ev, ebitda), "nd_ebitda": _div(net_debt, ebitda),
         "fcf": fcf, "fcf_yield": _div(fcf, mcap),

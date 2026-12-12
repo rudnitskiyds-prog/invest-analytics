@@ -6,13 +6,8 @@
 import { getCached, DEFAULT_DATA_BASE } from './data.js';
 import { currentMetrics } from './issuers.js';
 
-// Русские названия секторов T-Invest (как SECTOR_LABELS в core/data/public_data.py); неизвестные — как есть
-export const SECTOR_LABELS = {
-  financial: 'Финансы', energy: 'Энергетика', materials: 'Сырьё', industrials: 'Промышленность',
-  utilities: 'Электроэнергетика', telecom: 'Телеком', it: 'ИТ', consumer: 'Потребительский',
-  health_care: 'Здравоохранение', real_estate: 'Недвижимость', other: 'Другое', ecomaterials: 'Экоматериалы',
-  green_energy: 'Зелёная энергетика', green_buildings: 'Зелёное строительство', electrocars: 'Электромобили',
-};
+import { SECTOR_LABELS } from './sector-labels.js';
+export { SECTOR_LABELS };
 export const BOND_TYPES = { TQOB: 'ОФЗ', TQCB: 'Корпоративная' };
 
 const RISK = [

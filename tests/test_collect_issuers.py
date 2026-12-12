@@ -69,6 +69,13 @@ COL = {"revenue": "1 000 000", "operating_profit": "(5 000)", "net_income_total"
        "lease_payments": -300, "lease_interest_paid": -100, "eps_basic": 10, "shares_weighted": 10}
 
 
+def test_normalize_intangibles_sum_of_goodwill_and_other():
+    v = ci.normalize_column({"goodwill": 30, "intangibles_other": 12.5}, "млн", "шт")
+    assert v["intangibles"] == 42.5
+    assert ci.normalize_column({"goodwill": 30}, "млн", "шт")["intangibles"] == 30
+    assert ci.normalize_column({}, "млн", "шт")["intangibles"] is None
+
+
 def test_normalize_units_signs_sums():
     v = ci.normalize_column(COL, "тыс. руб.", "млн")
     assert v["revenue"] == 1000.0                     # тыс → млн
@@ -131,6 +138,42 @@ def test_check_values_balance_and_continuing_eps():
 
 
 # ---------------------------------------------------------------- report_periods / merge_periods
+def test_failed_report_is_retried_only_after_a_week():
+    import datetime as dt
+    it = {}
+    assert not ci.recently_failed(it, 5)
+    ci.mark_failed(it, 5)
+    assert ci.recently_failed(it, 5) and not ci.recently_failed(it, 6)
+    it["failed"]["5"] = (dt.date.today() - dt.timedelta(days=ci.FAIL_RETRY_DAYS)).isoformat()
+    assert not ci.recently_failed(it, 5)
+
+
+def test_adjust_splits_picks_factor_closest_to_iss_issue():
+    per = lambda end, sh, eps: {"end": end, "status": "ok", "issues": [], "values": {"shares_mln": sh, "eps_basic": eps}}  # noqa: E731
+    it = {"periods": [per("2025-12-31", 257.0, 688.0), per("2025-06-30", 2553.0, 29.6), per("2026-06-30", 2560.0, 32.4)]}
+    ci.adjust_splits(it, [("2026-04-17", 1, 10)], 2682.7)
+    a, b, c = it["periods"]
+    assert a["values"] == {"shares_mln": 2570.0, "eps_basic": 68.8}          # старые акции → ×10
+    assert b["values"] == {"shares_mln": 2553.0, "eps_basic": 29.6}          # уже в новых — не трогаем
+    assert c["values"]["shares_mln"] == 2560.0                              # после сплита
+    ci.adjust_splits(it, [("2026-04-17", 1, 10)], 2682.7)
+    assert a["values"]["shares_mln"] == 2570.0                              # идемпотентно
+
+
+def test_check_shares_confirms_eps_by_issue_size():
+    mk = lambda sh, eps, ni: {"status": "review", "issues": ["прибыль на акцию не сходится: x"],   # noqa: E731
+                              "values": {"shares_mln": sh, "eps_basic": eps, "net_income_parent": ni, "shares_derived": False}}
+    it = {"periods": [mk(1700.0, 29.0, 49000.0),      # прибыль / EPS = 1690 при выпуске 1998 → 0,85: EPS отчёта верен
+                      mk(40000.0, 0.06, 2290.0),      # EPS в тысячах: 2290 / 0,06 = 38 167 → ×1000 = 38,2 млн ≈ выпуск 40
+                      mk(100.0, 5.0, 900.0)]}         # 900 / 5 = 180 при выпуске 1998 → 0,09: не подтверждается
+    ci.check_shares(it, 1998.0)
+    a, b, c = it["periods"]
+    assert a["status"] == "ok" and a["values"]["shares_derived"] and a["values"]["shares_mln"] == pytest.approx(49000 / 29)
+    assert c["status"] == "review"
+    ci.check_shares({"periods": [b]}, 40.0)
+    assert b["status"] == "ok" and b["values"]["eps_basic"] == pytest.approx(60.0)
+
+
 def test_check_shares_against_iss_issue_size():
     per = lambda sh, eps: {"status": "ok", "issues": [], "values": {"shares_mln": sh, "eps_basic": eps}}  # noqa: E731
     it = {"periods": [per(40475.65, 0.0566), per(100.0, 10.0), per(500.0, 2.0), per(10.0, 100.0), per(None, None)]}
@@ -231,6 +274,12 @@ def test_issuer_metrics_hand_example():
         assert m[k] == pytest.approx(x), k
 
 
+def test_issuer_metrics_pb_without_intangibles_and_goodwill():
+    m = issuer_metrics(dict(V, intangibles=100), 100)
+    assert m["pb"] == pytest.approx(1000 / 400) and m["roe"] == pytest.approx(0.2)   # ROE — по полному капиталу
+    assert issuer_metrics(dict(V, intangibles=500), 100)["pb"] is None               # материальный капитал ≤ 0
+
+
 def test_issuer_metrics_nonpositive_denominators_and_missing():
     m = issuer_metrics(dict(V, net_income_parent_continuing=-5, equity_parent=0, operating_profit=-60,
                             cfo=100), 100)
@@ -259,7 +308,7 @@ def test_ltm_flows_from_three_periods_balance_from_current():
 
 
 # ---------------------------------------------------------------- паритет Python ≡ JS
-CASES = [(V, 100, None), (V, None, None), (V, 100, {"shares_mln": 2, "price": 50}), (dict(V, net_income_parent_continuing=-5, equity_parent=0, operating_profit=-60), 100, None),
+CASES = [(V, 100, None), (dict(V, intangibles=100), 100, None), (V, None, None), (V, 100, {"shares_mln": 2, "price": 50}), (dict(V, net_income_parent_continuing=-5, equity_parent=0, operating_profit=-60), 100, None),
          ({"revenue": 10, "debt": 5}, 3.5, None), ({}, None, None)]
 LTM_CASES = [({"revenue": 1000, "cfo": 200, "eps_basic": 10}, {"revenue": 600, "cfo": 120, "total_assets": 9, "shares_mln": 11},
               {"revenue": 500, "cfo": None}), (V, V, V)]

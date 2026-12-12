@@ -82,9 +82,9 @@ def test_indices_page_demo_shows_message_without_iss(demo):
     assert demo.visible_panel() == ["panel-indices"]
     assert page.locator("a[data-nav=indices]").count() == 0, "пункта «Индексы» в верхнем меню больше нет"
     assert page.locator("#nav-sub-btn[aria-current=page]").count() == 1
-    assert page.locator("#nav-screeners a").all_inner_texts() == ["Акции", "Фонды", "Облигации", "Вклады", "Индексы и индикаторы", "НПФ"]
+    assert page.locator("#nav-screeners a").all_inner_texts() == ["Акции", "Эмитенты", "Фонды", "Облигации", "Вклады", "Индексы и индикаторы", "НПФ"]
     tabs = page.evaluate("() => [...document.querySelectorAll('#indices-root .scr-tab')].map((a) => [a.textContent, a.getAttribute('aria-current')])")
-    assert tabs == [["Акции", None], ["Фонды", None], ["Облигации", None], ["Вклады", None], ["Индексы и индикаторы", "page"], ["НПФ", None]], tabs
+    assert tabs == [["Акции", None], ["Эмитенты", None], ["Фонды", None], ["Облигации", None], ["Вклады", None], ["Индексы и индикаторы", "page"], ["НПФ", None]], tabs
     assert page.locator("#indices-root .panel-head h2").inner_text() == "Индексы и индикаторы"
     assert page.locator(".ix-kind").all_inner_texts() == ["Индексы", "Индикаторы"]
     assert page.locator(".ix-group").all_inner_texts() == [g[1] for g in GROUPS["index"]]

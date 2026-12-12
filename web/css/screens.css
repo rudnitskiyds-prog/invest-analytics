@@ -158,7 +158,7 @@ details.card > summary { cursor: pointer; }
 /* Эмитенты (page-issuer.js) и ссылка «Эмитент →» в скринере акций */
 .scr-table .scr-first > .scr-first-in { display: flex; align-items: center; gap: 8px; }
 .scr-iss-link { font-size: 12px; font-weight: 600; color: var(--brand-strong); white-space: nowrap; opacity: 0; }
-.row-link:hover .scr-iss-link, .scr-iss-link:focus-visible { opacity: 1; }
+.row-link:hover .scr-iss-link, .row-link:focus-within .scr-iss-link, .scr-iss-link:focus-visible { opacity: 1; }
 @media (hover: none) { .scr-iss-link { opacity: 1; } }
 .iss-meta a { color: var(--brand-strong); }
 .iss-vs { margin: 12px 0 16px; }
