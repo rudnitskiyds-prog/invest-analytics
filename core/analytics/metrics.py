@@ -909,14 +909,14 @@ def _div(a, b) -> Optional[float]:
 EQUITY_MIN_SHARE = 0.05   # ниже этой доли капитала акционеров в активах ROE и P/B → None
 
 
-def issuer_metrics(v: dict, price: Optional[float]) -> dict:
+def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None) -> dict:
     """Мультипликаторы и рентабельность эмитента по одному периоду МСФО (web/CONTRACT.md, «Эмитенты»).
 
     v — values периода с потоками за 12 мес. (год или LTM): млн руб., eps — руб., shares_mln — млн шт.;
     price — руб. за акцию или None (тогда рыночные показатели — None). Определения — стандартные
     (Damodaran, «Investment Valuation», гл. 17–20; CFA Institute, «Equity Asset Valuation»), методика владельца:
       eps = net_income_parent_continuing / shares_mln (прибыль акционеров от продолжающейся деятельности);
-      market_cap = price × shares_mln; pe = price / eps; pb = market_cap / equity_parent; ps = market_cap / revenue;
+      market_cap = price × shares_mln (при pref = {shares_mln, price}: price × (shares_mln − pref) + цена префа × pref); pe = price / eps; pb = market_cap / equity_parent; ps = market_cap / revenue;
       net_debt = debt − cash (аренда не включается); ev = market_cap + net_debt + (equity_total − equity_parent);
       ebitda = operating_profit + depreciation − lease_payments (без эффекта МСФО 16, согласовано с долгом без аренды);
       ev_ebitda = ev / ebitda; nd_ebitda = net_debt / ebitda;
@@ -936,6 +936,10 @@ def issuer_metrics(v: dict, price: Optional[float]) -> dict:
     eq_b = None if eq_p is None or (g("total_assets") is not None and eq_p < EQUITY_MIN_SHARE * g("total_assets")) else eq_p
     eps = _div(ni_c, sh)
     mcap = None if p is None or sh is None else p * sh
+    # привилегированные — по своей цене: MCap = P_обыкн × (акции − преф) + P_преф × преф
+    ps_, pp = _num((pref or {}).get("shares_mln")), _num((pref or {}).get("price"))
+    if mcap is not None and ps_ and pp is not None and ps_ < sh:
+        mcap = p * (sh - ps_) + pp * ps_
     net_debt = None if debt is None or cash is None else debt - cash
     ev = _add(mcap, net_debt, None if eq_t is None or eq_p is None else eq_t - eq_p)
     ebitda = None if op is None or g("depreciation") is None or lp is None else op + g("depreciation") - lp

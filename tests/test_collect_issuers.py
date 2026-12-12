@@ -131,6 +131,19 @@ def test_check_values_balance_and_continuing_eps():
 
 
 # ---------------------------------------------------------------- report_periods / merge_periods
+def test_check_shares_against_iss_issue_size():
+    per = lambda sh, eps: {"status": "ok", "issues": [], "values": {"shares_mln": sh, "eps_basic": eps}}  # noqa: E731
+    it = {"periods": [per(40475.65, 0.0566), per(100.0, 10.0), per(500.0, 2.0), per(10.0, 100.0), per(None, None)]}
+    ci.check_shares(it, 40.444)
+    a, b, c, d, e = it["periods"]
+    assert a["values"] == {"shares_mln": 40.47565, "eps_basic": 56.6} and a["status"] == "ok"   # ×1000 в единицах
+    assert b["status"] == "review" and "ISS" in b["issues"][0]                                   # 2,5× выпуска
+    ci.check_shares(it, 40.444)
+    assert len(b["issues"]) == 1                                                                  # без дублей
+    assert c["status"] == "review" and d["status"] == "ok" and e["status"] == "ok"
+    ci.check_shares(it, None)
+
+
 def _col(flow_end, balance_end, months, **kw):
     base = {"flow_end": flow_end, "flow_months": months, "balance_end": balance_end, "revenue": 500, "operating_profit": 50,
             "net_income_parent": 20, "total_assets": 1000, "total_liabilities": 600, "equity_total": 400,
@@ -229,6 +242,13 @@ def test_issuer_metrics_nonpositive_denominators_and_missing():
     assert all(x is None for x in issuer_metrics({}, None).values())
 
 
+def test_issuer_metrics_preferred_shares_at_own_price():
+    # 10 млн акций, из них 2 млн префов по 50 руб.: MCap = 100 × 8 + 50 × 2 = 900, а не 1000
+    m = issuer_metrics(V, 100, {"shares_mln": 2, "price": 50})
+    assert m["market_cap"] == pytest.approx(900.0) and m["pe"] == pytest.approx(10.0)   # P/E — цена обычки / EPS
+    assert issuer_metrics(V, 100, {"shares_mln": 2, "price": None})["market_cap"] == pytest.approx(1000.0)
+
+
 def test_ltm_flows_from_three_periods_balance_from_current():
     fy = {"revenue": 1000, "cfo": 200, "eps_basic": 10, "total_assets": 1}
     cur = {"revenue": 600, "cfo": 120, "total_assets": 2500, "shares_mln": 11, "eps_basic": 6}
@@ -239,8 +259,8 @@ def test_ltm_flows_from_three_periods_balance_from_current():
 
 
 # ---------------------------------------------------------------- паритет Python ≡ JS
-CASES = [(V, 100), (V, None), (dict(V, net_income_parent_continuing=-5, equity_parent=0, operating_profit=-60), 100),
-         ({"revenue": 10, "debt": 5}, 3.5), ({}, None)]
+CASES = [(V, 100, None), (V, None, None), (V, 100, {"shares_mln": 2, "price": 50}), (dict(V, net_income_parent_continuing=-5, equity_parent=0, operating_profit=-60), 100, None),
+         ({"revenue": 10, "debt": 5}, 3.5, None), ({}, None, None)]
 LTM_CASES = [({"revenue": 1000, "cfo": 200, "eps_basic": 10}, {"revenue": 600, "cfo": 120, "total_assets": 9, "shares_mln": 11},
               {"revenue": 500, "cfo": None}), (V, V, V)]
 
@@ -248,7 +268,7 @@ JS = """
 import { issuerMetrics, ltm } from './web/lib/metrics.js';
 import fs from 'node:fs';
 const { cases, ltmCases } = JSON.parse(fs.readFileSync(0, 'utf8'));
-process.stdout.write(JSON.stringify({ m: cases.map(([v, p]) => issuerMetrics(v, p)),
+process.stdout.write(JSON.stringify({ m: cases.map(([v, p, pr]) => issuerMetrics(v, p, pr)),
   l: ltmCases.map(([a, b, c]) => ltm(a, b, c)) }));
 """
 
@@ -270,7 +290,7 @@ def test_issuer_metrics_and_ltm_python_equals_js():
                           text=True, encoding="utf-8", cwd=ROOT, timeout=60)
     assert proc.returncode == 0, proc.stderr
     js = json.loads(proc.stdout)
-    for (v, p), got in zip(CASES, js["m"]):
-        assert _close(issuer_metrics(v, p), got), (v, p, got)
+    for (v, p, pr), got in zip(CASES, js["m"]):
+        assert _close(issuer_metrics(v, p, pr), got), (v, p, got)
     for (a, b, c), got in zip(LTM_CASES, js["l"]):
         assert _close(ltm(a, b, c), got), got

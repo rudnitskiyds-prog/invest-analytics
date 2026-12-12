@@ -1318,6 +1318,8 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 * Проверки (не прошла — `status: "review"`, период в расчёты не идёт, на сайте помечен «на проверке»):
   1) активы = обязательства + капитал (±0,1 %); 2) |net_income_parent / shares_mln − eps_basic| ≤ 5 % (если всё есть);
   3) баланс на 31.12 из сравнительной колонки H1-отчёта = баланс годового отчёта (активы ±0,5 %); 4) валюта — RUB.
+  5) число акций против выпуска в ISS (обыкновенные + привилегированные, ISSUESIZE): ≈×1000 — ошибка единиц, масштаб
+  акций и EPS правится; вне 0,15–1,3 — на проверку (проверяется при каждом обновлении цен, в т. ч. для старых периодов).
 * Кэш: отчёт с тем же `report_id` (ГИР БО `disclosed.id`) повторно не извлекается (кроме `--force`). Сбой сети/модели —
   прежние данные эмитента не затираются. Цены: закрытие ISS (TQBR) основной акции на концы периодов и последнее.
 * Workflow: шаг в `collect-data.yml` (секреты `YC_LLM_API_KEY`, `YC_FOLDER_ID`), `continue-on-error`.
@@ -1348,7 +1350,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 Деление на ≤ 0 там, где знаменатель обязан быть положительным (прибыль в P/E, капитал в P/B, EBITDA в EV/EBITDA, FCF в
 окупаемости) → null. Нет входа → null.
 * `eps` = net_income_parent_continuing / shares_mln (руб.) — прибыль акционеров от продолжающейся деятельности на акцию в обращении
-* `market_cap` = price × shares_mln (млн руб.); `pe` = price / eps; `payback_years` = market_cap / fcf
+* `market_cap` = price × shares_mln (млн руб.); есть привилегированные (`pref` эмитента: `{ticker, shares_mln, prices{end}, last_price}` из ISS ISSUESIZE) — price × (shares_mln − pref.shares_mln) + цена префа × pref.shares_mln; третий аргумент `issuerMetrics(v, price, {shares_mln, price})`; `pe` = price / eps; `payback_years` = market_cap / fcf
 * `pb` = market_cap / equity_parent; `ps` = market_cap / revenue
 * `net_debt` = debt − cash (аренда не включается); `ev` = market_cap + net_debt + (equity_total − equity_parent)
 * `ebitda` = operating_profit + depreciation − lease_payments (EBITDA без эффекта МСФО 16, согласована с долгом без аренды)

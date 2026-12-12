@@ -447,6 +447,15 @@ def iss_inn(isin: str) -> tuple[Optional[str], Optional[str], Optional[str]]:
     return inn, r.get("type"), r.get("emitent_title")
 
 
+def iss_issue_size(ticker: str) -> Optional[float]:
+    """Число выпущенных акций (ISS ISSUESIZE, режим TQBR)."""
+    from core.data import iss
+    rows = (iss.get_json(f"/engines/stock/markets/shares/boards/TQBR/securities/{ticker}",
+                         {"securities.columns": "SECID,ISSUESIZE"}).get("securities") or {}).get("data") or []
+    v = _f(rows[0][1]) if rows else None
+    return v if v and v > 0 else None
+
+
 def iss_closes(ticker: str, start: str) -> list[tuple[str, float]]:
     from core.data import iss
     c = iss.candles(ticker, start, None, "D", "stock", "shares", "TQBR")
@@ -471,6 +480,30 @@ def save(issuers: dict) -> None:
     os.replace(tmp, OUT)
 
 
+def check_shares(it: dict, iss_mln: Optional[float]) -> None:
+    """Сверка числа акций из отчёта с выпуском в ISS (обыкновенные + привилегированные).
+    ≈×1000 — модель ошиблась в единицах EPS или акций: масштаб правится (прибыль / акции = EPS сохраняется);
+    больше 1,3 или меньше 0,15 — период на проверку. Выкуп, казначейские акции и допэмиссия дают 0,15–1,3."""
+    if not iss_mln:
+        return
+    for p in it["periods"]:
+        v = p["values"]
+        sh = v.get("shares_mln")
+        if not sh:
+            continue
+        r = sh / iss_mln
+        k = 1e-3 if 500 < r < 2000 else 1e3 if 1 / 2000 < r < 1 / 500 else None
+        if k:
+            v["shares_mln"] = round(sh * k, 6)
+            if v.get("eps_basic") is not None:
+                v["eps_basic"] = round(v["eps_basic"] / k, 6)
+            r *= k
+        msg = f"число акций {v['shares_mln']:,.3f} млн не согласуется с выпуском в ISS {iss_mln:,.3f} млн"
+        if not 0.15 <= r <= 1.3 and msg not in p["issues"]:
+            p["issues"].append(msg)
+            p["status"] = "review"
+
+
 def update_prices(it: dict) -> None:
     ends = sorted({p["end"] for p in it["periods"] if p.get("end")})
     if not ends:
@@ -481,6 +514,16 @@ def update_prices(it: dict) -> None:
         return
     it["prices"] = {e: price_on(closes, e) for e in ends}
     it["last_date"], it["last_price"] = closes[-1]
+    pt = (it.get("pref") or {}).get("ticker")
+    if pt:   # капитализация = обыкновенные × их цена + привилегированные × их цена
+        pc = iss_closes(pt, start)
+        shares = iss_issue_size(pt)
+        if pc and shares:
+            it["pref"] = {"ticker": pt, "shares_mln": round(shares / 1e6, 6),
+                          "prices": {e: price_on(pc, e) for e in ends}, "last_price": pc[-1][1]}
+    ps = (it.get("pref") or {}).get("shares_mln") or 0
+    common = iss_issue_size(it["ticker"])
+    check_shares(it, common / 1e6 + ps if common else None)
 
 
 def main(argv=None) -> int:
@@ -514,6 +557,8 @@ def main(argv=None) -> int:
             g["tickers"].append(t)
             if typ == "common_share" and g["main"] is None:
                 g["main"] = t
+            elif typ == "preferred_share" and g.get("pref") is None:
+                g["pref"] = t
         started = time.time()
         with tempfile.TemporaryDirectory(prefix="finserv_kfo_") as tmpd:
             for inn, g in by_inn.items():
@@ -545,6 +590,10 @@ def collect_one(inn: str, g: dict, issuers: dict, has_key: bool, force: bool, st
     it.update({"inn": inn, "name": quote_name(org.get("shortName") or g.get("title") or it.get("name") or inn),
                "ticker": g["main"] or it.get("ticker") or tickers[0], "tickers": tickers,
                "sector": g.get("sector"), "gir_id": org["id"], "url": f"{GIR}/organizations-card/{org['id']}"})
+    if not g["main"]:   # торгуются только привилегированные — они и есть основной тикер
+        it.pop("pref", None)
+    elif g.get("pref") and (it.get("pref") or {}).get("ticker") != g["pref"]:
+        it["pref"] = {"ticker": g["pref"]}
     it.setdefault("prices", {})
     it.setdefault("last_price", None)
     it.setdefault("last_date", None)

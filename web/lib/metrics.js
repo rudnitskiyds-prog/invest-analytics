@@ -992,7 +992,7 @@ const divPos = (a, b) => (a === null || b === null || b <= 0 ? null : a / b);
  * Мультипликаторы и рентабельность по периоду с потоками за 12 мес. (год или LTM); price — руб. или null.
  * Знаменатель ≤ 0 или нет входа → null; доли — в долях; деньги — млн руб.
  */
-export function issuerMetrics(v, price) {
+export function issuerMetrics(v, price, pref = null) {
   const g = (k) => fin((v || {})[k]);
   const p = fin(price);
   const niC = g('net_income_parent_continuing'), sh = g('shares_mln'), rev = g('revenue'), op = g('operating_profit');
@@ -1000,7 +1000,10 @@ export function issuerMetrics(v, price) {
   // капитал акционеров < 5 % активов: ROE и P/B не информативны — null (как в Python)
   const eqB = eqP === null || (g('total_assets') !== null && eqP < EQUITY_MIN_SHARE * g('total_assets')) ? null : eqP;
   const eps = divPos(niC, sh);
-  const mcap = p === null || sh === null ? null : p * sh;
+  let mcap = p === null || sh === null ? null : p * sh;
+  // привилегированные — по своей цене: MCap = P_обыкн × (акции − преф) + P_преф × преф
+  const prS = fin(pref && pref.shares_mln), prP = fin(pref && pref.price);
+  if (mcap !== null && prS && prP !== null && prS < sh) mcap = p * (sh - prS) + prP * prS;
   const netDebt = debt === null || cash === null ? null : debt - cash;
   const ev = addAll(mcap, netDebt, eqT === null || eqP === null ? null : eqT - eqP);
   const ebitda = op === null || g('depreciation') === null || lp === null ? null : op + g('depreciation') - lp;

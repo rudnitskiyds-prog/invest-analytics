@@ -41,14 +41,14 @@ export function issuerPeriods(issuer) {
     const annual = p.months === 12;
     const price = p.end && Number.isFinite(prices[p.end]) ? prices[p.end] : null;
     out.push({ key: p.period, label: periodLabel(p.period), end: p.end, months: p.months, annual, status: p.status,
-      issues: p.issues || [], values: p.values || {}, price });
+      issues: p.issues || [], values: p.values || {}, price, pref: prefAt(issuer, p.end) });
     if (annual) continue;
     const y = Number(p.period.slice(0, 4));
     const fy = by.get(String(y - 1));
     const prev = by.get(`${y - 1}${p.period.slice(4)}`);
     if (p.status === 'ok' && fy && fy.status === 'ok' && prev && prev.status === 'ok') {
       out.push({ key: `${p.period}-LTM`, label: `12 мес. до ${ru(p.end)}`, end: p.end, months: 12, annual: true,
-        status: 'ok', issues: [], values: ltm(fy.values, p.values, prev.values), price });
+        status: 'ok', issues: [], values: ltm(fy.values, p.values, prev.values), price, pref: prefAt(issuer, p.end) });
     }
   }
   return out;
@@ -57,9 +57,17 @@ export function issuerPeriods(issuer) {
 // у неполного периода — только то, что не зависит от длины периода и цены (маржи, долг)
 const PARTIAL = ['net_debt', 'ebitda', 'ebitda_margin', 'operating_margin', 'net_margin', 'debt_equity', 'fcf'];
 function metricsOf(p) {
-  const m = issuerMetrics(p.values, p.annual ? p.price : null);
+  const m = issuerMetrics(p.values, p.annual ? p.price : null, p.pref);
   if (p.annual) return m;
   return Object.fromEntries(Object.keys(m).map((k) => [k, PARTIAL.includes(k) ? m[k] : null]));
+}
+
+/** Привилегированные на дату (end) или последняя цена (end = null): {shares_mln, price} | null. */
+function prefAt(issuer, end) {
+  const pr = issuer && issuer.pref;
+  if (!pr || !pr.shares_mln) return null;
+  const price = end ? (pr.prices || {})[end] : pr.last_price;
+  return Number.isFinite(price) ? { shares_mln: pr.shares_mln, price } : null;
 }
 
 /** Таблица «показатель × период»: [{key, label, annual, status, issues, values, metrics}]. */
@@ -74,7 +82,7 @@ export function currentMetrics(issuer) {
   const ps = issuerPeriods(issuer).filter((p) => p.annual && p.status === 'ok');
   // LTM и год с одним концом невозможны; при равном end LTM идёт после своего периода — берём последний
   const p = ps.sort((a, b) => String(a.end).localeCompare(String(b.end))).at(-1);
-  return p ? { period: p.key, label: p.label, metrics: issuerMetrics(p.values, issuer.last_price) } : null;
+  return p ? { period: p.key, label: p.label, metrics: issuerMetrics(p.values, issuer.last_price, prefAt(issuer, null)) } : null;
 }
 
 /** Эмитент по ИНН или любому тикеру. */
@@ -141,7 +149,7 @@ export async function loadIssuersScreener(periodKey = null, { base, fetchImpl } 
       if (c) rows.push(row(it, info, c.label, c.metrics, ps.find((p) => p.key === c.period).values));
     } else {
       const p = ps.find((x) => x.key === periodKey);
-      if (p) rows.push(row(it, info, p.label, issuerMetrics(p.values, p.price), p.values));
+      if (p) rows.push(row(it, info, p.label, issuerMetrics(p.values, p.price, p.pref), p.values));
     }
   }
   const periods = [{ key: null, label: 'Текущие' }, ...[...keys.values()]
