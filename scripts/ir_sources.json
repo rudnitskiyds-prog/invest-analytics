@@ -1,0 +1,3294 @@
+{
+ "_readme": "ИНН -> {ticker, name, page (страница отчётности эмитента), reports {период: прямой URL PDF консолидированной МСФО}}. Ссылки подобраны вручную с официальных сайтов и проверены открытием; URL со служебными хэшами (/upload/iblock/...) нестабильны — при 404 обновить со страницы page. Только официальные сайты эмитентов.",
+ "6316031581": {
+  "ticker": "NVTK",
+  "tickers": [
+   "NVTK"
+  ],
+  "name": "публичное акционерное общество \"НОВАТЭК\"",
+  "page": "https://www.novatek.ru/ru/investors/results/",
+  "reports": {
+   "2021": "https://www.novatek.ru/common/upload/doc/Novatek_FS_12m2021_RUS_(Final).pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1822334",
+   "2024": "https://www.novatek.ru/common/upload/doc/Novatek_FS_12m2024_RUS_(disclosable).pdf",
+   "2025": "https://www.novatek.ru/common/upload/doc/Novatek_FS_12m2025_RUS.pdf",
+   "2025-H1": "https://www.novatek.ru/common/upload/doc/Novatek_FS_6m2025_RU.pdf",
+   "2026-H1": "https://www.novatek.ru/common/upload/doc/Novatek_FS_6m2026_RUS_(disclosable).pdf"
+  }
+ },
+ "3906394938": {
+  "ticker": "RUAL",
+  "tickers": [
+   "RUAL"
+  ],
+  "name": "Международная компания публичное акционерное общество \"Объединённая Компания \"РУСАЛ\"\"",
+  "page": "https://rusal.ru/investors/financial-stat/",
+  "reports": {
+   "2021": "https://rusal.ru/upload/iblock/452/un962rt3z49ybwcxqv2n2au2w300tb2t.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782130",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825091",
+   "2024": "https://rusal.ru/upload/iblock/53a/qw3ksr0iupk50oay7yk9qya60flvu8yg/RUSAL_consolidated_financial_statement_12m2024_RUS.pdf",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852147",
+   "2025": "https://rusal.ru/upload/iblock/c54/klmopdivznm4jibbv02i6a7yy9ywgp7b/RUSAL_Consolidated_Financial_Statements_for_12m2025_RUS.pdf",
+   "2025-H1": "https://rusal.ru/upload/iblock/063/4m72uogp9gzxld5zvo5y2ym11udgqsa6/Consolidated-Interim-Condensed-Financial-Statements-for-the-six_month-period-ended-30-June-2025_RUS.pdf",
+   "2026-H1": "https://rusal.ru/upload/iblock/c58/1gwd96z0mqgs97uvn21ape5kdb8s9p90/RUSAL-Consolidated-Interim-Condensed-Financial-Statements-for-the-six_month-period-ended-30-June-2026-RUS.pdf"
+  }
+ },
+ "1402047184": {
+  "ticker": "SELG",
+  "tickers": [
+   "SELG"
+  ],
+  "name": "Публичное акционерное общество \"Селигдар\"",
+  "page": "http://seligdar.ru/investors/results-and-reports/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748271",
+   "2022": "https://seligdar.ru/upload/investors/results-and-reports/Seligdar_12M2022_IFRS_rus.pdf",
+   "2023": "https://seligdar.ru/upload/investors/results-and-reports/Seligdar_12M2023_IFRS_rus.pdf",
+   "2024": "http://seligdar.ru/upload/investors/results-and-reports/Seligdar_12М2024_IFRS_rus.pdf",
+   "2025": "http://seligdar.ru/upload/investors/results-and-reports/Seligdar_12M2025_IFRS_rus.pdf",
+   "2025-H1": "http://seligdar.ru/upload/investors/results-and-reports/Seligdar_6M2025_IFRS_rus.pdf",
+   "2026-H1": "http://seligdar.ru/upload/investors/results-and-reports/Seligdar_6M2026_IFRS_rus.pdf"
+  }
+ },
+ "7726476459": {
+  "ticker": "ASTR",
+  "tickers": [
+   "ASTR"
+  ],
+  "name": "Публичное акционерное общество Группа Астра",
+  "page": "https://astra.ru/investors/results/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1805357",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1829480",
+   "2024": "https://astra.ru/upload/iblock/e7a/z24l1qt5cnq4ybcget9qggaymyos46gw/MSFO_otchetnost_za_2024_g.pdf",
+   "2025": "https://astra.ru/upload/iblock/efa/8j0uaqv0qqbhdnoq6bu0ttblfxzb43a2/MSFO_otchetnost_Gruppy_Astra_za_2025_god.pdf",
+   "2025-H1": "https://astra.ru/upload/iblock/f44/yzg4wz48w4e40qo6na6837damykm2knw/PAO-Gruppa-Astra_MSFO_6m2025.pdf",
+   "2026-H1": "https://astra.ru/upload/iblock/c68/b00qxz90all0psbisd8smf7i19lurgj9/Otchetnost-PAO-Gruppa-Astra-6m26.pdf"
+  }
+ },
+ "7424024375": {
+  "ticker": "UGLD",
+  "tickers": [
+   "UGLD"
+  ],
+  "name": "Публичное акционерное общество \"Южуралзолото Группа Компаний\"",
+  "page": "https://www.ugold.ru/investors/reporting/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1771488",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791248",
+   "2023": "https://disk.yandex.ru/d/Wss7PnngKUhRuw",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1875957",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852302",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924831",
+   "2025-H1": "https://www.ugold.ru/wt/documents/102/ugc-ifrs-cons-fs-q2-25-r_dDzXcrV.pdf",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943319"
+  }
+ },
+ "7702508905": {
+  "ticker": "ABIO",
+  "tickers": [
+   "ABIO"
+  ],
+  "name": "Публичное акционерное общество \"Артген биотех\"",
+  "page": "https://hsci.ru/",
+  "reports": {
+   "2021": "https://hsci.ru/wp-content/uploads/ifrs/12m2021%20HSCI_IFRS.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791506",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1833936",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877399",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852023",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923650",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896953",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943345"
+  }
+ },
+ "7703104630": {
+  "ticker": "AFKS",
+  "tickers": [
+   "AFKS"
+  ],
+  "name": "Публичное акционерное общество \"Акционерная финансовая корпорация \"Система\"",
+  "page": "https://sistema.ru/",
+  "reports": {
+   "2021": "https://sistema.ru/upload/iblock/8ac/mtzu01d738tc03u75raxc0pc0551trmk/AFK-Sistema-IFRS-Cons-FS-21_r.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1787270",
+   "2023": "https://sistema.ru/upload/iblock/925/cswk04bk2mij7blsfpnazedtngj4008t/AFK-Sistema-IFRS-Cons-SP-FS-23.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1875653",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1921924",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896730",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943219"
+  }
+ },
+ "7712040126": {
+  "ticker": "AFLT",
+  "tickers": [
+   "AFLT"
+  ],
+  "name": "Публичное акционерное общество \"Аэрофлот – российские авиалинии\"",
+  "page": "https://ir.aeroflot.ru/",
+  "reports": {
+   "2021": "https://ir.aeroflot.ru/fileadmin/user_upload/files/rus/reports/msfo/fy_2021_rus.pdf",
+   "2023": "https://ir.aeroflot.ru/fileadmin/user_upload/files/mfso23/Consolidated_financial_statements_12m2023_RUS.pdf",
+   "2024": "https://ir.aeroflot.ru/fileadmin/user_upload/files/mfso2024/Konsolidirovannaja_otchetnost_2024.pdf",
+   "2025": "https://ir.aeroflot.ru/fileadmin/user_upload/files/mfso2025/Konsolidirovannaja_otchetnost_12m2025.pdf",
+   "2026-H1": "https://ir.aeroflot.ru/fileadmin/user_upload/files/mfso2026/Konsolidirovannaja_otchetnost_6m2026_new.pdf"
+  }
+ },
+ "5321029508": {
+  "ticker": "AKRN",
+  "tickers": [
+   "AKRN"
+  ],
+  "name": "Публичное акционерное общество \"Акрон\"",
+  "page": "https://www.acron.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1828209",
+   "2024": "https://www.acron.ru/upload/iblock/a4a/49cfm37xzvori6r08y3wau4gg2e4z68f/Acron_IFRS_2024_RUS_.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915889",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942680"
+  }
+ },
+ "1433000147": {
+  "ticker": "ALRS",
+  "tickers": [
+   "ALRS"
+  ],
+  "name": "Акционерная компания \"АЛРОСА\" (публичное акционерное общество)",
+  "page": "http://www.alrosa.ru/",
+  "reports": {
+   "2021": "http://www.alrosa.ru/wp-content/uploads/2022/03/%D0%9C%D0%A1%D0%A4%D0%9E-%D0%BE%D1%82%D1%87%D0%B5%D1%82%D0%BD%D0%BE%D1%81%D1%82%D1%8C-%D0%B7%D0%B0-4-%D0%BA%D0%B2.-%D0%B8-12-%D0%BC%D0%B5%D1%81.-2021-%D0%B3_.pdf",
+   "2023": "https://www.alrosa.ru/upload/iblock/8a3/cvivxol3rbqipw1iupytmqjzv9iz5mls/ALROSA%20IFRS%2012M2023%20RUS%20%D1%80%D0%B0%D1%81%D0%BA%D1%80%D1%8B%D0%B2%D0%B0%D0%B5%D0%BC%D0%B0%D1%8F.pdf",
+   "2024": "https://www.alrosa.ru/upload/iblock/006/1hf6dvwwr5sydaifun9ebawfx1069c8x/ALROSA%20IFRS%202024%20RUS%20%D1%80%D0%B0%D1%81%D0%BA%D1%80%D1%8B%D0%B2%D0%B0%D0%B5%D0%BC%D0%B0%D1%8F.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913026",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1894907",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943141"
+  }
+ },
+ "7816430057": {
+  "ticker": "AQUA",
+  "tickers": [
+   "AQUA"
+  ],
+  "name": "Публичное  акционерное общество \"ИНАРКТИКА\"",
+  "page": "https://inarctica.com/",
+  "reports": {
+   "2021": "https://inarctica.com/upload/iblock/927/uw8oh1scmdos6ad3ubfeyfcxteizzdga.pdf",
+   "2022": "https://inarctica.com/upload/iblock/3c5/u0inmnc1hfv09wduntq23v2n0qbs46z5.pdf",
+   "2023": "https://inarctica.com/upload/iblock/296/2xo2t63purtq8e4ch1z3riazc2z8qibf.pdf",
+   "2024": "https://inarctica.com/upload/iblock/5ec/dydo8angomdy95x9i8ktymju30e6ajpy.pdf",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1918032",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896893",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943243"
+  }
+ },
+ "0274051582": {
+  "ticker": "BANE",
+  "tickers": [
+   "BANE",
+   "BANEP"
+  ],
+  "name": "Публичное акционерное общество \"Акционерная нефтяная Компания \"Башнефть\"",
+  "page": "http://www.bashneft.ru/",
+  "reports": {
+   "2021": "http://www.bashneft.ru/files/iblock/847/1.2021_Отчетность_МСФО_Башнефть.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1823303",
+   "2024": "https://www.bashneft.ru/files/iblock/9e5/1.Bashneft_IFRS_Cons_FS_2024_%D0%9E%D0%9A%D0%A4%D0%9E.pdf",
+   "2024-H1": "https://www.bashneft.ru/files/iblock/3f8/2_Bashneft_IFS_2q_2024.pdf",
+   "2025": "https://bashneft.ru/upload/iblock/4e8/piet0tx8ld6iv3c5qg84lwfc1qyoxzjc/1.%20Bashneft%20IFRS%20Cons%202025%20OKPO.pdf"
+  }
+ },
+ "9722103241": {
+  "ticker": "BAZA",
+  "tickers": [
+   "BAZA"
+  ],
+  "name": "Публичное акционерное общество \"ГРУППА КОМПАНИЙ \"БАЗИС\"",
+  "page": "https://basis.ru/",
+  "reports": {
+   "2022": "https://basis.ru/api/file/0689325c-eae7-7e68-8000-6ce0f874c0d4/content",
+   "2023": "https://basis.ru/api/file/0689325c-eae7-7e68-8000-6ce0f874c0d4/content",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1904314",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912727",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1940945"
+  }
+ },
+ "7705634425": {
+  "ticker": "BELU",
+  "tickers": [
+   "BELU"
+  ],
+  "name": "Публичное акционерное общество \"НоваБев Групп\"",
+  "page": "https://belugagroup.ru/",
+  "reports": {
+   "2021": "https://belugagroup.ru/files/ru/results/2022/FS_BelugaGroup_2021_Rus.pdf",
+   "2022": "https://belugagroup.ru/files/ru/results/2023/FS_BelugaGroup_2022_Rus.pdf",
+   "2023": "https://novabev.com/upload/files/reports/FS_NovabevGroup_2023_Rus.pdf",
+   "2024": "https://novabev.com/upload/files/reports/FS_NovabevGroup_2024_Rus.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922954",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943063"
+  }
+ },
+ "7831000027": {
+  "ticker": "BSPB",
+  "tickers": [
+   "BSPB",
+   "BSPBP"
+  ],
+  "name": "ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО \"БАНК \"САНКТ-ПЕТЕРБУРГ\"",
+  "page": "https://www.bspb.ru/",
+  "reports": {
+   "2021": "https://www.bspb.ru/investors/financial-statements/IFRS/IFRS_FY2021_rus.pdf",
+   "2023": "https://www.bspb.ru/media/BSPB_IFRS_2023_summary_RUS_059cff92f6.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1867696",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913711",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942665"
+  }
+ },
+ "7734202860": {
+  "ticker": "CBOM",
+  "tickers": [
+   "CBOM"
+  ],
+  "name": "\"МОСКОВСКИЙ КРЕДИТНЫЙ БАНК\" (публичное акционерное общество)",
+  "page": "https://ir.mkb.ru/",
+  "reports": {
+   "2022": "https://ir.mkb.ru/file/ce310726-e3ad-45e3-a732-a81327e64825",
+   "2023": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1823856",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1873882",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923398",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943450"
+  }
+ },
+ "3528000597": {
+  "ticker": "CHMF",
+  "tickers": [
+   "CHMF"
+  ],
+  "name": "Публичное акционерное общество \"Северсталь\"",
+  "page": "https://www.severstal.com/",
+  "reports": {
+   "2021": "https://www.severstal.com/files/82395/rub/Severstal_Financial_statements_31122021_RUS_RUB.pdf",
+   "2023": "https://severstal.com/upload/iblock/863/2zvp3sjv27920tjkx5jkbd8w7g7izsh6/Severstal-_-Summary-FS_RUS_2023_signed.pdf",
+   "2024": "https://severstal.com/upload/iblock/87b/p710wa0e5qqd4s0zopbncv8j95071d4l/Severstal_FS_31122024_RUB.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1910980",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1939507"
+  }
+ },
+ "3900031141": {
+  "ticker": "CNRU",
+  "tickers": [
+   "CNRU"
+  ],
+  "name": "Международная компания публичное акционерное общество \"Циан\"",
+  "page": "https://d18rn0p25nwr6d.cloudfront.net/",
+  "reports": {
+   "2021": "https://d18rn0p25nwr6d.cloudfront.net/CIK-0001867752/37f16bed-2381-4b5c-9507-3956b89c589d.pdf",
+   "2022": "https://investor.cian.ru/English/news/news-details/2023/Cian-PLC-Announces-Fourth-Quarter-and-Full-Year-2022-Financial-Results/default.aspx",
+   "2023": "https://ir.ciangroup.ru/upload/iblock/6cd/yri8tgdligyc1s3adad1cdzosewzrr1w/Cian_Q4_2023_financial_results_RUS.pdf",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1872698",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916750",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942424"
+  }
+ },
+ "7710146208": {
+  "ticker": "CNTL",
+  "tickers": [
+   "CNTL",
+   "CNTLP"
+  ],
+  "name": "Публичное акционерное общество \"Центральный телеграф\"",
+  "page": "https://www.cnt.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1739537",
+   "2022": "https://www.cnt.ru/upload/iblock/bba/TST_MSFO_2022.pdf",
+   "2023": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1859623",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1872369",
+   "2024-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1859625",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920831",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896718"
+  }
+ },
+ "9718236471": {
+  "ticker": "DELI",
+  "tickers": [
+   "DELI"
+  ],
+  "name": "Публичное акционерное общество \"Каршеринг Руссия\"",
+  "page": "https://img1.delitime.ru/",
+  "reports": {
+   "2021": "https://img1.delitime.ru/tilda/standalone-carsharing-russia-ifrs-fs-2019-2021.pdf",
+   "2022": "https://img1.delitime.ru/tilda/2022_IFRS_Carsharing%20Russia%20LLC_Financial%20statements.pdf",
+   "2023": "https://img1.delitime.ru/tilda/IFRS-2023_Carsharing_Russia_LLC_Financial_statements.pdf",
+   "2024": "https://delimobil.ru/media/IFRS-2024_Carsharing%20Russia%20LLC_Financial%20statements.pdf",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1914194",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941815"
+  }
+ },
+ "6671156423": {
+  "ticker": "ELFV",
+  "tickers": [
+   "ELFV"
+  ],
+  "name": "Публичное акционерное общество \"ЭЛ5-Энерго\"",
+  "page": "https://www.enelrussia.ru/",
+  "reports": {
+   "2021": "https://www.enelrussia.ru/content/dam/enel-russia/documents/ru/ifrs/msfo/IFRS_Enel_2021_russian.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1787672",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1829571",
+   "2024": "https://el5-energo.ru/upload/iblock/b57/bwgt9tjfvdttwqxpqjhsorefuk859qjb/FO_EL5_MSFO-rus.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916275",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943415"
+  }
+ },
+ "3906382033": {
+  "ticker": "ENPG",
+  "tickers": [
+   "ENPG"
+  ],
+  "name": "Международная компания публичное акционерное общество \"ЭН+ ГРУП\"",
+  "page": "https://enplusgroup.com/",
+  "reports": {
+   "2021": "https://enplusgroup.com/upload/iblock/ce8/FS-2021-final_RUS.pdf",
+   "2022": "https://enplusgroup.com/upload/iblock/03e/hwlz2gxajvwqr2ddzg2di4f3j21c0g3g/FS-2022_ENG.pdf",
+   "2023": "https://enplusgroup.com/upload/iblock/46d/hn53k8sqnacbm64ykjvzio09bnoy67as/FS-2023_RUS.pdf",
+   "2024": "https://enplusgroup.com/upload/iblock/f4f/ld12t8mwippkykh5rdx9g5njkzsxk295/EN_Group-FS-2024_RUS_final.pdf",
+   "2024-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852157",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915650",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896012",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942641"
+  }
+ },
+ "3900042827": {
+  "ticker": "ETLN",
+  "tickers": [
+   "ETLN"
+  ],
+  "name": "Международная компания публичное акционерное общество \"Эталон Груп\"",
+  "page": "https://www.etalongroup.com/",
+  "reports": {
+   "2021": "https://www.etalongroup.com/fileadmin/user_upload/pdf/Presentation/2022/IFRS/Etalon_FS_2021.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1784229",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1826641",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1870054",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1921868",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896713",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943212"
+  }
+ },
+ "6623000680": {
+  "ticker": "EVRZ",
+  "tickers": [
+   "EVRZ"
+  ],
+  "name": "Публичное акционерное общество \"ЕВРАЗ\"",
+  "page": "https://www.evraz.com/",
+  "reports": {
+   "2021": "https://www.evraz.com/upload/iblock/03e/EVRAZ_FY_2021_results_press_release_final_.pdf",
+   "2022-H1": "https://www.evraz.com/upload/iblock/c03/EVRAZ_H1_2022_Interim-report_-for_web.pdf"
+  }
+ },
+ "7702060116": {
+  "ticker": "FLOT",
+  "tickers": [
+   "FLOT"
+  ],
+  "name": "публичное акционерное общество \"Современный коммерческий флот\"",
+  "page": "https://www.sovcomflot.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1737810",
+   "2022": "https://www.sovcomflot.ru/press_office/press_releases/item115268.html",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825336",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1867810",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1914386",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943255"
+  }
+ },
+ "7736050003": {
+  "ticker": "GAZP",
+  "tickers": [
+   "GAZP"
+  ],
+  "name": "Публичное акционерное общество \"Газпром\"",
+  "page": "https://www.gazprom.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747649",
+   "2022": "https://www.gazprom.ru/f/posts/56/691615/gazprom-ifrs-2022-12mnth-ru.pdf",
+   "2023": "https://www.gazprom.ru/f/posts/24/142887/gazprom-ifrs-2023-12mnth-ru.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878634",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925093",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943444"
+  }
+ },
+ "7718560636": {
+  "ticker": "GCHE",
+  "tickers": [
+   "GCHE"
+  ],
+  "name": "Публичное акционерное общество \"Группа Черкизово\"",
+  "page": "https://cherkizovo.com/",
+  "reports": {
+   "2021": "https://cherkizovo.com/upload/iblock/3fb/3fb0e3fda53fb11dafb800c520f4a2eb.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1780206",
+   "2023": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1822941",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1865742",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912712",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943033"
+  }
+ },
+ "9731078633": {
+  "ticker": "GECO",
+  "tickers": [
+   "GECO"
+  ],
+  "name": "Публичное акционерное общество \"Центр Генетики и Репродуктивной Медицины \"ГЕНЕТИКО\"",
+  "page": "https://investors.genetico.ru/",
+  "reports": {
+   "2021": "https://investors.genetico.ru/docs/financial%20report%20Genetico%202021.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1785569"
+  }
+ },
+ "7736317497": {
+  "ticker": "GEMA",
+  "tickers": [
+   "GEMA"
+  ],
+  "name": "Публичное акционерное общество  \"Международный Медицинский Центр Обработки и Криохранения Биоматериалов\"",
+  "page": "https://invest.gemabank.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1745173",
+   "2022": "https://invest.gemabank.ru/download/accounting-reports/MMCB_IFRS22.pdf"
+  }
+ },
+ "3900020125": {
+  "ticker": "GEMC",
+  "tickers": [
+   "GEMC"
+  ],
+  "name": "Международная Компания Публичное Акционерное Общество Юнайтед Медикал Груп",
+  "page": "https://emc-investor.com/",
+  "reports": {
+   "2021": "https://emc-investor.com/sites/default/files/docs/UMG-IFRS%20-Cons%20FS%2021-e.pdf",
+   "2022": "https://emc-investor.com/sites/default/files/docs/ar-signed-25042023.pdf",
+   "2023": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834145",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1872365",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852258",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922242",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896714",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943390"
+  }
+ },
+ "8401005730": {
+  "ticker": "GMKN",
+  "tickers": [
+   "GMKN"
+  ],
+  "name": "Публичное акционерное общество \"Горно-металлургическая компания \"Норильский никель\"",
+  "page": "https://www.nornickel.ru/",
+  "reports": {
+   "2021": "https://www.nornickel.ru/upload/iblock/99a/rus_rub_ifrs_consolidation_reporting.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1779116",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1822314",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1865537",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1911516",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1940604"
+  }
+ },
+ "3900016369": {
+  "ticker": "HEAD",
+  "tickers": [
+   "HEAD"
+  ],
+  "name": "Международная компания публичное акционерное общество \"Хэдхантер\"",
+  "page": "https://headhunter.sharepoint.com/",
+  "reports": {
+   "2021": "https://headhunter.sharepoint.com/sites/Investors/Shared%20Documents/Earning%20Releases/2021/HHR%20-%20Q42021%20Earnings%20Release%20Mar%204,%202022.pdf?ga=1",
+   "2022": "https://headhunter.sharepoint.com/:b:/s/Investors/ESgz5J4YT4hAnDccXMDR_00Bs2mHu5QoSaOaNaYEQ9LYqA?e=Nt3p6X",
+   "2023": "https://headhunter.sharepoint.com/sites/Investors/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FInvestors%2FShared%20Documents%2FEarning%20Releases%2F2024%2FQ42023%20%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7%5F06%2D03%2D2024%5FvF%2Epdf&parent=%2Fsites%2FInvestors%2FShared%20Documents%2FEarning%20Releases%2F2024&p=true&ga=1",
+   "2024": "https://investor.hh.ru/upload/iblock/40a/ajouq6f64jszrz8mzuc413ryvth12phq/HEAD%204q2024%20release%20050324.pdf",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916887",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942595"
+  }
+ },
+ "5047265516": {
+  "ticker": "HNFG",
+  "tickers": [
+   "HNFG"
+  ],
+  "name": "ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО ХЭНДЕРСОН ФЭШН ГРУПП",
+  "page": "https://d.zaix.ru/",
+  "reports": {
+   "2022": "https://d.zaix.ru/Cxof.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834698",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877339",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923811",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942980"
+  }
+ },
+ "2460066195": {
+  "ticker": "HYDR",
+  "tickers": [
+   "HYDR"
+  ],
+  "name": "Публичное акционерное общество \"Федеральная гидрогенерирующая компания - РусГидро\"",
+  "page": "http://www.rushydro.ru/",
+  "reports": {
+   "2021": "http://www.rushydro.ru/upload/iblock/a24/IFRS-RusHydro_2112_rus.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1780671",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1824442",
+   "2024": "https://storage.yandexcloud.net/storage.rushydro.ru/iblock/cf2/cf2a0c0c33f59b5719ad148926d50c41/IFRS%20RusHydro_2412_rus_bp.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915496",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943303"
+  }
+ },
+ "7601001107": {
+  "ticker": "JNOS",
+  "tickers": [
+   "JNOS",
+   "JNOSP"
+  ],
+  "name": "Публичное акционерное общество \"Славнефть-Ярославнефтеоргсинтез\"",
+  "page": "https://www.yanos.slavneft.ru/",
+  "reports": {
+   "2023": "https://www.yanos.slavneft.ru/upload/iblock/2cd/%D0%93%D0%9A%D0%A4%D0%9E%20%D0%BF%D0%BE%20%D0%9C%D0%A1%D0%A4%D0%9E_%D0%AF%D0%9D%D0%9E%D0%A1%20%D0%B7%D0%B0%202023_%D0%A0%D0%B0%D1%81%D0%BA%D1%80%D1%8B%D0%B2%D0%B0%D0%B5%D0%BC%D0%B0%D1%8F.pdf",
+   "2023-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1808902",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874742",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851162"
+  }
+ },
+ "9731121416": {
+  "ticker": "KLVZ",
+  "tickers": [
+   "KLVZ"
+  ],
+  "name": "Публичное акционерное общество \"АЛКОГОЛЬНАЯ ГРУППА КРИСТАЛЛ\"",
+  "page": "https://klvzk.ru/",
+  "reports": {
+   "2022": "https://klvzk.ru/index.php?do=download&id=11",
+   "2023": "https://klvzk.ru/index.php?do=download&id=26",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878918",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851757",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925502"
+  }
+ },
+ "1650032058": {
+  "ticker": "KMAZ",
+  "tickers": [
+   "KMAZ"
+  ],
+  "name": "Публичное акционерное общество \"КАМАЗ\"",
+  "page": "https://kamaz.ru/",
+  "reports": {
+   "2021": "https://kamaz.ru/upload/iblock/780/78061532b22832c359e8b04bb61e6ae1.pdf",
+   "2023": "https://kamaz.ru/bitrix/redirect.php?event1=download&event2=%2Fupload%2Fiblock%2Ffba%2Ffba293175c4aa7a49544c8c759895416.pdf&event3=&goto=%2Fupload%2Fiblock%2Ffba%2Ffba293175c4aa7a49544c8c759895416.pdf",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1891320",
+   "2024-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852248",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922136",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897041",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943681"
+  }
+ },
+ "7706043263": {
+  "ticker": "KROT",
+  "tickers": [
+   "KROT",
+   "KROTP"
+  ],
+  "name": "Публичное акционерное общество \"Московская кондитерская фабрика \"Красный Октябрь\"",
+  "page": "https://redoct.msk.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747618",
+   "2022": "https://redoct.msk.ru/rus/holder/reports/gkfo_ko_2022.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834524",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878119",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852880",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924863",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896860",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943203"
+  }
+ },
+ "1658008723": {
+  "ticker": "KZOS",
+  "tickers": [
+   "KZOS",
+   "KZOSP"
+  ],
+  "name": "Казанское публичное акционерное общество \"Органический синтез\"",
+  "page": "https://disclosure.skrin.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1826818",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1872218",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1863062",
+   "2025": "https://disclosure.skrin.ru/disclosure_docs/1658008723/40ba902bf271400da68882ab526ac628/%D0%9C%D0%A1%D0%A4%D0%9E%20%D0%9E%D1%82%D1%87%D0%B5%D1%82_%D0%9A%D0%9E%D0%A1_2025_%D1%80%D0%B0%D1%81%D0%BA%D1%80%D1%8B%D0%B2%D0%B0%D0%B5%D0%BC%D0%B0%D1%8F.pdf",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896520",
+   "2026-H1": "https://disclosure.skrin.ru/disclosure_docs/1658008723/c89190ca38424c0baa238a0f192526dc/%D0%9F%D0%90%D0%9E%20%D0%9A%D0%B0%D0%B7%D0%B0%D0%BD%D1%8C%D0%BE%D1%80%D0%B3%D1%81%D0%B8%D0%BD%D1%82%D0%B5%D0%B7_%D0%9C%D0%A1%D0%A4%D0%9E_6%D0%BC2026_%D1%80%D0%B0%D1%81%D0%BA%D1%80%D1%8B%D0%B2%D0%B0%D0%B5%D0%BC%D0%B0%D1%8F.pdf"
+  }
+ },
+ "9705101614": {
+  "ticker": "LEAS",
+  "tickers": [
+   "LEAS"
+  ],
+  "name": "Публичное акционерное общество \"Лизинговая компания \"Европлан\"",
+  "page": "https://europlan.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1736689",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1780498",
+   "2023": "https://europlan.ru/investor/download/3498?format=pdf",
+   "2024": "https://europlan.ru/investor/download/4836",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912953",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942567"
+  }
+ },
+ "3906399157": {
+  "ticker": "LENT",
+  "tickers": [
+   "LENT"
+  ],
+  "name": "Международная компания публичное акционерное общество \"Лента\"",
+  "page": "https://lenta.com/",
+  "reports": {
+   "2021": "https://lenta.com/globalassets/docs/investors/2022/28-04-2022.pdf",
+   "2022": "https://cms.lenta.app4.3ebra.net/_/assets/3zkp946db2ec4cww",
+   "2023": "https://cms.lenta.app4.3ebra.net/uploads/_/originals/54241dc1-a914-4042-aeb6-4d40514b77bc.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1870591",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916643",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1940673"
+  }
+ },
+ "7729038566": {
+  "ticker": "LMBZ",
+  "tickers": [
+   "LMBZ"
+  ],
+  "name": "Публичное акционерное общество \"Ламбумиз\"",
+  "page": "https://investors.lambumiz.ru/",
+  "reports": {
+   "2023": "https://investors.lambumiz.ru/upload/iblock/66d/9t1rqxp2fioxbd36lyf0ogrkksy2hc9i.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878742",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1853272",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924409",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896909",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943335"
+  }
+ },
+ "7803002209": {
+  "ticker": "LSNG",
+  "tickers": [
+   "LSNG",
+   "LSNGP"
+  ],
+  "name": "Публичное акционерное общество \"Россети Ленэнерго\"",
+  "page": "https://storage.lenenergo.ru/",
+  "reports": {
+   "2021": "https://storage.lenenergo.ru/iblock/453/453c236fdbd021b691e0ca486377a92d/Gruppa-Rosseti-Lenenergo_konsolidirovannaya-finansovaya-otchetnost-po-MSFO_2021.pdf",
+   "2022": "https://storage.lenenergo.ru/iblock/4fd/4fd855e3407e140dc3f8917767a2bc1b/PAO-Rosseti-Lenenergo_Konsolidirovannaya-finansovaya-otchetnost-po-MSFO-i-auditorskoe-zaklyuchenie_2022.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825662",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869779",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915654",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896855",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943475"
+  }
+ },
+ "7838360491": {
+  "ticker": "LSRG",
+  "tickers": [
+   "LSRG"
+  ],
+  "name": "Публичное акционерное общество \"Группа ЛСР\"",
+  "page": "https://www.lsrgroup.ru/",
+  "reports": {
+   "2021": "https://www.lsrgroup.ru/assets/files/2022/lsr-cfs-12m2021-rus.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782188",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825279",
+   "2024": "https://www.lsrgroup.ru/assets/files/2025/LSR%20CFS%2012m2024_RUS_%D1%80%D0%B0%D1%81%D0%BA.pdf",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1926804",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943417"
+  }
+ },
+ "7414003633": {
+  "ticker": "MAGN",
+  "tickers": [
+   "MAGN"
+  ],
+  "name": "Публичное акционерное общество \"Магнитогорский металлургический комбинат\"",
+  "page": "https://mmk.ru/",
+  "reports": {
+   "2021": "https://mmk.ru/upload/iblock/e80/n1jd14ot3eonrdvnddor043wmg3gxj7m/MSFO-FZ_208-Gruppa-MMK-2021-god.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1822019",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869587",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912838",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1939745"
+  }
+ },
+ "7702045051": {
+  "ticker": "MBNK",
+  "tickers": [
+   "MBNK"
+  ],
+  "name": "Публичное акционерное общество \"МТС-Банк\"",
+  "page": "https://www.mtsbank.ru/",
+  "reports": {
+   "2023": "https://www.mtsbank.ru/upload/static/o-banke/raskritie-informacii/year-reports/konsolidirovannaya-otchetnost-2023.pdf",
+   "2024": "https://www.mtsbank.ru/upload/static/o-banke/raskritie-informacii/year-reports/otchetnost-2025.pdf",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913471",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942859"
+  }
+ },
+ "3900026494": {
+  "ticker": "MDMG",
+  "tickers": [
+   "MDMG"
+  ],
+  "name": "Международная Компания Публичное Акционерное Общество \"МД Медикал Груп Инвестментс\"",
+  "page": "http://www.mcclinics.ru/",
+  "reports": {
+   "2021": "http://www.mcclinics.ru/upload/iblock/8e9/8e9425a8b9cddb86ca1d3b32a6f94261.pdf",
+   "2022": "https://www.mcclinics.ru/upload/iblock/901/901f15ca57350e40352cc92216929fcd.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1828887",
+   "2024": "https://www.mcclinics.ru/upload/iblock/0d9/nskpomxespb9cwvw8lot56n4beibr1oh.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917299",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896683",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943246"
+  }
+ },
+ "2309085638": {
+  "ticker": "MGNT",
+  "tickers": [
+   "MGNT"
+  ],
+  "name": "Публичное акционерное общество \"Магнит\"",
+  "page": "https://www.magnit.com/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1798429",
+   "2023": "https://www.magnit.com/upload/iblock/c1e/2axbcs4bwpuavf0m8d5ehinmasyqm8lk/%D0%A4%D0%B8%D0%BD%D0%B0%D0%BD%D1%81%D0%BE%D0%B2%D0%B0%D1%8F%20%D0%BE%D1%82%D1%87%D0%B5%D1%82%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20c%20%D0%90%D0%97_12%D0%BC2023_%D1%80%D1%83%D1%81.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877966",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925487",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897085",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943481"
+  }
+ },
+ "7710016640": {
+  "ticker": "MGTS",
+  "tickers": [
+   "MGTS",
+   "MGTSP"
+  ],
+  "name": "Публичное акционерное общество \"Московская городская телефонная сеть\"",
+  "page": "https://help.mgts.ru/",
+  "reports": {
+   "2021": "https://help.mgts.ru/upload/files/konsolidirovannaya-finotchetnost-i-auditorskoe-zaklyuchenie-nezavisimogo-auditora-2021.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1780690",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1824249",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1867768",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851564",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913751",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1895919",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942674"
+  }
+ },
+ "7702077840": {
+  "ticker": "MOEX",
+  "tickers": [
+   "MOEX"
+  ],
+  "name": "Публичное акционерное общество \"Московская Биржа ММВБ-РТС\"",
+  "page": "https://fs.moex.com/",
+  "reports": {
+   "2021": "https://fs.moex.com/files/24111",
+   "2022": "https://www.moex.com/n55003",
+   "2023": "https://fs.moex.com/f/19713/summary-micex-rts-fs-4q2023-rus.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1867681",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913577",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942947"
+  }
+ },
+ "6901067107": {
+  "ticker": "MRKC",
+  "tickers": [
+   "MRKC"
+  ],
+  "name": "Публичное акционерное общество \"Россети Центр\"",
+  "page": "https://www.mrsk-1.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1739122",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782750",
+   "2023": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825471",
+   "2024": "https://www.mrsk-1.ru/upload/documents/FS_IFRS_PJSC_Rosseti_Centre_2024_Ru.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915097",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943279"
+  }
+ },
+ "7705035012": {
+  "ticker": "MSNG",
+  "tickers": [
+   "MSNG"
+  ],
+  "name": "Публичное акционерное общество энергетики и электрификации \"Мосэнерго\"",
+  "page": "https://mosenergo.gazprom.ru/",
+  "reports": {
+   "2021": "https://mosenergo.gazprom.ru/d/textpage/ce/206/fs_me_2112ru.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1931653",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1931654",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1931655",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941067"
+  }
+ },
+ "5036065113": {
+  "ticker": "MSRS",
+  "tickers": [
+   "MSRS"
+  ],
+  "name": "Публичное акционерное общество \"Россети Московский регион\"",
+  "page": "https://rossetimr.ru/",
+  "reports": {
+   "2021": "https://rossetimr.ru/upload/iblock/76d/5g1gsqihgr7xj9fco3kcy4si7bd0b40k/MSFO-PMP-2021.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782886",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825535",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869322",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915330",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943234"
+  }
+ },
+ "7701045732": {
+  "ticker": "MSTT",
+  "tickers": [
+   "MSTT"
+  ],
+  "name": "Публичное акционерное общество \"МОСТОТРЕСТ\"",
+  "page": "https://mostotrest.ru/",
+  "reports": {
+   "2021": "https://mostotrest.ru/upload/iblock/fe5/7kfwoz1nrn33ipwsg06r61uhi2yz9fvy/IFRS_1H2021.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835213",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878725",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852162",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925124",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896814",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943484"
+  }
+ },
+ "7703370008": {
+  "ticker": "MTLR",
+  "tickers": [
+   "MTLR",
+   "MTLRP"
+  ],
+  "name": "Публичное акционерное общество \"Мечел\"",
+  "page": "https://www.mechel.ru/",
+  "reports": {
+   "2021": "https://www.mechel.ru/upload/iblock/1ed/1edf103c0ee82d7bdee039bbfe0c9040.pdf",
+   "2023": "https://mechel.ru/upload/iblock/03f/reo0q0k979wma4p9vsquz7kk17ye92gi/%D0%A4%D0%9E%202023_%D0%9C%D0%B5%D1%87%D0%B5%D0%BB_%D1%80%D1%83%D1%81_%D0%B4%D0%BE%D0%BF_%D1%84%D0%B8%D0%BD%D0%B0%D0%BB%20%D1%81%20%D0%90%D0%97_disclosure.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1883435",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916711",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896590",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943282"
+  }
+ },
+ "7740000076": {
+  "ticker": "MTSS",
+  "tickers": [
+   "MTSS"
+  ],
+  "name": "Публичное акционерное общество \"Мобильные ТелеСистемы\"",
+  "page": "https://s22.q4cdn.com/",
+  "reports": {
+   "2021": "https://s22.q4cdn.com/722839827/files/MTS-Group-Full-year-Consolidated-Financial-Statements.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1781116",
+   "2023": "https://mts.ru/upload/contents/10677/mts_ifrs_cons_fs_22_23_r.pdf",
+   "2024": "https://storage.ir.mts.ru/mts-ir/images/documents/results/%D0%9C%D0%A2%D0%A1_4%D0%BA%D0%B2_2024_%D0%9F%D1%80%D0%B5%D1%81%D1%81-%D1%80%D0%B5%D0%BB%D0%B8%D0%B7.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915109",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1945479"
+  }
+ },
+ "7707602010": {
+  "ticker": "MVID",
+  "tickers": [
+   "MVID"
+  ],
+  "name": "Публичное акционерное общество \"М.видео\"",
+  "page": "https://www.mvideoeldorado.ru/",
+  "reports": {
+   "2021": "https://www.mvideoeldorado.ru/fileadmin/user_upload/ifrs_reporting/ru/2021/M_video_IFRS_Cons_FS_21-r_.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791058",
+   "2023": "https://www.mvideoeldorado.ru/fileadmin/user_upload/IFRS/IRFS_FY_2023/IFRS_FY2023_RUS.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878738",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925355",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896967",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943669"
+  }
+ },
+ "4823006703": {
+  "ticker": "NLMK",
+  "tickers": [
+   "NLMK"
+  ],
+  "name": "Публичное акционерное общество \"Новолипецкий металлургический комбинат\"",
+  "page": "https://nlmk.com/",
+  "reports": {
+   "2021": "https://nlmk.com/upload/iblock/917/NLMK-IFRS-FS-4Q-2021-RUB-_RUS_podpisano-na-originale.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1831660",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1875551",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916843",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1895986",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1940353"
+  }
+ },
+ "2607018122": {
+  "ticker": "OGKB",
+  "tickers": [
+   "OGKB"
+  ],
+  "name": "Публичное акционерное общество \"Вторая генерирующая компания оптового рынка электроэнергии\"",
+  "page": "https://ogk2.ru/",
+  "reports": {
+   "2021": "https://ogk2.ru/upload/iblock/f1b/7jll65f6wmvax5ifqcck3ehlwmxteoal/FS_OGK_2_12m_2021_RUS_AZ.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1930043",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1930047",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1930058",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941566"
+  }
+ },
+ "0010038332": {
+  "ticker": "OKEY",
+  "tickers": [
+   "OKEY"
+  ],
+  "name": "O'KEY Group S.A.",
+  "page": "https://okeygroup.lu/",
+  "reports": {
+   "2021": "https://okeygroup.lu/upload/iblock/8ed/OKEY-Group-IFRS-FY2021.pdf",
+   "2022": "https://www.okeygroup.lu/upload/iblock/b54/q4adafz6bz3px04yx63jcnjr0q11515s/OKGSA_IFRS_FY_2022_final.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1833059",
+   "2024": "https://okeygroup.lu/upload/iblock/170/nkzj7ka0r3tlky1o2m2oe5zehgwdmdae/OKGSA_12m2024_final.pdf",
+   "2025": "https://okeygroup.lu/upload/iblock/458/eelsobealp51866j62q2sfd0f1mlit3s/FINAL_SIGNED_Okey-group-consolidation-31122025.pdf",
+   "2025-H1": "https://www.okeygroup.lu/upload/IFRS%20H1%202025_RUS_final.pdf",
+   "2026-H1": "https://okeygroup.lu/upload/iblock/5fe/ozg2um3pd7s9edwixwwdn5wmycwupgep/Financial_statements-1H2026_OKGSA_final.pdf"
+  }
+ },
+ "3900045916": {
+  "ticker": "OZON",
+  "tickers": [
+   "OZON"
+  ],
+  "name": "Международная компания Публичное акционерное общество \"Озон\"",
+  "page": "https://ir.ozon.com/",
+  "reports": {
+   "2021": "https://ir.ozon.com/upload/iblock/f3f/s2oefzxkxe4eashd681k1nqsk8qhrmsm/6-K%20Ozon%20Updates%20on%20Its%20Fourth%20Quarter%20and%20Full-Year%202021.pdf",
+   "2022": "https://corp.ozon.ru/tpost/zj80s8ani1-ozon-obyavlyaet-neaudirovannie-finansovi",
+   "2023": "https://ir.ozon.com/upload/iblock/e48/ppsktpprhpg1gu6yta038b6muzlxjetj/Ozon_RUS_%D0%9A%D0%BE%D0%BD%D1%81%D0%BE%D0%BB%D0%B8%D0%B4%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%BD%D0%B0%D1%8F%20%D1%84%D0%B8%D0%BD%D0%B0%D0%BD%D1%81%D0%BE%D0%B2%D0%B0%D1%8F%20%D0%BE%D1%82%D1%87%D0%B5%D1%82%D0%BD%D0%BE%D1%81%D1%82%D1%8C%202023_ISA.pdf",
+   "2024": "https://cdn1.ozone.ru/s3/sigma-static-e93b3ad2-6f0b-4ad0-a53e-192ad6466704/Ozon%20%D0%BE%D0%B1%D1%8A%D1%8F%D0%B2%D0%BB%D1%8F%D0%B5%D1%82%20%D1%84%D0%B8%D0%BD%D0%B0%D0%BD%D1%81%D0%BE%D0%B2%D1%8B%D0%B5%20%D1%80%D0%B5%D0%B7%D1%83%D0%BB%D1%8C%D1%82%D0%B0%D1%82%D1%8B%20%D0%B7%D0%B0%20%D1%87%D0%B5%D1%82%D0%B2%D0%B5%D1%80%D1%82%D1%8B%D0%B9%20%D0%BA%D0%B2%D0%B0%D1%80%D1%82%D0%B0%D0%BB%202024%20%D0%B3%D0%BE%D0%B4%D0%B0%20%D0%B8%202024%20%D0%B3%D0%BE%D0%B4.pdf?ts=1740635853732",
+   "2025": "https://disk.yandex.ru/i/ZlGcjVDTxjRx1Q",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941337"
+  }
+ },
+ "6320080729": {
+  "ticker": "OZPH",
+  "tickers": [
+   "OZPH"
+  ],
+  "name": "Публичное акционерное общество \"Озон Фармацевтика\"",
+  "page": "https://ozonpharm.ru/",
+  "reports": {
+   "2023": "https://ozonpharm.ru/wp-content/uploads/2024/06/IFRS_FS_Ozon-Pharmaceutics-GROUP_2023.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876338",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1921302",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942883"
+  }
+ },
+ "7736216869": {
+  "ticker": "PHOR",
+  "tickers": [
+   "PHOR"
+  ],
+  "name": "Публичное акционерное общество \"ФосАгро\"",
+  "page": "https://www.phosagro.ru/",
+  "reports": {
+   "2021": "https://www.phosagro.ru/upload/iblock/ebe/ebe1b9517163a4e5fc22821167c337ec.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1780673",
+   "2023": "https://cdn.phosagro.ru/upload/iblock/947/12lqaaog0dexezl35thyd0tuohmkberb.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1865789",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925210",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942755"
+  }
+ },
+ "7703389295": {
+  "ticker": "PLZL",
+  "tickers": [
+   "PLZL"
+  ],
+  "name": "Публичное акционерное общество \"Полюс\"",
+  "page": "https://polyus.com/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1781488",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1823785",
+   "2024": "https://polyus.com/upload/iblock/aa6/polyus-ifrs-fs-12m2024-rus-published.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1914520",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896463",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943701"
+  }
+ },
+ "9718077239": {
+  "ticker": "POSI",
+  "tickers": [
+   "POSI"
+  ],
+  "name": "Публичное акционерное общество \"Группа Позитив\"",
+  "page": "https://group.ptsecurity.com/",
+  "reports": {
+   "2021": "https://group.ptsecurity.com/storage/documents/investors/konsolidirovannaya_otchetnost_po_MSFO_za_2021_god.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1786845",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830882",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1873988",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920292",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1939917"
+  }
+ },
+ "5003077160": {
+  "ticker": "RAGR",
+  "tickers": [
+   "RAGR"
+  ],
+  "name": "Публичное акционерное общество \"Группа \"Русагро\"",
+  "page": "https://www.rusagrogroup.ru/",
+  "reports": {
+   "2021": "https://www.rusagrogroup.ru/fileadmin/files/reports/en/pdf/4Q21_RUS_Press_release_-_Investors_F.pdf",
+   "2022": "https://www.rusagrogroup.ru/fileadmin/files/reports/ru/pdf/F4Q22_RUS_PressRelease_RA.pdf",
+   "2023": "https://www.rusagrogroup.ru/fileadmin/files/reports/ru/pdf/4Q23_RUS_PressRelease_RA_v1.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869092",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920950",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943370"
+  }
+ },
+ "4214002316": {
+  "ticker": "RASP",
+  "tickers": [
+   "RASP"
+  ],
+  "name": "Публичное акционерное общество \"Распадская\"",
+  "page": "http://www.raspadskaya.ru/",
+  "reports": {
+   "2021": "http://www.raspadskaya.ru/upload/files/RASP_FS_2021_208FZ_RUB_%D1%80%D1%83%D1%81_%D0%BE%D0%B1%D1%8F%D0%B7_%D1%84%D0%B8%D0%BD%D0%B0%D0%BB.pdf?FileID=1973",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1781652",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1824485",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1867041",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1850943",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913052",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1895303",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941829"
+  }
+ },
+ "7725497022": {
+  "ticker": "RENI",
+  "tickers": [
+   "RENI"
+  ],
+  "name": "Публичное акционерное общество \"Группа Ренессанс Страхование\"",
+  "page": "https://www.renins.ru/",
+  "reports": {
+   "2021": "https://www.renins.ru/Media/Default/doc/finance/2021/msfo_20_21.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1824711",
+   "2024": "https://www.renins.ru/Media/Default/invest/RIG_consolidated_2024.pdf",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1914187",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942655"
+  }
+ },
+ "7717133960": {
+  "ticker": "RNFT",
+  "tickers": [
+   "RNFT"
+  ],
+  "name": "Публичное акционерное общество Нефтегазовая компания \"РуссНефть\"",
+  "page": "https://russneft.ru/",
+  "reports": {
+   "2021": "https://russneft.ru/i/financial_statements_year_lang/msfo_file_path_18.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1827121",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1870780",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851707",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917229",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896502",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943001"
+  }
+ },
+ "7706107510": {
+  "ticker": "ROSN",
+  "tickers": [
+   "ROSN"
+  ],
+  "name": "публичное акционерное общество \"Нефтяная компания \"Роснефть\"",
+  "page": "https://www.rosneft.ru/",
+  "reports": {
+   "2021": "https://www.rosneft.ru/upload/site1/document_cons_report/rosneft_ifrs_12m2021.pdf",
+   "2022": "https://www.rosneft.ru/press/releases/item/214041/",
+   "2023": "https://www.rosneft.ru/upload/site1/document_cons_report/rosneft_12m2023_SCFS.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869788",
+   "2025": "https://rosneft.ru/upload/site1/document_cons_report/12m2025_RUS.pdf",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943549"
+  }
+ },
+ "7722514880": {
+  "ticker": "ROST",
+  "tickers": [
+   "ROST"
+  ],
+  "name": "Публичное акционерное общество \"РОСИНТЕР РЕСТОРАНТС ХОЛДИНГ\"",
+  "page": "http://www.rosinter.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747606",
+   "2022": "http://www.rosinter.ru/upload/contents/504//RRH%20FS-IFRS-2022-RUS-signed.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834677",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878839",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852305",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925630",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897078",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943710"
+  }
+ },
+ "7707049388": {
+  "ticker": "RTKM",
+  "tickers": [
+   "RTKM",
+   "RTKMP"
+  ],
+  "name": "Публичное акционерное общество \"Ростелеком\"",
+  "page": "https://www.company.rt.ru/",
+  "reports": {
+   "2021": "https://www.company.rt.ru/upload/protected/iblock/8a4/Condensed_consolidated_financial_statements_for_12m2021_RUS.pdf",
+   "2023": "https://www.company.rt.ru/upload/protected/iblock/0c2/1judw1r2cbaegskzsnh913tq7y1x17uf/%D0%A1onsolidated_financial_statements_for_2023_RUS.pdf",
+   "2024": "https://www.company.rt.ru/upload/protected/iblock/7b3/gm0rhkvesipskwey1y31fuu390etcm1f/IFRS_12m2024_summary.pdf",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912831",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941659"
+  }
+ },
+ "6229049014": {
+  "ticker": "RZSB",
+  "tickers": [
+   "RZSB"
+  ],
+  "name": "Публичное акционерное общество \"Рязанская энергетическая сбытовая компания\"",
+  "page": "https://resk.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1746163",
+   "2022": "https://resk.ru/files/resk.ru/msfo2022.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830592",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1873991",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852217",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917841",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896823",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943341"
+  }
+ },
+ "7707083893": {
+  "ticker": "SBER",
+  "tickers": [
+   "SBER",
+   "SBERP"
+  ],
+  "name": "Публичное акционерное общество \"Сбербанк России\"",
+  "page": "https://www.sberbank.com/",
+  "reports": {
+   "2021": "https://www.sberbank.com/common/img/uploaded/files/info/ifrs2022/ifrs_rus_2021_lskfj.pdf",
+   "2022": "https://www.sberbank.com/common/img/uploaded/files/info/2022_IFRS_reporting.pdf",
+   "2023": "https://www.sberbank.com/common/img/uploaded/files/info/2023_ifrs_reporting.pdf",
+   "2024": "https://www.sberbank.com/common/img/uploaded/files/info/reporting_4q_pmz4bfhv_2024.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912839",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1940144"
+  }
+ },
+ "9703024202": {
+  "ticker": "SGZH",
+  "tickers": [
+   "SGZH"
+  ],
+  "name": "Публичное акционерное общество Группа компаний \"Сегежа\"",
+  "page": "https://segezha-group.com/",
+  "reports": {
+   "2021": "https://segezha-group.com/upload/iblock/21a/an6vxpgppglbo6a4sya3zkwwuw3iko6v.pdf",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1784783",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1826399",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877257",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1921802",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896736",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943157"
+  }
+ },
+ "9731004688": {
+  "ticker": "SMLT",
+  "tickers": [
+   "SMLT"
+  ],
+  "name": "публичное акционерное общество \"Группа компаний \"Самолет\"",
+  "page": "https://media.samolet.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1751767",
+   "2022": "https://media.samolet.ru/invest_document/file/%D0%9C%D0%A1%D0%A4%D0%9E_%D0%BE%D1%82%D1%87%D1%91%D1%82%D0%BD%D0%BE%D1%81%D1%82%D1%8C_%D0%9F%D0%90%D0%9E_%D0%93%D0%9A_%D0%A1%D0%B0%D0%BC%D0%BE%D0%BB%D0%B5%D1%82_12%D0%9C_2022.pdf?_gl=1*11dht29*_ga*MTA3MjkzMjQ5MC4xNjgyNzU5MzA5*_ga_2WZB3B8QT0*MTY4Mjc1OTMxMC4xLjEuMTY4Mjc1OTQyNS4zMC4wLjA.*_fplc*eVd3dWRUVFF1dGk2diUyQkh0SGJhZzhlYmQlMkZQQWhrTEdBankyd0JtJTJCeDgycUZ2UXdCMnlPUW0xTkhsTXpsZmxDWFY2VSUyRjBTJTJGMVNkb1pGVU82c1ZPbldpM3o5cDNmVk0lMkJmdXUlMkZqS1BRM1clMkZoZyUyRm9XU1RVamY4akNscTV3Y25nJTNEJTNE",
+   "2023": "https://media.samolet.ru/invest_document/file/%D0%9F%D0%90%D0%9E_%D0%93%D0%9A_%D0%A1%D0%B0%D0%BC%D0%BE%D0%BB%D0%B5%D1%82_%D0%9C%D0%A1%D0%A4%D0%9E_2023.pdf?_gl=1*ziete2*_ga*MTU2NjIyMDUzMS4xNzE1MDg5NzAx*_ga_2WZB3B8QT0*MTcxNTA4OTcwMS4xLjEuMTcxNTA4OTcyMi4wLjAuMTI2MTA1OTkzNA..*_fplc*ejF2emF0ZzRJeFN2WEQycDI4SURBZlhabTlqc3RnZjhDZ3JtM3U4dW9YSHVBaEs3dFhEYTdRN1VZNzhtYlBNTzFWaW9ZaXR1a2FvOU0lMkZuYVdxU2dHQjUlMkJ3dkN5JTJCcXF1UGlZZ1BVaVhhYVJ0ck41Y09XcWRvRWJ0Tlp4YjVBJTNEJTNE",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876873",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923127",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896810",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943261"
+  }
+ },
+ "7736227885": {
+  "ticker": "SOFL",
+  "tickers": [
+   "SOFL"
+  ],
+  "name": "Публичное акционерное общество \"Софтлайн\"",
+  "page": "https://softline.com/",
+  "reports": {
+   "2021": "https://softline.com/uploads/files/c374d6/2971fa/cc61de/Softline_Q4_2021_Trading%20Update_ENG.pdf",
+   "2022": "https://softline.ru/about/news/gk-softline-obyavlyaet-finansovyie-rezultatyi-2022-goda-a-takzhe-publikuet-audirovannuyu-finansovuyu-otchetnost-po-msfo-za-2020-2022-gg",
+   "2023": "https://softline.ru/upload/files/%D0%9A%D0%BE%D0%BD%D1%81%D0%BE%D0%BB%D0%B8%D0%B4%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D0%BD%D0%BD%D0%B0%D1%8F%20%D0%BE%D1%82%D1%87%D0%B5%D1%82%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%93%D0%9A%20%D0%A1%D0%BE%D1%84%D1%82%D0%BB%D0%B0%D0%B9%D0%BD%20%D0%A0%D0%A4%202023.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1871835",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917388",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943078"
+  }
+ },
+ "4401116480": {
+  "ticker": "SVCB",
+  "tickers": [
+   "SVCB"
+  ],
+  "name": "Публичное акционерное общество \"Совкомбанк\"",
+  "page": "https://prod-api.sovcombank.ru/",
+  "reports": {
+   "2022": "https://prod-api.sovcombank.ru/finance-report/index?id=150",
+   "2023": "https://prod-api.sovcombank.ru/finance-report/index?id=157",
+   "2024": "https://prod-api.sovcombank.ru/finance-report/index?id=161",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1914373",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941812"
+  }
+ },
+ "2540283195": {
+  "ticker": "T",
+  "tickers": [
+   "T"
+  ],
+  "name": "Международная компания публичное акционерное общество \"Т-Технологии\"",
+  "page": "https://acdn.tinkoff.ru/",
+  "reports": {
+   "2021": "https://acdn.tinkoff.ru/static/documents/b92d1a66-7f5e-4a01-aadc-2ec420ab4dc9.pdf",
+   "2022": "https://tcsgh.com.cy/wp-content/uploads/2023/03/Consolidated-FS-2022.pdf",
+   "2023": "https://cdn.tinkoff-group.com/static/documents/8137dfe0-0e40-48b3-b1ac-08a207da9da3.pdf",
+   "2024": "https://cdn.tbank.ru/static/documents/a9a5aa8f-f2aa-4370-9b5e-8961b6d85469.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915341",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941483"
+  }
+ },
+ "1644003838": {
+  "ticker": "TATN",
+  "tickers": [
+   "TATN",
+   "TATNP"
+  ],
+  "name": "публичное акционерное общество \"Татнефть\" имени В.Д. Шашина",
+  "page": "https://www.tatneft.ru/",
+  "reports": {
+   "2021": "https://www.tatneft.ru/uploads/publications/62989e992015a526890255.pdf",
+   "2022": "https://www.tatneft.ru/uploads/publications/641472bbd89cc305754997.PDF",
+   "2023": "https://www.tatneft.ru/uploads/publications/65f44db534be0895805001.pdf",
+   "2024": "https://www.tatneft.ru/uploads/publications/67d286ee9287d215295502.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916361",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896518",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943628"
+  }
+ },
+ "7534018889": {
+  "ticker": "TGKN",
+  "tickers": [
+   "TGKN"
+  ],
+  "name": "Публичное акционерное общество \"Территориальная генерирующая компания № 14\"",
+  "page": "https://www.tgk-14.com/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1745793",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1787313",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830331",
+   "2024": "https://www.tgk-14.com/upload/medialibrary/ed3/4hropsfg9u3bcnmtsp0ylffqihwhw6fg/AZ-i-Otchetnost-TGK_14-2024-finalnaya.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920934",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897160",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943557"
+  }
+ },
+ "7017114672": {
+  "ticker": "TORS",
+  "tickers": [
+   "TORS",
+   "TORSP"
+  ],
+  "name": "Публичное акционерное общество \"Россети Томск\"",
+  "page": "http://www.trk.tom.ru/",
+  "reports": {
+   "2021": "http://www.trk.tom.ru/upload/iblock/225/68n4gh35v1nnzoilp91lbyld5z2p2eng.pdf",
+   "2022": "http://rosseti-tomsk.ru/upload/iblock/117/pmyn5rvzykysazfzux1070of3gh7rlhp.pdf",
+   "2023": "http://rosseti-tomsk.ru/upload/iblock/a87/b4wa0qeei072oz45iz2d58r7ew3dl0se.pdf",
+   "2024": "https://rosseti-tomsk.ru/upload/iblock/987/ahzzyu1jsrw361szi729his3brz8j25q.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915073",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943088"
+  }
+ },
+ "7710373095": {
+  "ticker": "TRMK",
+  "tickers": [
+   "TRMK"
+  ],
+  "name": "Публичное акционерное общество \"Трубная Металлургическая Компания\"",
+  "page": "https://www.tmk-group.ru/",
+  "reports": {
+   "2021": "https://www.tmk-group.ru/storage/section/99/tmk-fs-311221-rus.pdf",
+   "2023": "https://www.tmk-group.ru/Financial_results/download/FINjYCSmco60HaZFQ9nTPPeNzLgGwoWwZZ4eijR3fse2z41tX1yhXt9tAGiY",
+   "2024": "https://www.tmk-group.ru/storage/section/99/tmk-12m2024-ru.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913464",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896026",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943244"
+  }
+ },
+ "8602067092": {
+  "ticker": "UPRO",
+  "tickers": [
+   "UPRO"
+  ],
+  "name": "Публичное акционерное общество \"Юнипро\"",
+  "page": "https://unipro.energy/",
+  "reports": {
+   "2022": "https://unipro.energy/files/27514/",
+   "2023": "https://www.unipro.energy/files/27787/",
+   "2024": "https://www.unipro.energy/files/28089/",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913013",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1894527",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941454"
+  }
+ },
+ "7705522866": {
+  "ticker": "UWGN",
+  "tickers": [
+   "UWGN"
+  ],
+  "name": "Публичное акционерное общество \"Научно-производственная корпорация \"Объединенная Вагонная Компания\"",
+  "page": "https://www.uniwagon.com/",
+  "reports": {
+   "2022": "https://www.uniwagon.com/media/documents/%D0%9D%D0%9F%D0%9A_%D0%9E%D0%92%D0%9A_%D0%9C%D0%A1%D0%A4%D0%9E_2022_5Gyw2cX.pdf",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835385",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877476",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852208",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923683",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896969",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943369"
+  }
+ },
+ "3900015862": {
+  "ticker": "VKCO",
+  "tickers": [
+   "VKCO"
+  ],
+  "name": "Международная компания Публичное акционерное общество \"ВК\"",
+  "page": "https://corp.vkcdn.ru/",
+  "reports": {
+   "2021": "https://corp.vkcdn.ru/media/files/vkifrsfy2021.pdf",
+   "2022": "https://corp.vkcdn.ru/media/files/vkifrsfy2022eng.pdf",
+   "2023": "https://corp.vkcdn.ru/media/files/VK_FS_4q2023_eng.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869590",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915329",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941732"
+  }
+ },
+ "7702070139": {
+  "ticker": "VTBR",
+  "tickers": [
+   "VTBR"
+  ],
+  "name": "Банк ВТБ (публичное акционерное общество)",
+  "page": "https://www.vtb.ru/",
+  "reports": {
+   "2022": "https://www.vtb.ru/media-files/vtb.ru/sitepages/ir/statements/results/Report_Y22_RUS_summarized.pdf",
+   "2023": "https://www.vtb.ru/media-files/vtb.ru/sitepages/ir/statements/results/RUS-vtb-group-ifrs-as-of-31-December-2023.pdf",
+   "2024": "https://www.vtb.ru/media-files/vtb.ru/sitepages/ir/financial-results/ifrs-financial-results/rus_vtb-group-ifrs-as-of-31-december-2024.pdf",
+   "2025": "https://www.vtb.ru/media-files/vtb.ru/sitepages/ir/statements/results/rus-vtb-group-ifrs-as-of-31-december-2025.pdf",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1940008"
+  }
+ },
+ "9703103060": {
+  "ticker": "WUSH",
+  "tickers": [
+   "WUSH"
+  ],
+  "name": "Публичное акционерное общество \"ВУШ Холдинг\"",
+  "page": "https://data.whoosh-bike.ru/",
+  "reports": {
+   "2021": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1755146",
+   "2022": "https://data.whoosh-bike.ru/ir/%D0%92%D0%BD%D1%83%D1%82%D1%80%D0%B5%D0%BD%D0%BD%D0%B8%D0%B5%20%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D1%8B%20%D0%9F%D0%90%D0%9E%20%D0%92%D0%A3%D0%A8%20%D0%A5%D0%BE%D0%BB%D0%B4%D0%B8%D0%BD%D0%B3/%D0%90%D0%97%20%D0%9F%D0%90%D0%9E%20%D0%92%D0%A3%D0%A8%202022.pdf",
+   "2023": "https://data.whoosh-bike.ru/ir/%D0%92%D0%BD%D1%83%D1%82%D1%80%D0%B5%D0%BD%D0%BD%D0%B8%D0%B5%20%D0%B4%D0%BE%D0%BA%D1%83%D0%BC%D0%B5%D0%BD%D1%82%D1%8B%20%D0%9F%D0%90%D0%9E%20%D0%92%D0%A3%D0%A8%20%D0%A5%D0%BE%D0%BB%D0%B4%D0%B8%D0%BD%D0%B3/%D0%90%D0%97%2B%20%D0%9C%D0%A1%D0%A4%D0%9E%20%D0%9F%D0%90%D0%9E%20%D0%92%D0%A3%D0%A8%20%D0%A5%D0%BE%D0%BB%D0%B4%D0%B8%D0%BD%D0%B3%202023.pdf",
+   "2024": "https://data.whoosh-bike.ru/ir/%D0%9E%D1%82%D1%87%D0%B5%D1%82%D0%BD%D0%BE%D1%81%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BC%D0%BF%D0%B0%D0%BD%D0%B8%D0%B8/%D0%9C%D0%A1%D0%A4%D0%9E%20%D0%9F%D0%90%D0%9E%20%D0%92%D0%A3%D0%A8%20%D0%A5%D0%BE%D0%BB%D0%B4%D0%B8%D0%BD%D0%B3%202024.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913770",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896433",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943072"
+  }
+ },
+ "9722079341": {
+  "ticker": "X5",
+  "tickers": [
+   "X5"
+  ],
+  "name": "Публичное акционерное общество \"Корпоративный центр ИКС 5\"",
+  "page": "https://www.x5.ru/",
+  "reports": {
+   "2021": "https://www.x5.ru/ru/PublishingImages/Pages/Media/News/X5_Q4_2021_Financial_Results_RUS.pdf",
+   "2022": "https://www.x5.ru/wp-content/uploads/2023/03/x5_q4_2022_financial_results.pdf",
+   "2023": "https://www.x5.ru/wp-content/uploads/2024/03/x5_q4_2023_financial_results_rus.pdf",
+   "2024": "https://www.x5.ru/wp-content/uploads/2025/03/godovaya-konsolidirovannaya-finansovaya-otchetnost.pdf",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915676",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941729"
+  }
+ },
+ "3900019850": {
+  "ticker": "YDEX",
+  "tickers": [
+   "YDEX"
+  ],
+  "name": "Международная компания публичное акционерное общество \"ЯНДЕКС\"",
+  "page": "https://ir-docs.s3.yandex.net/",
+  "reports": {
+   "2021": "https://ir-docs.s3.yandex.net/financials/2021/Release_4Q2021.pdf?_x_tr_enc=1&_x_tr_sl=ru&_x_tr_tl=en&_x_tr_hl=ru",
+   "2022": "https://yastatic.net/s3/ir-docs/financials/2022/Press_Release_Q422.pdf",
+   "2023": "https://ir.yandex/financial-releases?year=2023&report=q4",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1873932",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915751",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942690"
+  }
+ },
+ "5406836941": {
+  "ticker": "ZAYM",
+  "tickers": [
+   "ZAYM"
+  ],
+  "name": "ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО МИКРОКРЕДИТНАЯ КОМПАНИЯ \"ЗАЙМЕР\"",
+  "page": "https://a86c67c4-67e6-418b-9b42-caca0ab7237c.selstorage.ru/",
+  "reports": {
+   "2023": "https://a86c67c4-67e6-418b-9b42-caca0ab7237c.selstorage.ru/PAO_MFK_Zajmer_MSFO_2023_compressed_d005d13833.pdf",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1872488",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916324",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942853"
+  }
+ },
+ "7727620673": {
+  "ticker": "ABRD",
+  "tickers": [
+   "ABRD"
+  ],
+  "name": "Публичное акционерное общество \"Абрау – Дюрсо\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747655",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1788984",
+   "2023": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835171",
+   "2023-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1809033",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1881401",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923979"
+  }
+ },
+ "7453326003": {
+  "ticker": "APRI",
+  "tickers": [
+   "APRI"
+  ],
+  "name": "Публичное акционерное общество \"АПРИ\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1746584",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1787786",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1832879",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878019",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925551",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943461"
+  }
+ },
+ "7722266450": {
+  "ticker": "APTK",
+  "tickers": [
+   "APTK"
+  ],
+  "name": "Публичное акционерное общество \"Аптечная сеть 36,6\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1806861",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1804741",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835161",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877617",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852277",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924691",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896709",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943529"
+  }
+ },
+ "7840303927": {
+  "ticker": "ARSA",
+  "tickers": [
+   "ARSA"
+  ],
+  "name": "публичное акционерное общество \"Управляющая компания \"Арсагера\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747032",
+   "2022": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1790282",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1833466",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876757",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1918359"
+  }
+ },
+ "3017041554": {
+  "ticker": "ASSB",
+  "tickers": [
+   "ASSB"
+  ],
+  "name": "Публичное акционерное общество \"Астраханская энергосбытовая компания\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1765589",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1789762",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1833192",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874481",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1850939",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1921584",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1894895",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941895"
+  }
+ },
+ "7702021163": {
+  "ticker": "AVAN",
+  "tickers": [
+   "AVAN"
+  ],
+  "name": "Акционерный Коммерческий банк \"АВАНГАРД\" - публичное акционерное общество",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877978",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877978",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924094",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896540"
+  }
+ },
+ "5410102823": {
+  "ticker": "BLNG",
+  "tickers": [
+   "BLNG"
+  ],
+  "name": "Открытое акционерное общество \"Белон\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834446",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878671",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1865254",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925398",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897502",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943356"
+  }
+ },
+ "0323027345": {
+  "ticker": "BRZL",
+  "tickers": [
+   "BRZL"
+  ],
+  "name": "Публичное акционерное общество \"Бурятзолото\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747883",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835145",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878672",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924929",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896784",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943600"
+  }
+ },
+ "9718151838": {
+  "ticker": "BTBR",
+  "tickers": [
+   "BTBR"
+  ],
+  "name": "Публичное акционерное общество \"В2В-РТС\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917745",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917743",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917739",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942820"
+  }
+ },
+ "9704168849": {
+  "ticker": "CARM",
+  "tickers": [
+   "CARM"
+  ],
+  "name": "Публичное акционерное общество \"СмартТехГрупп\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748183",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1794968",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1829981",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878441",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1919934",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942768"
+  }
+ },
+ "7449006184": {
+  "ticker": "CHKZ",
+  "tickers": [
+   "CHKZ"
+  ],
+  "name": "Публичное акционерное общество \"Челябинский кузнечно-прессовый завод\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748302",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791288",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834650",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877230",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852354",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923786",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896553",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943313"
+  }
+ },
+ "7450001007": {
+  "ticker": "CHMK",
+  "tickers": [
+   "CHMK"
+  ],
+  "name": "Публичное акционерное общество \"Челябинский металлургический комбинат\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747789",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1831492",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878309",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922877",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896874",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943346"
+  }
+ },
+ "9717163245": {
+  "ticker": "DATA",
+  "tickers": [
+   "DATA"
+  ],
+  "name": "Публичное акционерное общество \"Группа Аренадата\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851804",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1870585",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916694",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943520"
+  }
+ },
+ "9715302870": {
+  "ticker": "DIAS",
+  "tickers": [
+   "DIAS"
+  ],
+  "name": "Публичное акционерное общество \"Диасофт\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1820917",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1843970",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1887751",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1934831",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1951319"
+  }
+ },
+ "7725024805": {
+  "ticker": "DIOD",
+  "tickers": [
+   "DIOD"
+  ],
+  "name": "Публичное акционерное общество Завод экологической техники и экопитания \"ДИОД\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747665",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1790141",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1832041",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1883428",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852237",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924891",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896717"
+  }
+ },
+ "7729355614": {
+  "ticker": "DOMRF",
+  "tickers": [
+   "DOMRF"
+  ],
+  "name": "Публичное акционерное общество \"ДОМ.РФ\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1843341",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1843342",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1823194",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1866251",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912126",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1940294"
+  }
+ },
+ "2723088770": {
+  "ticker": "DVEC",
+  "tickers": [
+   "DVEC"
+  ],
+  "name": "Публичное акционерное общество \"Дальневосточная энергетическая компания\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1743836",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1786634",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830509",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874027",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852135",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1919695",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896744",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943509"
+  }
+ },
+ "7114001610": {
+  "ticker": "DZRD",
+  "tickers": [
+   "DZRD",
+   "DZRDP"
+  ],
+  "name": "Публичное акционерное общество \"Донской завод радиодеталей\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747936",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791430",
+   "2023": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1835170",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878365",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1853205",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924386",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896685",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943463"
+  }
+ },
+ "7716814300": {
+  "ticker": "EELT",
+  "tickers": [
+   "EELT"
+  ],
+  "name": "Публичное акционерное общество \"Европейская Электротехника\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748135",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1790348",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835015",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924685",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897045",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943545"
+  }
+ },
+ "5029169023": {
+  "ticker": "EUTR",
+  "tickers": [
+   "EUTR"
+  ],
+  "name": "Публичное акционерное общество \"ЕвроТранс\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1796841",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835040",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877640",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925585",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897059",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943706"
+  }
+ },
+ "4716016979": {
+  "ticker": "FEES",
+  "tickers": [
+   "FEES"
+  ],
+  "name": "Публичное акционерное общество \"Федеральная сетевая компания - Россети\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1828391",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1871658",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1918464",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896923",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943381"
+  }
+ },
+ "2540047110": {
+  "ticker": "FESH",
+  "tickers": [
+   "FESH"
+  ],
+  "name": "Публичное акционерное общество \"Дальневосточное морское пароходство\"",
+  "page": "https://e-disclosure.ru/",
+  "reports": {
+   "2021": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1743306",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1789309",
+   "2023": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1833329",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874181",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852372",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920526",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897013",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943518"
+  }
+ },
+ "7743462664": {
+  "ticker": "FIXR",
+  "tickers": [
+   "FIXR"
+  ],
+  "name": "Публичное акционерное общество \"Фикс Прайс\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1881346",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1881346",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1881347",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1881348",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1913210",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943108"
+  }
+ },
+ "9729387137": {
+  "ticker": "GLRX",
+  "tickers": [
+   "GLRX"
+  ],
+  "name": "Публичное акционерное общество \"ГЛОРАКС\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1801131",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1801131",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1840697",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876149",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923427",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943524"
+  }
+ },
+ "9701082537": {
+  "ticker": "GTRK",
+  "tickers": [
+   "GTRK"
+  ],
+  "name": "Публичное акционерное общество \"ГЛОБАЛТРАК МЕНЕДЖМЕНТ\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747982",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1788152",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834856",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877653",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852359",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1930749",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897070",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943705"
+  }
+ },
+ "1826000655": {
+  "ticker": "IGST",
+  "tickers": [
+   "IGST",
+   "IGSTP"
+  ],
+  "name": "Публичное акционерное общество \"Ижсталь\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748023",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1831795",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1873942",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852196",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920766",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896805",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943302"
+  }
+ },
+ "5948073993": {
+  "ticker": "INCB",
+  "tickers": [
+   "INCB"
+  ],
+  "name": "Публичное акционерное общество \"Инкаб Холдинг\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1907626",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1907777",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896891",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925556",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1907756",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943688"
+  }
+ },
+ "2320109650": {
+  "ticker": "IRAO",
+  "tickers": [
+   "IRAO"
+  ],
+  "name": "Публичное акционерное общество \"Интер РАО ЕЭС\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1823763",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1867051",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912960",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941827"
+  }
+ },
+ "3807002509": {
+  "ticker": "IRKT",
+  "tickers": [
+   "IRKT"
+  ],
+  "name": "Публичное акционерное общество \"Яковлев\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748932",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791861",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834549",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877490",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924499",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896916",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943528"
+  }
+ },
+ "1683020450": {
+  "ticker": "IVAT",
+  "tickers": [
+   "IVAT"
+  ],
+  "name": "Публичное акционерное общество \"ИВА\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1838761",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1838761",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1873517",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1919810",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896850",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943398"
+  }
+ },
+ "6320005915": {
+  "ticker": "KAZT",
+  "tickers": [
+   "KAZT",
+   "KAZTP"
+  ],
+  "name": "Публичное акционерное общество \"КуйбышевАзот\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1829240",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1873587",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1918036",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896886",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943516"
+  }
+ },
+ "2308119595": {
+  "ticker": "KBSB",
+  "tickers": [
+   "KBSB"
+  ],
+  "name": "Публичное акционерное общество \"ТНС энерго Кубань\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748263",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835276",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878076",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852321",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922255",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896926",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943032"
+  }
+ },
+ "4100000668": {
+  "ticker": "KCHE",
+  "tickers": [
+   "KCHE",
+   "KCHEP"
+  ],
+  "name": "Публичное акционерное общество энергетики и электрификации \"Камчатскэнерго\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1744269",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1786791",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830506",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874024",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851970",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1919178",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896742"
+  }
+ },
+ "7702336269": {
+  "ticker": "KFBA",
+  "tickers": [
+   "KFBA"
+  ],
+  "name": "Публичное акционерное общество \"ИНГРАД\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834119",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878431",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852375",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925061",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896984",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943289"
+  }
+ },
+ "4029030252": {
+  "ticker": "KLSB",
+  "tickers": [
+   "KLSB"
+  ],
+  "name": "Публичное акционерное общество \"Калужская сбытовая компания\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748121",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791180",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834941",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878830",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852349",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924627",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896693",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943350"
+  }
+ },
+ "3305004397": {
+  "ticker": "KMEZ",
+  "tickers": [
+   "KMEZ"
+  ],
+  "name": "публичное акционерное общество \"Ковровский механический завод\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834642",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877343",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1859221",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923288",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896126",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942985"
+  }
+ },
+ "3834002314": {
+  "ticker": "KOGK",
+  "tickers": [
+   "KOGK"
+  ],
+  "name": "Публичное акционерное общество \"Коршуновский горно-обогатительный комбинат\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1744726",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830969",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876161",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852181",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920706",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896815",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943252"
+  }
+ },
+ "6451114900": {
+  "ticker": "KRKN",
+  "tickers": [
+   "KRKN",
+   "KRKNP"
+  ],
+  "name": "Публичное акционерное общество \"Саратовский нефтеперерабатывающий завод\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1833681",
+   "2023-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1808891",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877443",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852154"
+  }
+ },
+ "2466132221": {
+  "ticker": "KRSB",
+  "tickers": [
+   "KRSB",
+   "KRSBP"
+  ],
+  "name": "Публичное акционерное общество \"Красноярскэнергосбыт\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1746947",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1787686",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1831789",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874460",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852141",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1918779",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896782",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943534"
+  }
+ },
+ "5836900162": {
+  "ticker": "KUZB",
+  "tickers": [
+   "KUZB"
+  ],
+  "name": "Публичное акционерное общество Банк \"Кузнецкий\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1903597",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1903597",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1903601",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924520",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1903601",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943278"
+  }
+ },
+ "7801075160": {
+  "ticker": "LIFE",
+  "tickers": [
+   "LIFE"
+  ],
+  "name": "Публичное акционерное общество \"Фармсинтез\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747888",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1793861",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852848",
+   "2023-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1811552"
+  }
+ },
+ "7708004767": {
+  "ticker": "LKOH",
+  "tickers": [
+   "LKOH"
+  ],
+  "name": "Публичное акционерное общество \"Нефтяная компания \"ЛУКОЙЛ\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1737062",
+   "2023": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1824775",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1870250",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915683",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896830",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943354"
+  }
+ },
+ "3802000096": {
+  "ticker": "LNZL",
+  "tickers": [
+   "LNZL",
+   "LNZLP"
+  ],
+  "name": "Ленское золотодобывающее публичное акционерное общество \"Лензолото\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747573",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1789786",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1833203",
+   "2023-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1809030",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1868712",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851425"
+  }
+ },
+ "4822001244": {
+  "ticker": "LPSB",
+  "tickers": [
+   "LPSB"
+  ],
+  "name": "Публичное акционерное общество \"Липецкая энергосбытовая компания\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748706",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834182",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1871864",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917749",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896592",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942912"
+  }
+ },
+ "7839462305": {
+  "ticker": "LVHK",
+  "tickers": [
+   "LVHK"
+  ],
+  "name": "Публичное акционерное общество \"Левенгук\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1749020",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1792370",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1836055",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1880440",
+   "2024-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852031",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1926145",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1900120",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1945490"
+  }
+ },
+ "4909047148": {
+  "ticker": "MAGE",
+  "tickers": [
+   "MAGE",
+   "MAGEP"
+  ],
+  "name": "Публичное акционерное общество энергетики и электрификации \"Магаданэнерго\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1744105",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1786825",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830656",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874172",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851973",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920500",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896746",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943230"
+  }
+ },
+ "8605003932": {
+  "ticker": "MFGS",
+  "tickers": [
+   "MFGS",
+   "MFGSP"
+  ],
+  "name": "Публичное акционерное общество \"Славнефть - Мегионнефтегаз\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1719765",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834832",
+   "2023-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1808972",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878700",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852337"
+  }
+ },
+ "7707600245": {
+  "ticker": "MGKL",
+  "tickers": [
+   "MGKL"
+  ],
+  "name": "Публичное акционерное общество \"МГКЛ\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1759779",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791544",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830673",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877221",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920347",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896017",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943236"
+  }
+ },
+ "1215099739": {
+  "ticker": "MISB",
+  "tickers": [
+   "MISB",
+   "MISBP"
+  ],
+  "name": "Публичное акционерное общество \"ТНС энерго Марий Эл\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748310",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835297",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878277",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852315",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922260",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896979",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943045"
+  }
+ },
+ "2632082033": {
+  "ticker": "MRKK",
+  "tickers": [
+   "MRKK"
+  ],
+  "name": "Публичное акционерное общество \"Россети Северный Кавказ\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1739736",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1783032",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1826821",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1870213",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916372",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943636"
+  }
+ },
+ "5260200603": {
+  "ticker": "MRKP",
+  "tickers": [
+   "MRKP"
+  ],
+  "name": "Публичное акционерное общество \"Россети Центр и Приволжье\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1739145",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782755",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825476",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869117",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915122",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943257"
+  }
+ },
+ "2460069527": {
+  "ticker": "MRKS",
+  "tickers": [
+   "MRKS"
+  ],
+  "name": "Публичное акционерное общество \"Россети Сибирь\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1738807",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1783054",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825306",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1868458",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1914794",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896429",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943083"
+  }
+ },
+ "6671163413": {
+  "ticker": "MRKU",
+  "tickers": [
+   "MRKU"
+  ],
+  "name": "Публичное акционерное общество \"Россети Урал\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1738399",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782740",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825405",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869305",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915188",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943322"
+  }
+ },
+ "6450925977": {
+  "ticker": "MRKV",
+  "tickers": [
+   "MRKV"
+  ],
+  "name": "Публичное акционерное общество \"Россети Волга\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1738446",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782835",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825498",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869132",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1914819",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943089"
+  }
+ },
+ "6164266561": {
+  "ticker": "MRKY",
+  "tickers": [
+   "MRKY"
+  ],
+  "name": "Публичное акционерное общество \"Россети Юг\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1738080",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782811",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825481",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869120",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917752",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943164"
+  }
+ },
+ "7802312751": {
+  "ticker": "MRKZ",
+  "tickers": [
+   "MRKZ"
+  ],
+  "name": "Публичное акционерное общество \"Россети Северо-Запад\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1738089",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782744",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825328",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869101",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915089",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943101"
+  }
+ },
+ "1326192645": {
+  "ticker": "MRSB",
+  "tickers": [
+   "MRSB"
+  ],
+  "name": "Публичное акционерное общество \"Мордовская энергосбытовая компания\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748079",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1790443",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1827427",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1871292",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917398",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896765"
+  }
+ },
+ "7714005350": {
+  "ticker": "NAUK",
+  "tickers": [
+   "NAUK"
+  ],
+  "name": "Публичное акционерное общество Научно-производственное объединение \"Наука\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748981",
+   "2022": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1792360",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1836028",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1880410",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1926114",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1900096",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1945474"
+  }
+ },
+ "0264004103": {
+  "ticker": "NFAZ",
+  "tickers": [
+   "NFAZ"
+  ],
+  "name": "Публичное акционерное общество \"НЕФАЗ\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747845",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834519",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877341",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852392",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923437",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896836",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943355"
+  }
+ },
+ "2315014748": {
+  "ticker": "NKHP",
+  "tickers": [
+   "NKHP"
+  ],
+  "name": "Публичное акционерное общество \"Новороссийский комбинат хлебопродуктов\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1739230",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1782529",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1826364",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1869999",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916003",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896286",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942958"
+  }
+ },
+ "1651000010": {
+  "ticker": "NKNC",
+  "tickers": [
+   "NKNC",
+   "NKNCP"
+  ],
+  "name": "Публичное Акционерное Общество \"Нижнекамскнефтехим\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1828559",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1871684",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1861970",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917321",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896510",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942942"
+  }
+ },
+ "1651000027": {
+  "ticker": "NKSH",
+  "tickers": [
+   "NKSH"
+  ],
+  "name": "Публичное акционерное общество \"Нижнекамскшина\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748276",
+   "2022": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1790724",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834443",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878056",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852221",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924206",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896754",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943197"
+  }
+ },
+ "2315004404": {
+  "ticker": "NMTP",
+  "tickers": [
+   "NMTP"
+  ],
+  "name": "Публичное акционерное общество \"Новороссийский морской торговый порт\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1829224",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1873633",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1918362",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943403"
+  }
+ },
+ "5260148520": {
+  "ticker": "NNSB",
+  "tickers": [
+   "NNSB",
+   "NNSBP"
+  ],
+  "name": "Публичное акционерное общество \"ТНС энерго Нижний Новгород\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748127",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835211",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835211",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878333",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852319",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922258",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896976",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943017"
+  }
+ },
+ "7714716995": {
+  "ticker": "NSVZ",
+  "tickers": [
+   "NSVZ"
+  ],
+  "name": "Публичное акционерное общество \"Наука-Связь\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748662",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791599",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834376",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877510",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925304",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896516",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943459"
+  }
+ },
+ "5252000350": {
+  "ticker": "PAZA",
+  "tickers": [
+   "PAZA"
+  ],
+  "name": "Публичное акционерное общество \"Павловский автобус\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1894454",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1894454",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1894452",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1894555",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922976",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1895820",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943275"
+  }
+ },
+ "5904123809": {
+  "ticker": "PMSB",
+  "tickers": [
+   "PMSB",
+   "PMSBP"
+  ],
+  "name": "Публичное акционерное общество \"Пермская энергосбытовая компания\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1746969",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1789828",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1833937",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877903",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924923",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896614",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943307"
+  }
+ },
+ "7447014976": {
+  "ticker": "PRFN",
+  "tickers": [
+   "PRFN"
+  ],
+  "name": "Публичное акционерное общество \"ТЕПЛАНТ восток \"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747856",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1789486",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834672",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876703",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852280",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925222",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896667",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943568"
+  }
+ },
+ "2536020789": {
+  "ticker": "PRMB",
+  "tickers": [
+   "PRMB"
+  ],
+  "name": "акционерный коммерческий банк \"Приморье\"  (публичное акционерное общество)",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1892797",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925537",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897572",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943225"
+  }
+ },
+ "9702034818": {
+  "ticker": "PRMD",
+  "tickers": [
+   "PRMD"
+  ],
+  "name": "ПУБЛИЧНОЕ АКЦИОНЕРНОЕ ОБЩЕСТВО \"ПРОМОМЕД\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1840854",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876186",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922285",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943523"
+  }
+ },
+ "7728547955": {
+  "ticker": "RBCM",
+  "tickers": [
+   "RBCM"
+  ],
+  "name": "Публичное акционерное общество \"Группа компаний РБК\"",
+  "page": "https://e-disclosure.ru/",
+  "reports": {
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925561",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925561",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897086",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943472"
+  }
+ },
+ "7718011918": {
+  "ticker": "RDRB",
+  "tickers": [
+   "RDRB"
+  ],
+  "name": "\"Российский акционерный коммерческий дорожный банк\" (публичное акционерное общество)",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1872253",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1872253",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878723",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925591",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897060",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943410"
+  }
+ },
+ "7707067683": {
+  "ticker": "RGSS",
+  "tickers": [
+   "RGSS"
+  ],
+  "name": "Публичное акционерное общество Страховая Компания \"Росгосстрах\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1737837",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1807808",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825030",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1867007",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912999",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896164",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941970"
+  }
+ },
+ "5018033937": {
+  "ticker": "RKKE",
+  "tickers": [
+   "RKKE"
+  ],
+  "name": "Публичное акционерное общество \"Ракетно-космическая корпорация \"Энергия\" имени С.П. Королёва\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1836190",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877708",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1854691",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924633",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896501",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943153"
+  }
+ },
+ "7706774915": {
+  "ticker": "ROLO",
+  "tickers": [
+   "ROLO"
+  ],
+  "name": "Публичное акционерное общество \"Русолово\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748016",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1790849",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1831393",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874142",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924217",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896758",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943233"
+  }
+ },
+ "6163000368": {
+  "ticker": "RTGZ",
+  "tickers": [
+   "RTGZ"
+  ],
+  "name": "Публичное акционерное общество \"Газпром газораспределение Ростов-на-Дону\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1789901",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1789907",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834470",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876613",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851795",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925885",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896492",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943270"
+  }
+ },
+ "6168002922": {
+  "ticker": "RTSB",
+  "tickers": [
+   "RTSB",
+   "RTSBP"
+  ],
+  "name": "Публичное акционерное общество \"ТНС энерго Ростов-на-Дону\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748325",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835303",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878142",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852317",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922259",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896975",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943024"
+  }
+ },
+ "7704081545": {
+  "ticker": "RUSI",
+  "tickers": [
+   "RUSI"
+  ],
+  "name": "Публичное акционерное общество \"ИНВЕСТИЦИОННАЯ КОМПАНИЯ ИК РУСС-ИНВЕСТ\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1789557",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1833077",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876399",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852180",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923173",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896607",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942990"
+  }
+ },
+ "6315222985": {
+  "ticker": "SAGO",
+  "tickers": [
+   "SAGO",
+   "SAGOP"
+  ],
+  "name": "Публичное акционерное общество энергетики и электрификации \"Самараэнерго\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791380",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835849",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1879774",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925832",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896524",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943640"
+  }
+ },
+ "6450014808": {
+  "ticker": "SARE",
+  "tickers": [
+   "SARE",
+   "SAREP"
+  ],
+  "name": "Публичное акционерное общество \"Саратовэнерго\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1826998",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1871814",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851726",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917391",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896329",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1942849"
+  }
+ },
+ "6164077483": {
+  "ticker": "SFIN",
+  "tickers": [
+   "SFIN"
+  ],
+  "name": "Публичное акционерное общество \"ЭсЭфАй\"",
+  "page": "https://e-disclosure.ru/",
+  "reports": {
+   "2021": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1744737",
+   "2022": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1783522",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1827605",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1870917",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916851",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943471"
+  }
+ },
+ "5504036333": {
+  "ticker": "SIBN",
+  "tickers": [
+   "SIBN"
+  ],
+  "name": "Публичное акционерное общество \"Газпром нефть\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1736022",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1824941",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1865899",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920820",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943385"
+  }
+ },
+ "6500000024": {
+  "ticker": "SLEN",
+  "tickers": [
+   "SLEN"
+  ],
+  "name": "Публичное акционерное общество энергетики и электрификации \"Сахалинэнерго\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1744648",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1786990",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830647",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874416",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920699",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896743",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943508"
+  }
+ },
+ "8602060555": {
+  "ticker": "SNGS",
+  "tickers": [
+   "SNGS",
+   "SNGSP"
+  ],
+  "name": "Публичное акционерное общество \"Сургутнефтегаз\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834798",
+   "2023-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1811673"
+  }
+ },
+ "2626033550": {
+  "ticker": "STSB",
+  "tickers": [
+   "STSB",
+   "STSBP"
+  ],
+  "name": "Публичное акционерное общество \"Единый гарантирующий поставщик\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747965",
+   "2022": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1790909",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834158",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878350",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852314",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925309",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896841"
+  }
+ },
+ "3528079131": {
+  "ticker": "SVAV",
+  "tickers": [
+   "SVAV"
+  ],
+  "name": "Публичное акционерное общество \"СОЛЛЕРС\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748336",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835135",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876452",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852345",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922128",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897044",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943434"
+  }
+ },
+ "6829010210": {
+  "ticker": "TASB",
+  "tickers": [
+   "TASB",
+   "TASBP"
+  ],
+  "name": "Публичное акционерное общество \"Тамбовская энергосбытовая компания\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1826747",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1871440",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1851730",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917292",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896371",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941990"
+  }
+ },
+ "7841312071": {
+  "ticker": "TGKA",
+  "tickers": [
+   "TGKA"
+  ],
+  "name": "Публичное акционерное общество \"Территориальная генерирующая компания №1\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1737670",
+   "2023": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1930457",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1930458",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1930460",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941017"
+  }
+ },
+ "7606053324": {
+  "ticker": "TGKB",
+  "tickers": [
+   "TGKB",
+   "TGKBP"
+  ],
+  "name": "Публичное акционерное общество \"Территориальная генерирующая компания №2\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748246",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791395",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835095",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1871867",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1859844",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917693",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896882",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943291"
+  }
+ },
+ "7705541227": {
+  "ticker": "TNSE",
+  "tickers": [
+   "TNSE"
+  ],
+  "name": "Публичное акционерное общество Группа компаний \"ТНС энерго\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748353",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835251",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878425",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852311",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922243",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897014",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943049"
+  }
+ },
+ "7706061801": {
+  "ticker": "TRNFP",
+  "tickers": [
+   "TRNFP"
+  ],
+  "name": "Публичное акционерное общество \"Транснефть\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1825911",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1871667",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1917086",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943359"
+  }
+ },
+ "1681000024": {
+  "ticker": "TTLK",
+  "tickers": [
+   "TTLK"
+  ],
+  "name": "Публичное акционерное общество \"Таттелеком\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748126",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1790551",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834438",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877786",
+   "2024-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852205",
+   "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923798",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896756",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943144"
+  }
+ },
+ "0269008334": {
+  "ticker": "TUZA",
+  "tickers": [
+   "TUZA"
+  ],
+  "name": "Публичное акционерное общество \"Туймазинский завод автобетоновозов\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834827",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877444",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852418",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923554",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896878"
+  }
+ },
+ "4214000608": {
+  "ticker": "UKUZ",
+  "tickers": [
+   "UKUZ"
+  ],
+  "name": "Публичное акционерное общество \"Угольная компания \"Южный Кузбасс\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1747836",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830991",
+   "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878409",
+   "2024-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852212",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920944",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896804",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943269"
+  }
+ },
+ "7708619320": {
+  "ticker": "UNAC",
+  "tickers": [
+   "UNAC"
+  ],
+  "name": "Публичное акционерное общество \"Объединенная авиастроительная корпорация\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748255",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834716",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877552",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1860284",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925076",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896994",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943668"
+  }
+ },
+ "5613000143": {
+  "ticker": "UNKL",
+  "tickers": [
+   "UNKL"
+  ],
+  "name": "Публичное акционерное общество \"Южно-Уральский никелевый комбинат\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1744819",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1832741",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1875395",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852256",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920718",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896811",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943576"
+  }
+ },
+ "7420000133": {
+  "ticker": "URKZ",
+  "tickers": [
+   "URKZ"
+  ],
+  "name": "Публичное акционерное общество \"Уральская кузница\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1744488",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1831559",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874901",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852139",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920716",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896809",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943340"
+  }
+ },
+ "0274062111": {
+  "ticker": "USBN",
+  "tickers": [
+   "USBN"
+  ],
+  "name": "Публичное акционерное общество \"БАНК УРАЛСИБ\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1831832",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1875141",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1921649",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943293"
+  }
+ },
+ "7204002873": {
+  "ticker": "UTAR",
+  "tickers": [
+   "UTAR"
+  ],
+  "name": "Публичное акционерное общество \"Авиакомпания \"ЮТэйр\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748840",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835108",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878069",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852253",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1924933",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896921",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943521"
+  }
+ },
+ "3445071523": {
+  "ticker": "VGSB",
+  "tickers": [
+   "VGSB",
+   "VGSBP"
+  ],
+  "name": "Публичное акционерное общество \"Волгоградэнергосбыт\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1765558",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1788694",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1833193",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1876387",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852300",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1923565",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896123",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941898"
+  }
+ },
+ "8609000160": {
+  "ticker": "VJGZ",
+  "tickers": [
+   "VJGZ",
+   "VJGZP"
+  ],
+  "name": "Публичное акционерное общество \"ННК-Варьеганнефтегаз\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1697782",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874149",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878420",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874150",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925418",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897052",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943452"
+  }
+ },
+ "3302000669": {
+  "ticker": "VLHZ",
+  "tickers": [
+   "VLHZ"
+  ],
+  "name": "Публичное акционерное общество \"Владимирский химический завод\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1749588",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1791374",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835491",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1879769",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925818",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897423",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943637"
+  }
+ },
+ "3663050467": {
+  "ticker": "VRSB",
+  "tickers": [
+   "VRSB",
+   "VRSBP"
+  ],
+  "name": "Публичное акционерное общество \"ТНС энерго Воронеж\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748075",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835257",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878504",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852313",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922257",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896941",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943056"
+  }
+ },
+ "3300010559": {
+  "ticker": "VSEH",
+  "tickers": [
+   "VSEH"
+  ],
+  "name": "Публичное акционерное общество \"ВИ.ру\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1836625",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1877461",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1918031",
+   "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941988"
+  }
+ },
+ "6607000556": {
+  "ticker": "VSMO",
+  "tickers": [
+   "VSMO"
+  ],
+  "name": "публичное акционерное общество \"Корпорация ВСМПО-АВИСМА\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834179",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878480",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852195",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925602",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1900627",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943648"
+  }
+ },
+ "1435032049": {
+  "ticker": "YAKG",
+  "tickers": [
+   "YAKG"
+  ],
+  "name": "Публичное акционерное общество \"Якутская топливно-энергетическая компания\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748400",
+   "2022": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1791231",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1834847",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878854",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852341",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925529",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897055",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943675"
+  }
+ },
+ "1435028701": {
+  "ticker": "YKEN",
+  "tickers": [
+   "YKEN",
+   "YKENP"
+  ],
+  "name": "Публичное акционерное общество \"Якутскэнерго\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1744434",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1786820",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1830805",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1874023",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852377",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1920703",
+   "2025-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896745"
+  }
+ },
+ "7606052264": {
+  "ticker": "YRSB",
+  "tickers": [
+   "YRSB",
+   "YRSBP"
+  ],
+  "name": "Публичное акционерное общество \"ТНС энерго Ярославль\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748275",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1790443",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835219",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878090",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852312",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1922256",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896954",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943051"
+  }
+ },
+ "7725043886": {
+  "ticker": "ZILL",
+  "tickers": [
+   "ZILL"
+  ],
+  "name": "Публичное акционерное общество \"Завод имени И.А. Лихачева\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748069",
+   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1790917",
+   "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835053",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878607",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852112",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925167",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1896712",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943402"
+  }
+ },
+ "7811038760": {
+  "ticker": "ZVEZ",
+  "tickers": [
+   "ZVEZ"
+  ],
+  "name": "Публичное акционерное общество \"ЗВЕЗДА\"",
+  "page": "https://www.e-disclosure.ru/",
+  "reports": {
+   "2023": "https://www.e-disclosure.ru/portal/fileload.ashx?fileid=1835859",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1879779",
+   "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1858026",
+   "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1925845",
+   "2025-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1897426",
+   "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1943642"
+  }
+ }
+}

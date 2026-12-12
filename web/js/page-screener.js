@@ -1,4 +1,4 @@
-// Скринеры #/screener/stocks|funds|bonds: данные собирает сборщик, web/lib/screener.js их загружает,
+// Скринеры #/screener/stocks|issuers|funds|bonds: данные собирает сборщик, web/lib/screener.js их загружает,
 // фильтрует и сортирует; здесь только элементы управления и вывод таблицы (web/CONTRACT.md, «Скринеры»).
 // Поиск, сортировка и страница — в query внутри hash (ссылкой можно поделиться); фильтры колонок — в памяти.
 
@@ -7,10 +7,11 @@ import { downloadCsv, h, notice, put, tableWrap } from "./dom.js";
 import { csvNum, fmtDate, fmtDateTime, fmtNum, fmtPct, parseNum } from "./format.js";
 import { hint, TERMS } from "./glossary.js";
 import { assetBadge, loadLogos, registerFundUk } from "./logo.js";
-import { href, parseHash, setQuery, symbolHref } from "./router.js";
+import { href, issuerHref, parseHash, setQuery, symbolHref } from "./router.js";
 import { filterRows, loadScreener, sortRows } from "../lib/screener.js";
 
-const KINDS = { stocks: "Акции", funds: "Фонды", bonds: "Облигации" };
+export const KINDS = { stocks: "Акции", issuers: "Эмитенты", funds: "Фонды", bonds: "Облигации" };
+const GIR_URL = "https://bo.nalog.gov.ru/";
 const TABS = { ...KINDS, deposits: "Вклады", indices: "Индексы и индикаторы", npf: "НПФ" };
 
 /** Переключатель вкладок скринеров (общий для таблиц и страницы индексов). */
@@ -29,9 +30,10 @@ const TERM_ALIAS = {
   score: "rating", rank: "rating", fee: "ter", commission: "ter", commission_pct: "ter", yield: "ytm",
   coupon_pct: "coupon", div_yield: "dividend", dividend_yield: "dividend", cagr_10y: "cagr",
   eff_simple: "effective_rate", eff_apy: "effective_rate_apy", income: "deposit_income",
+  net_income_parent_continuing: "net_income_cont",
 };
 
-const cache = new Map(); // kind → Promise<data>
+const cache = new Map(); // kind (у эмитентов — «issuers:<период>») → Promise<data>
 let root = null;
 let st = null;           // {kind, data, cols, query, els, cf}
 const colFilters = {};   // фильтры колонок по виду скринера: переживают уход со страницы и «Назад»
@@ -118,19 +120,52 @@ export function rerender() {
   if (st?.data) renderResults();
 }
 
-const BADGE_KIND = { stocks: "share", funds: "fund", bonds: "bond" };
+const BADGE_KIND = { stocks: "share", issuers: "share", funds: "fund", bonds: "bond" };
 
-function load(kind) {
-  if (!cache.has(kind)) {
-    const p = loadScreener(kind, { base: DATA_BASE });
-    cache.set(kind, p);
-    p.catch(() => cache.delete(kind)); // ошибку можно повторить при следующем заходе
+/** Эмитенты: строки скринера из web/lib/issuers.js (подгружается при открытии вкладки). secid — для поиска и логотипа. */
+async function loadIssuersRows(period) {
+  const { loadIssuersScreener } = await import("../lib/issuers.js");
+  const d = await loadIssuersScreener(period || null, { base: DATA_BASE });
+  return d && { ...d, rows: (d.rows || []).map((r) => ({ secid: r.ticker, ...r })) };
+}
+
+function load(kind, period = "") {
+  const key = kind === "issuers" ? `issuers:${period}` : kind;
+  if (!cache.has(key)) {
+    const p = kind === "issuers" ? loadIssuersRows(period) : loadScreener(kind, { base: DATA_BASE });
+    cache.set(key, p);
+    p.catch(() => cache.delete(key)); // ошибку можно повторить при следующем заходе
   }
-  return cache.get(kind);
+  return cache.get(key);
+}
+
+/** Строка ведёт на страницу эмитента (вкладка «Эмитенты») или бумаги. */
+const rowHref = (r) => (st.kind === "issuers" ? issuerHref(r.ticker) : symbolHref(r.no_quotes ? r.isin : r.secid));
+
+/** Источник над таблицей: у эмитентов и мультипликаторов акций — ГИР БО ФНС со ссылкой. */
+function sourceLine(data) {
+  const gir = h("a", { href: GIR_URL, target: "_blank", rel: "noopener" }, "ГИР БО ФНС");
+  if (st.kind === "issuers") return [`Отчётность на ${fmtDate(data.updated)} · источник: `, gir, ", Банк России (банки, РСБУ), сайты эмитентов; консолидированная отчётность МСФО, расчёт FinServ"];
+  const base = `Данные на ${fmtDateTime(data.updated)} · источник: ${data.source || "—"}`;
+  return st.kind === "stocks" ? [base, " · мультипликаторы: отчётность эмитентов (", gir, ", Банк России), расчёт FinServ"] : [base];
+}
+
+/** Выбор периода отчётности (вкладка «Эмитенты»): «Текущие» — последний год или LTM и последняя цена. */
+function periodPicker(data) {
+  const cur = q("p");
+  return h("label", { class: "field" }, h("span", {}, "Период"),
+    h("select", {
+      onchange: (e) => {
+        setQuery({ p: e.target.value, page: null });
+        render("issuers");
+      },
+    }, h("option", { value: "", selected: !cur }, "Текущие"),
+    (data.periods || []).map((p) => h("option", { value: p.key, selected: p.key === cur }, p.label))));
 }
 
 async function render(kind) {
   const my = ++seq;
+  const period = kind === "issuers" ? parseHash().query.get("p") || "" : "";
   const body = h("div", { class: "scr-body" }, skeleton());
   put(root,
     h("div", { class: "panel-head" },
@@ -139,24 +174,30 @@ async function render(kind) {
     body);
   let data;
   try {
-    [data] = await Promise.all([load(kind), loadLogos(kind === "bonds")]);
+    [data] = await Promise.all([load(kind, period), loadLogos(kind === "bonds")]);
   } catch (e) {
     if (my !== seq) return;
     console.warn(e);
-    put(body, notice("error", `Не удалось загрузить данные скринера: ${e?.message || e}. Обновите страницу чуть позже.`));
+    put(body, notice("error", kind === "issuers"
+      ? "Отчётность эмитентов пока недоступна: файл собирается ночью из ГИР БО ФНС. Загляните позже."
+      : `Не удалось загрузить данные скринера: ${e?.message || e}. Обновите страницу чуть позже.`));
     return;
   }
   if (my !== seq) return;
   if (!data || !data.rows?.length || !data.columns?.length) {
-    put(body, notice("info", `Данных по разделу «${KINDS[kind]}» пока нет: таблица собирается ночью из выгрузок Мосбиржи и T-Invest. Загляните завтра.`));
+    if (kind === "issuers" && period) {
+      put(body, notice("info", "За выбранный период нет отчётности ни одного эмитента."),
+        h("p", {}, h("a", { href: href("/screener/issuers") }, "Показать текущие мультипликаторы →")));
+      return;
+    }
+    put(body, notice("info", kind === "issuers" ? "Отчётности эмитентов пока нет: она собирается ночью из ГИР БО ФНС. Загляните завтра." : `Данных по разделу «${KINDS[kind]}» пока нет: таблица собирается ночью из выгрузок Мосбиржи и T-Invest. Загляните завтра.`));
     return;
   }
   const { query } = parseHash();
   if (kind === "funds") registerFundUk(data.rows.map((r) => [r.secid, r.issuer])); // логотип УК у всех её фондов
   st = { kind, data, query, cols: loadCols(kind, data.columns), els: {}, cf: (colFilters[kind] ||= {}) };
   put(body,
-    h("p", { class: "scr-meta muted" },
-      `Данные на ${fmtDateTime(data.updated)} · источник: ${data.source || "—"}`),
+    h("p", { class: "scr-meta muted" }, sourceLine(data)),
     controls(),
     st.els.count = h("p", { class: "scr-count muted", role: "status" }),
     st.els.table = h("div"),
@@ -181,6 +222,7 @@ function setQ(obj, { keepPage = false } = {}) {
 function controls() {
   return h("form", { class: "scr-controls card", onsubmit: (e) => e.preventDefault() },
     h("div", { class: "scr-fields" },
+      st.kind === "issuers" ? periodPicker(st.data) : null,
       h("label", { class: "field scr-search" }, h("span", {}, "Поиск"),
         h("input", {
           type: "search", value: q("q"), placeholder: "Тикер или название", autocomplete: "off",
@@ -194,7 +236,7 @@ function controls() {
 
 function resetAll() {
   st.cf = colFilters[st.kind] = {};
-  const keep = ["sort", "dir"];
+  const keep = ["sort", "dir", "p"];
   const drop = [...st.query.keys()].filter((k) => !keep.includes(k));
   setQ(Object.fromEntries(drop.map((k) => [k, null])));
   render(st.kind);
@@ -274,7 +316,7 @@ function renderResults() {
   const page = Math.min(pages, Math.max(1, parseInt(q("page"), 10) || 1));
   const part = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   st.els.count.textContent = rows.length === st.data.rows.length
-    ? `Бумаг: ${fmtNum(rows.length)}`
+    ? `${st.kind === "issuers" ? "Эмитентов" : "Бумаг"}: ${fmtNum(rows.length)}`
     : `Найдено: ${fmtNum(rows.length)} из ${fmtNum(st.data.rows.length)}`;
   const onSort = (key, num) => {
     const n = nextSort(sort, key, num);
@@ -286,14 +328,18 @@ function renderResults() {
     h("tbody", {}, rows.length ? null : h("tr", {}, h("td", { colspan: cols.length, class: "no-data muted scr-empty" },
       "Под фильтры не попала ни одна бумага — ослабьте условия или сбросьте фильтры.")), part.map((r) => h("tr", {
       class: "row-link",
-      onclick: (e) => { if ((!r.no_quotes || r.isin) && !e.target.closest("a, button")) location.hash = symbolHref(r.no_quotes ? r.isin : r.secid); },
+      onclick: (e) => { if ((!r.no_quotes || r.isin) && !e.target.closest("a, button")) location.hash = rowHref(r); },
     }, cols.map((c, i) => (i === 0
       ? h("th", { scope: "row", class: "scr-first" },
         r.no_quotes && !r.isin  // ПИФ без биржевых торгов и без ISIN: страницы нет
           ? h("span", { class: "scr-ticker", title: "Фонд не торгуется на бирже: данные из витрины ПИФ Банка России" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid))
           : r.no_quotes  // ПИФ без биржевых торгов: карточка по ISIN (витрина ЦБ, сайт УК, структура)
           ? h("a", { href: symbolHref(r.isin), class: "scr-ticker", title: "Карточка фонда: данные ЦБ и сайта УК" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid))
-          : h("a", { href: symbolHref(r.secid), class: "scr-ticker" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid)))
+          : st.kind === "stocks" && r.issuer  // ссылка «Эмитент →» видна при наведении и фокусе; клик по строке — страница бумаги
+          ? h("span", { class: "scr-first-in" },
+            h("a", { href: symbolHref(r.secid), class: "scr-ticker" }, assetBadge(r.secid, 24, "share"), h("span", {}, r[c.key] ?? r.secid)),
+            h("a", { href: issuerHref(r.issuer), class: "scr-iss-link", "aria-label": `Эмитент ${r.name || r.secid}: отчётность МСФО` }, "Эмитент →"))
+          : h("a", { href: rowHref(r), class: "scr-ticker" }, assetBadge(r.secid, 24, BADGE_KIND[st.kind]), h("span", {}, r[c.key] ?? r.secid)))
       : h("td", { class: [c.type !== "text" ? "num" : "", c.type === "pct" && /cagr|ret|yield|ytd/.test(c.key) ? signClass(r[c.key]) : ""].filter(Boolean).join(" ") || null },
         c.key === "special" && r.special
           ? h("span", { class: "badge badge-rose", title: "Пометка по раскрытию УК и новостям о заблокированных фондах" }, r.special)

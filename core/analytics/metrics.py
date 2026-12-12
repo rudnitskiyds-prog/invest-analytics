@@ -884,3 +884,87 @@ def rolling_metric(prices: pd.Series, window: int, kind: str = "sharpe",
                for w in (df.iloc[i - window:i] for i in range(window, len(df) + 1))]
         return pd.Series(out, df.index[window - 1:], dtype=float)
     raise ValueError(kind)
+
+
+# ---------------------------------------------------------------- показатели эмитентов (отчётность МСФО)
+ISSUER_FLOW_FIELDS = ("revenue", "operating_profit", "net_income_total", "net_income_parent",
+                      "net_income_parent_continuing", "lease_payments", "cfo", "capex", "depreciation",
+                      "dividends_paid")
+PROFIT_TAX_RATE = 0.25  # ставка налога на прибыль в РФ с 2025 г. (ст. 284 НК РФ)
+
+
+def _num(x) -> Optional[float]:
+    return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else None
+
+
+def _add(*xs) -> Optional[float]:
+    return None if any(x is None for x in xs) else float(sum(xs))
+
+
+def _div(a, b) -> Optional[float]:
+    """a / b; нет входа или знаменатель ≤ 0 → None (все знаменатели показателей эмитента по смыслу положительны)."""
+    return None if a is None or b is None or b <= 0 else a / b
+
+
+EQUITY_MIN_SHARE = 0.05   # ниже этой доли капитала акционеров в активах ROE и P/B → None
+
+
+def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None) -> dict:
+    """Мультипликаторы и рентабельность эмитента по одному периоду МСФО (web/CONTRACT.md, «Эмитенты»).
+
+    v — values периода с потоками за 12 мес. (год или LTM): млн руб., eps — руб., shares_mln — млн шт.;
+    price — руб. за акцию или None (тогда рыночные показатели — None). Определения — стандартные
+    (Damodaran, «Investment Valuation», гл. 17–20; CFA Institute, «Equity Asset Valuation»), методика владельца:
+      eps = net_income_parent_continuing / shares_mln (прибыль акционеров от продолжающейся деятельности);
+      market_cap = price × shares_mln (при pref = {shares_mln, price}: price × (shares_mln − pref) + цена префа × pref); pe = price / eps; pb = market_cap / (equity_parent − intangibles); ps = market_cap / revenue;
+      net_debt = debt − cash (аренда не включается); ev = market_cap + net_debt + (equity_total − equity_parent);
+      ebitda = operating_profit + depreciation − lease_payments (без эффекта МСФО 16, согласовано с долгом без аренды);
+      ev_ebitda = ev / ebitda; nd_ebitda = net_debt / ebitda;
+      fcf = cfo − capex − lease_payments; fcf_yield = fcf / market_cap; payback_years = market_cap / fcf;
+      roe = net_income_parent_continuing / equity_parent (ROE и P/B → None, если equity_parent < 5 % активов); roa = net_income_total / total_assets;
+      roic = operating_profit × (1 − 0,25) / (equity_total + debt);
+      ebitda_margin, operating_margin, net_margin (net_income_total) — к выручке;
+      debt_equity = debt / equity_total; payout = dividends_paid / net_income_parent_continuing.
+    Нет входа → None; знаменатель ≤ 0 (прибыль, капитал, EBITDA, FCF, выручка…) → None. Доли — в долях."""
+    vals = {k: _num(x) for k, x in (v or {}).items()}
+    g = vals.get
+    p = _num(price)
+    ni_c, sh, rev, op = g("net_income_parent_continuing"), g("shares_mln"), g("revenue"), g("operating_profit")
+    eq_p, eq_t, debt, cash = g("equity_parent"), g("equity_total"), g("debt"), g("cash")
+    eq_tang = None if eq_p is None else eq_p - (g("intangibles") or 0.0)   # материальный капитал: без НМА и гудвилла
+    lp = g("lease_payments")
+    # капитал акционеров < 5 % активов: ROE и P/B не информативны (МТС: ROE > 2000 %) — не показываем
+    eq_b = None if eq_p is None or (g("total_assets") is not None and eq_p < EQUITY_MIN_SHARE * g("total_assets")) else eq_p
+    eps = _div(ni_c, sh)
+    mcap = None if p is None or sh is None else p * sh
+    # привилегированные — по своей цене: MCap = P_обыкн × (акции − преф) + P_преф × преф
+    ps_, pp = _num((pref or {}).get("shares_mln")), _num((pref or {}).get("price"))
+    if mcap is not None and ps_ and pp is not None and ps_ < sh:
+        mcap = p * (sh - ps_) + pp * ps_
+    net_debt = None if debt is None or cash is None else debt - cash
+    ev = _add(mcap, net_debt, None if eq_t is None or eq_p is None else eq_t - eq_p)
+    ebitda = None if op is None or g("depreciation") is None or lp is None else op + g("depreciation") - lp
+    fcf = None if g("cfo") is None or g("capex") is None or lp is None else g("cfo") - g("capex") - lp
+    return {
+        "eps": eps, "market_cap": mcap, "pe": _div(p, eps), "payback_years": _div(mcap, fcf),
+        "pb": _div(mcap, None if eq_b is None or eq_tang is None else eq_tang), "ps": _div(mcap, rev),
+        "net_debt": net_debt, "ev": ev, "ebitda": ebitda,
+        "ev_ebitda": _div(ev, ebitda), "nd_ebitda": _div(net_debt, ebitda),
+        "fcf": fcf, "fcf_yield": _div(fcf, mcap),
+        "roe": _div(ni_c, eq_b), "roa": _div(g("net_income_total"), g("total_assets")),
+        "roic": _div(None if op is None else op * (1 - PROFIT_TAX_RATE), _add(eq_t, debt)),
+        "ebitda_margin": _div(ebitda, rev), "operating_margin": _div(op, rev),
+        "net_margin": _div(g("net_income_total"), rev),
+        "debt_equity": _div(debt, eq_t), "payout": _div(g("dividends_paid"), ni_c),
+    }
+
+
+def ltm(fy: dict, cur: dict, prev: dict) -> dict:
+    """Показатели за последние 12 мес. (LTM, last twelve months): потоки = год + текущий период − тот же период
+    прошлого года (None, если любого нет); баланс и shares_mln — из текущего периода; eps_basic — None."""
+    out = dict(cur or {})
+    for k in ISSUER_FLOW_FIELDS:
+        out[k] = _add(_num((fy or {}).get(k)), _num((cur or {}).get(k)),
+                      None if _num((prev or {}).get(k)) is None else -_num(prev[k]))
+    out["eps_basic"] = None
+    return out

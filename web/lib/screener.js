@@ -4,14 +4,10 @@
  * Проценты — доли (0.12 = 12 %): поля T-Invest и RusETFs, которые приходят в процентах, делятся на 100.
  */
 import { getCached, DEFAULT_DATA_BASE } from './data.js';
+import { currentMetrics } from './issuers.js';
 
-// Русские названия секторов T-Invest (как SECTOR_LABELS в core/data/public_data.py); неизвестные — как есть
-export const SECTOR_LABELS = {
-  financial: 'Финансы', energy: 'Энергетика', materials: 'Сырьё', industrials: 'Промышленность',
-  utilities: 'Электроэнергетика', telecom: 'Телеком', it: 'ИТ', consumer: 'Потребительский',
-  health_care: 'Здравоохранение', real_estate: 'Недвижимость', other: 'Другое', ecomaterials: 'Экоматериалы',
-  green_energy: 'Зелёная энергетика', green_buildings: 'Зелёное строительство', electrocars: 'Электромобили',
-};
+import { SECTOR_LABELS } from './sector-labels.js';
+export { SECTOR_LABELS };
 export const BOND_TYPES = { TQOB: 'ОФЗ', TQCB: 'Корпоративная' };
 
 const RISK = [
@@ -34,7 +30,9 @@ export const COLUMNS = {
     ...RISK,
     { key: 'pe', label: 'P/E', type: 'num', group: 'Мультипликаторы' },
     { key: 'pb', label: 'P/B', type: 'num', group: 'Мультипликаторы' },
+    { key: 'ps', label: 'P/S', type: 'num', group: 'Мультипликаторы' },
     { key: 'ev_ebitda', label: 'EV/EBITDA', type: 'num', group: 'Мультипликаторы' },
+    { key: 'nd_ebitda', label: 'Чистый долг / EBITDA', type: 'num', group: 'Мультипликаторы' },
     { key: 'roe', label: 'ROE', type: 'pct', group: 'Мультипликаторы' },
     { key: 'dividend_yield', label: 'Див. доходность (12 мес.)', type: 'pct', group: 'Мультипликаторы' },
   ],
@@ -108,22 +106,26 @@ function statsOf(stats, cls) {
   return m;
 }
 
-function stocks(stats, shares, fund) {
+function stocks(stats, shares, fund, iss) {
   const st = statsOf(stats, 'share');
   const ti = byTicker(shares);
   const fd = fund && fund.data && typeof fund.data === 'object' ? fund.data : {};
+  // мультипликаторы — наш расчёт по МСФО (issuers.json); нет отчётности — пусто, T-Invest не подставляем
+  const issBy = new Map();
+  for (const it of Object.values((iss && iss.issuers) || {})) for (const t of it.tickers || []) issBy.set(up(t), it);
   // все акции T-Invest и все акции из рейтинга: бумага без 36 мес. истории остаётся с пустыми коэффициентами
   const ids = [...new Set([...st.keys(), ...ti.keys()])];
   return ids.map((secid) => {
     const t = ti.get(secid);
     const f = fd[secid] || {};
+    const it = issBy.get(secid);
+    const m = (it && currentMetrics(it)?.metrics) || {};
     return {
       secid, name: (t && t.name) || (st.get(secid) || {}).name || secid, ...logo(t),
       sector: t && t.sector ? SECTOR_LABELS[t.sector] || t.sector : null,
       ...risk(st.get(secid)),
-      pe: num(f.pe), pb: num(f.pb), ev_ebitda: num(f.ev_ebitda),
-      // при отрицательном капитале ROE не имеет смысла
-      roe: num(f.pb) < 0 ? null : pct(f.roe), dividend_yield: pct(f.dividend_yield_ttm),
+      pe: m.pe ?? null, pb: m.pb ?? null, ps: m.ps ?? null, ev_ebitda: m.ev_ebitda ?? null, nd_ebitda: m.nd_ebitda ?? null,
+      roe: m.roe ?? null, dividend_yield: pct(f.dividend_yield_ttm), issuer: it ? it.ticker : null,
     };
   });
 }
@@ -275,11 +277,11 @@ export async function loadScreener(kind, { base, fetchImpl } = {}) {
     const f = await load(base, 'screener_bonds', fetchImpl);
     return { updated: (f && f.updated) || null, source: 'ISS MOEX', columns, rows: bonds(f) };
   }
-  const names = kind === 'stocks' ? ['symbol_stats', 'tinvest_shares', 'fundamentals']
+  const names = kind === 'stocks' ? ['symbol_stats', 'tinvest_shares', 'fundamentals', 'issuers']
     : ['symbol_stats', 'tinvest_etfs', 'rusetfs_funds', 'fund_tracking', 'fund_benchmarks', 'cbr_funds', 'fund_aum', 'zpif_stats', 'fund_flags', 'uk_nav', 'fund_categories'];
   const [stats, a, b, c, d, e, g, z, fl, un, cat] = await Promise.all(names.map((n) => load(base, n, fetchImpl)));
-  const rows = kind === 'stocks' ? stocks(stats, a, b) : funds(stats, a, b, c, d, e, g, z, fl, un, cat);
-  const source = kind === 'stocks' ? 'ISS MOEX (расчёт FinServ), T-Invest API'
+  const rows = kind === 'stocks' ? stocks(stats, a, b, c) : funds(stats, a, b, c, d, e, g, z, fl, un, cat);
+  const source = kind === 'stocks' ? 'ISS MOEX (расчёт FinServ), T-Invest API (дивиденды, сектор)'
     : 'ISS MOEX (расчёт FinServ), Банк России (витрина ПИФ), сайты управляющих компаний, RusETFs (rusetfs.com), T-Invest API';
   const updated = (stats && stats.updated) || (a && a.updated) || null;
   return { updated, source, columns, rows: sortRows(rows, 'secid', 'asc') };
