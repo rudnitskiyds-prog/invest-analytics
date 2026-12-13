@@ -378,3 +378,13 @@ def test_merge_prefers_ifrs_over_cbr_rsbu():
     cbr = {**_annual(2024, 1000), "report_id": "cbr:1:2024-12-31", "status": "ok"}
     ifrs = {**_annual(2024, 900), "report_id": "ir:abc", "status": "review"}
     assert ci.merge_periods([cbr], [ifrs])[0]["report_id"] == "ir:abc"
+
+
+def test_verified_period_survives_merge_and_shares_check():
+    ver = {**_annual(2024, 1000), "verified": "сверено по PDF", "status": "ok", "issues": []}
+    ver["values"]["shares_mln"] = 1.0
+    new = {**_annual(2024, 900), "status": "ok", "issues": []}
+    assert ci.merge_periods([ver], [new])[0].get("verified")
+    it = {"periods": [ver]}
+    ci.check_shares(it, 1000.0)   # 1 / 1000 вне окна — без verified ушло бы в review или в ×1000
+    assert it["periods"][0]["values"]["shares_mln"] == 1.0 and it["periods"][0]["status"] == "ok"

@@ -332,12 +332,12 @@ def months_of(key: str) -> int:
 
 
 def merge_periods(old: list[dict], new: list[dict]) -> list[dict]:
-    """Периоды эмитента: МСФО важнее РСБУ банков (report_id cbr:), затем проверенный (ok) важнее сомнительного, затем свой отчёт (from == period) важнее сравнительной колонки, затем более новый отчёт.
+    """Периоды эмитента: сверенный вручную по PDF (verified) важнее всего, затем МСФО важнее РСБУ банков (report_id cbr:), затем проверенный (ok) важнее сомнительного, затем свой отчёт (from == period) важнее сравнительной колонки, затем более новый отчёт.
     Затем проверка 3: баланс на 31.12 из сравнительной колонки промежуточного отчёта против годового (активы ±0,5 %)."""
     best: dict[str, dict] = {}
     for p in [*old, *new]:
         q = best.get(p["period"])
-        rank = lambda r: (not str(r.get("report_id")).startswith("cbr:"), r["status"] == "ok", r["from"] == r["period"], str(r["from"]))  # noqa: E731
+        rank = lambda r: (bool(r.get("verified")), not str(r.get("report_id")).startswith("cbr:"), r["status"] == "ok", r["from"] == r["period"], str(r["from"]))  # noqa: E731
         if q is None or rank(p) >= rank(q):
             best[p["period"]] = p
     periods = sorted(best.values(), key=lambda p: (p["end"] or "", p["period"]))
@@ -627,7 +627,7 @@ def check_shares(it: dict, iss_mln: Optional[float]) -> None:
     for p in it["periods"]:
         v = p["values"]
         sh = v.get("shares_mln")
-        if not sh:
+        if not sh or p.get("verified"):   # verified — число акций сверено с PDF вручную; выпуск ISS позже мог измениться (сплит)
             continue
         r = sh / iss_mln
         k = 1e-3 if 500 < r < 2000 else 1e3 if 1 / 2000 < r < 1 / 500 else None
