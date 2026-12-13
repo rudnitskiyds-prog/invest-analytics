@@ -268,8 +268,8 @@
   "name": "Публичное акционерное общество \"Северсталь\"",
   "page": "https://www.severstal.com/",
   "reports": {
-   "2021": "https://www.severstal.com/files/82395/rub/Severstal_Financial_statements_31122021_RUS_RUB.pdf",
-   "2023": "https://severstal.com/upload/iblock/863/2zvp3sjv27920tjkx5jkbd8w7g7izsh6/Severstal-_-Summary-FS_RUS_2023_signed.pdf",
+   "2021": "https://reportcollection.inion.ru/reports/download/?reportId=1149",
+   "2023": "https://investemika.ru/api/v2/download?path=severstal%2F2023.pdf",
    "2024": "https://severstal.com/upload/iblock/87b/p710wa0e5qqd4s0zopbncv8j95071d4l/Severstal_FS_31122024_RUB.pdf",
    "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1910980",
    "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1939507"
@@ -503,7 +503,7 @@
   "page": "https://headhunter.sharepoint.com/",
   "reports": {
    "2021": "https://headhunter.sharepoint.com/sites/Investors/Shared%20Documents/Earning%20Releases/2021/HHR%20-%20Q42021%20Earnings%20Release%20Mar%204,%202022.pdf?ga=1",
-   "2022": "https://headhunter.sharepoint.com/:b:/s/Investors/ESgz5J4YT4hAnDccXMDR_00Bs2mHu5QoSaOaNaYEQ9LYqA?e=Nt3p6X",
+   "2022": "https://investemika.ru/api/v2/download?path=hedhanter%2FHeadHunter%20Group%20PLC%2F2022-annual_report.pdf",
    "2023": "https://headhunter.sharepoint.com/sites/Investors/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FInvestors%2FShared%20Documents%2FEarning%20Releases%2F2024%2FQ42023%20%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7%5F06%2D03%2D2024%5FvF%2Epdf&parent=%2Fsites%2FInvestors%2FShared%20Documents%2FEarning%20Releases%2F2024&p=true&ga=1",
    "2024": "https://investor.hh.ru/upload/iblock/40a/ajouq6f64jszrz8mzuc413ryvth12phq/HEAD%204q2024%20release%20050324.pdf",
    "2025": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1916887",
@@ -579,7 +579,7 @@
   "name": "Публичное акционерное общество \"КАМАЗ\"",
   "page": "https://kamaz.ru/",
   "reports": {
-   "2021": "https://kamaz.ru/upload/iblock/780/78061532b22832c359e8b04bb61e6ae1.pdf",
+   "2021": "https://reportcollection.inion.ru/reports/download/?reportId=2881",
    "2023": "https://kamaz.ru/bitrix/redirect.php?event1=download&event2=%2Fupload%2Fiblock%2Ffba%2Ffba293175c4aa7a49544c8c759895416.pdf&event3=&goto=%2Fupload%2Fiblock%2Ffba%2Ffba293175c4aa7a49544c8c759895416.pdf",
    "2024": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1891320",
    "2024-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852248",
@@ -648,7 +648,7 @@
   "name": "Международная компания публичное акционерное общество \"Лента\"",
   "page": "https://lenta.com/",
   "reports": {
-   "2021": "https://lenta.com/globalassets/docs/investors/2022/28-04-2022.pdf",
+   "2021": "https://reportcollection.inion.ru/reports/download/?reportId=1710",
    "2022": "https://cms.lenta.app4.3ebra.net/_/assets/3zkp946db2ec4cww",
    "2023": "https://cms.lenta.app4.3ebra.net/uploads/_/originals/54241dc1-a914-4042-aeb6-4d40514b77bc.pdf",
    "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1870591",
