@@ -137,6 +137,8 @@ function header(iss) {
 
 function sourceNote(iss, data) {
   const s = reportSource(iss);
+  const rsbu = (iss.periods || []).filter((p) => String(p.report_id).startsWith("cbr:")).map((p) => p.period);
+  if (!iss.basis && rsbu.length) s.basis += `; периоды ${rsbu.join(", ")} — РСБУ (формы 101 и 102 Банка России), отчётности МСФО за них нет`;
   return h("p", { class: "scr-meta muted" }, `Отчётность на ${fmtDate(data.updated)} · источник: `,
     s.url ? h("a", { href: s.url, target: "_blank", rel: "noopener" }, s.label) : s.label,
     `, ${s.basis}; расчёт FinServ`);

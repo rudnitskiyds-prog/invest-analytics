@@ -372,3 +372,9 @@ def test_merge_prefers_ok_over_own_review():
     own = {"period": "2024", "from": "2024", "status": "review", "end": "2024-12-31", "months": 12, "values": {}, "issues": ["x"]}
     cmp_ = {"period": "2024", "from": "2025", "status": "ok", "end": "2024-12-31", "months": 12, "values": {}, "issues": []}
     assert ci.merge_periods([own], [cmp_])[0]["status"] == "ok"
+
+
+def test_merge_prefers_ifrs_over_cbr_rsbu():
+    cbr = {**_annual(2024, 1000), "report_id": "cbr:1:2024-12-31", "status": "ok"}
+    ifrs = {**_annual(2024, 900), "report_id": "ir:abc", "status": "review"}
+    assert ci.merge_periods([cbr], [ifrs])[0]["report_id"] == "ir:abc"

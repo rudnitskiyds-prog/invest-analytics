@@ -54,3 +54,26 @@ def test_save_one_touches_only_own_key(monkeypatch, tmp_path):
     monkeypatch.setattr(m.ci, "OUT", f)
     m.save_one("1", {"ticker": "A"})
     assert list(__import__("json").loads(f.read_text(encoding="utf-8"))["issuers"]) == ["1", "2"]
+
+
+def test_download_error_does_not_abort_issuer(monkeypatch, tmp_path):
+    import requests
+    from scripts import collect_ir_reports as ir
+    calls = []
+
+    def fake(url, dest):
+        calls.append(url)
+        if len(calls) == 1:
+            raise requests.ConnectionError("reset")
+        return None
+    monkeypatch.setattr(ir, "download", fake)
+    monkeypatch.setattr(ir, "PAUSE_S", 0)
+    src = {"1": {"ticker": "TST", "name": "T", "page": "https://x/", "reports": {"2021": "https://x/a", "2022": "https://x/b"}}}
+    ir.collect_ir({}, {}, True, False, __import__("time").time(), tmp_path, src, {})
+    assert len(calls) == 2
+
+
+def test_unpack_other_without_tool_returns_empty(monkeypatch):
+    monkeypatch.setattr(m.shutil, "which", lambda n: None)
+    monkeypatch.setattr(m.os.path, "exists", lambda p: False)
+    assert m.unpack_other(b"Rar!x") == b""

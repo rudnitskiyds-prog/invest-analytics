@@ -5,6 +5,9 @@ import hashlib
 import io
 import json
 import os
+import shutil
+import subprocess
+import tempfile
 import time
 import zipfile
 from pathlib import Path
@@ -16,11 +19,32 @@ from scripts import collect_issuers as ci
 
 SOURCES = Path(__file__).resolve().parent / "ir_sources.json"
 HEADERS = {"User-Agent": "FinServ-collector/1.0 (student project, github.com/rudnitskiyds-prog/invest-analytics)"}
+_calls = [0]
 PAUSE_S = 2.0   # между скачиваниями (источники — разные сайты, но по одному за раз)
 
 
 def report_id(url: str) -> str:
     return "ir:" + hashlib.sha1(url.encode()).hexdigest()[:12]
+
+
+def unpack_other(body: bytes) -> bytes:
+    """RAR/7z (e-disclosure так тоже отдаёт файлы): внешняя утилита 7z или bsdtar. shortcut: без утилиты — пусто (отчёт пропускается), поставить 7-Zip."""
+    tool = next((t for t in (shutil.which("7z"), shutil.which("7zz"), shutil.which("bsdtar"),
+                             r"C:\Windows\System32\tar.exe") if t and os.path.exists(t)), None)
+    if not tool:
+        return b""
+    with tempfile.TemporaryDirectory() as d:
+        src = Path(d) / "a.bin"
+        src.write_bytes(body)
+        out = Path(d) / "out"
+        out.mkdir()
+        cmd = [tool, "x", f"-o{out}", "-y", str(src)] if "7z" in Path(tool).name else [tool, "-xf", str(src), "-C", str(out)]
+        try:
+            subprocess.run(cmd, capture_output=True, timeout=300, check=True)
+        except (subprocess.SubprocessError, OSError):
+            return b""
+        pdfs = [f for f in out.rglob("*") if f.is_file() and f.suffix.lower() == ".pdf" and f.stat().st_size <= ci.MAX_UNZIPPED]
+        return max(pdfs, key=lambda f: f.stat().st_size).read_bytes() if pdfs else b""
 
 
 def download(url: str, dest: Path) -> Optional[Path]:
@@ -37,6 +61,8 @@ def download(url: str, dest: Path) -> Optional[Path]:
             body = z.read(max(pdfs, key=lambda i: i.file_size)) if pdfs else b""
         except (zipfile.BadZipFile, ValueError):
             body = b""
+    elif r.status_code == 200 and body[:4] in (b"Rar!", b"7z\xbc\xaf"):
+        body = unpack_other(body)
     if r.status_code != 200 or not body.startswith(b"%PDF"):
         return None
     dest.write_bytes(body)
@@ -75,16 +101,27 @@ def collect_ir(issuers: dict, previous: dict, has_key: bool, force: bool, starte
                 rid = report_id(url)
                 if not has_key or (rid in done and not force):
                     continue
-                if time.time() - started > ci.BUDGET_S:
+                if time.time() - started > ci.BUDGET_S or _calls[0] >= int(os.environ.get("IR_MAX_REPORTS", "1000000")):
                     print(f"{s['ticker']}: бюджет времени исчерпан, {key} — в следующий раз")
                     continue
-                time.sleep(PAUSE_S)
-                pdf = download(url, tmp / f"{rid[3:]}.pdf")
+                local = Path(os.environ.get("IR_LOCAL_DIR", "")) / f"{rid[3:]}.pdf" if os.environ.get("IR_LOCAL_DIR") else None
+                if local and local.is_file():   # файл скачан вручную/браузером (сайт режет скрипты по TLS): не удаляем
+                    pdf, how_local = local, True
+                else:
+                    time.sleep(PAUSE_S)
+                    how_local = False
+                try:
+                    pdf = pdf if how_local else download(url, tmp / f"{rid[3:]}.pdf")
+                except requests.RequestException as e:   # сбой одного файла не прерывает остальные отчёты эмитента
+                    print(f"{s['ticker']} {key}: сеть — {type(e).__name__} ({url})")
+                    continue
                 if pdf is None:
                     print(f"{s['ticker']} {key}: не PDF / не скачался ({url})")
                     continue
+                _calls[0] += 1   # платный вызов модели; потолок расходов — IR_MAX_REPORTS
                 x, how = ci.extract(pdf)
-                pdf.unlink(missing_ok=True)
+                if not how_local:
+                    pdf.unlink(missing_ok=True)
                 if not x:
                     print(f"{s['ticker']} {key}: модель не вернула данные (страницы: {how})")
                     continue
@@ -95,6 +132,8 @@ def collect_ir(issuers: dict, previous: dict, has_key: bool, force: bool, starte
                 print(f"{s['ticker']} {key}: " + ", ".join(f"{p['period']} {p['status']}" for p in ps)
                       + "".join(f"\n    {i}" for p in ps for i in p["issues"]))
             it["periods"] = ci.merge_periods([p for p in it["periods"] if p.get("report_id") not in drop], new)
+            if any(not str(p["report_id"]).startswith("cbr:") for p in it["periods"]):
+                it.pop("basis", None)   # есть МСФО: корень — МСФО, РСБУ-периоды ЦБ остаются только там, где МСФО нет
             if it["periods"]:
                 issuers[inn] = it
                 if save:
