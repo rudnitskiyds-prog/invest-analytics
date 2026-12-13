@@ -118,7 +118,7 @@ export const ISSUER_COLUMNS = [
   { key: 'lease', label: 'Аренда, млн руб.', type: 'num', group: G.debt },
   { key: 'revenue', label: 'Выручка, млн руб.', type: 'num', group: G.rep },
   { key: 'ebitda', label: 'EBITDA, млн руб.', type: 'num', group: G.rep },
-  { key: 'net_income_parent_continuing', label: 'Прибыль акционеров, млн руб.', type: 'num', group: G.rep },
+  { key: 'net_income_parent_continuing', label: 'Чистая прибыль акционеров, млн руб.', type: 'num', group: G.rep },
 ];
 
 function row(it, sharesInfo, label, metrics, values) {

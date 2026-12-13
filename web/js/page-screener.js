@@ -159,8 +159,7 @@ function periodPicker(data) {
         setQuery({ p: e.target.value, page: null });
         render("issuers");
       },
-    }, h("option", { value: "", selected: !cur }, "Текущие"),
-    (data.periods || []).map((p) => h("option", { value: p.key, selected: p.key === cur }, p.label))));
+    }, (data.periods || []).map((p) => h("option", { value: p.key ?? "", selected: (p.key ?? "") === cur }, p.label))));
 }
 
 async function render(kind) {
@@ -417,7 +416,10 @@ function openColFilter(c, btn) {
   let body;
   let read;
   if (!num) {
-    const values = [...new Set(all.filter((v) => !blank(v)).map(String))].sort((a, b) => a.localeCompare(b, "ru"));
+    // Период — от свежего к старому (порядок списка периодов уже по убыванию даты), остальное по алфавиту.
+    const ord = new Map((st.data.periods || []).map((p, i) => [p.label, i]));
+    const rank = (v) => (c.key === "period_label" && ord.has(v) ? ord.get(v) : 1e9);
+    const values = [...new Set(all.filter((v) => !blank(v)).map(String))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "ru"));
     const checked = new Set(cur?.vals ? [...cur.vals] : values);
     let blanks = cur ? cur.blanks : true;
     const list = h("div", { class: "cf-list" });

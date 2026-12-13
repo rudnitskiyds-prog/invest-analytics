@@ -13,7 +13,7 @@ import { colHint, skeleton } from "./page-screener.js";
 
 /** [ключ, подпись, вид: bn — млн → млрд ₽ | x — кратное | pct — доля | yr — лет]. */
 const ABS = [
-  ["revenue", "Выручка", "bn"], ["ebitda", "EBITDA", "bn"], ["net_income_parent_continuing", "Прибыль акционеров (продолж. деят.)", "bn"],
+  ["revenue", "Выручка", "bn"], ["ebitda", "EBITDA", "bn"], ["net_income_parent_continuing", "Чистая прибыль акционеров (продолж.)", "bn"],
   ["total_assets", "Активы", "bn"], ["equity_total", "Капитал", "bn"], ["debt", "Долг (без аренды)", "bn"],
   ["lease", "Аренда (обязательства)", "bn"], ["cash", "Денежные средства", "bn"], ["net_debt", "Чистый долг", "bn"], ["fcf", "Свободный денежный поток", "bn"],
 ];
