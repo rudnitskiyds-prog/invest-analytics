@@ -154,3 +154,28 @@ details.card > summary { cursor: pointer; }
 /* фильтр по датам: «от» и «до» на отдельных строках */
 .cf-range.cf-dates { grid-template-columns: auto 1fr; }
 .cf-dates input { min-width: 0; width: 100%; }
+
+/* Эмитенты (page-issuer.js) и ссылка «Эмитент →» в скринере акций */
+.scr-table .scr-first > .scr-first-in { display: flex; align-items: center; gap: 8px; }
+.scr-iss-link { font-size: 12px; font-weight: 600; color: var(--brand-strong); white-space: nowrap; opacity: 0; }
+.row-link:hover .scr-iss-link, .row-link:focus-within .scr-iss-link, .scr-iss-link:focus-visible { opacity: 1; }
+@media (hover: none) { .scr-iss-link { opacity: 1; } }
+.iss-meta a { color: var(--brand-strong); }
+.iss-vs { margin: 12px 0 16px; }
+.iss-vs .hint { margin: 0; }
+.iss-vs-reset { display: flex; align-items: flex-end; }
+.iss-metric { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.iss-metric select { min-height: 36px; padding: 6px 10px; border: 1px solid var(--input-border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: inherit; }
+.iss-cur { max-width: 560px; }
+.iss-cur tbody th, .iss-tbl tbody th { text-align: left; font-weight: 500; white-space: nowrap; }
+.iss-tbl tbody th[scope="row"] { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 var(--border); }
+.iss-tbl thead th:first-child { position: sticky; left: 0; }
+.iss-tbl .iss-group th { background: var(--surface-2); color: var(--deep); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+.iss-tbl .iss-review { color: var(--text-muted); background: var(--gray-1); font-style: italic; }
+.iss-tbl thead th.iss-review { cursor: help; }
+.iss-flag { color: var(--sand-strong); }
+#issuer-root > .card { margin-top: 16px; }
+@media (max-width: 760px) {
+  .iss-tbl tbody th { white-space: normal; min-width: 132px; }
+  .iss-metric { display: grid; width: 100%; }
+}

@@ -90,10 +90,15 @@ const SHARES = { data: [
   { ticker: 'NEWC', name: 'Новая', sector: 'unknown_sector' },
 ] };
 const FUND = { data: { SBER: { pe: '4.5', pb: 1, ev_ebitda: null, roe: 22.5, dividend_yield_ttm: 11 } } };
+// мультипликаторы «Акций» — из issuers.json (currentMetrics): цена 300, 20 млн акций, прибыль 1500 → P/E 4
+const ISSUERS = { issuers: { 7707083893: { inn: '7707083893', name: 'ПАО Сбербанк', ticker: 'SBER', tickers: ['SBER', 'SBERP'],
+  last_price: 300, prices: {}, periods: [{ period: '2025', end: '2025-12-31', months: 12, status: 'ok', values: {
+    net_income_parent_continuing: 1500, shares_mln: 20, equity_parent: 5000, revenue: 3000 } }] } } };
 
 describe('loadScreener', () => {
-  test('stocks: склейка stats + T-Invest + фундаментал, проценты — доли', async () => {
-    const f = fakeFetch({ 'symbol_stats.json': STATS, 'tinvest_shares.json': SHARES, 'fundamentals.json': FUND });
+  test('stocks: склейка stats + T-Invest + эмитенты МСФО, проценты — доли', async () => {
+    const f = fakeFetch({ 'symbol_stats.json': STATS, 'tinvest_shares.json': SHARES, 'fundamentals.json': FUND,
+      'issuers.json': ISSUERS });
     const d = await loadScreener('stocks', { base: '/data', fetchImpl: f });
     assert.equal(d.updated, STATS.updated);
     assert.match(d.source, /FinServ/);
@@ -106,14 +111,21 @@ describe('loadScreener', () => {
     assert.equal(s.logo_color, '#309C0B');
     assert.equal(s.cagr, 0.21);
     assert.equal(s.score, 77);
-    assert.equal(s.pe, 4.5);
-    assert.equal(s.ev_ebitda, null);
-    assert.ok(Math.abs(s.roe - 0.225) < 1e-12);
-    assert.ok(Math.abs(s.dividend_yield - 0.11) < 1e-12);
+    // мультипликаторы — наш расчёт по МСФО, не T-Invest (pe 4.5, roe 22.5 % из fundamentals игнорируются)
+    assert.equal(s.pe, 4);
+    assert.ok(Math.abs(s.pb - 1.2) < 1e-12);
+    assert.equal(s.ps, 2);
+    assert.ok(Math.abs(s.roe - 0.3) < 1e-12);
+    assert.equal(s.ev_ebitda, null, 'нет EBITDA — пусто');
+    assert.equal(s.nd_ebitda, null);
+    assert.equal(s.issuer, 'SBER');
+    assert.ok(Math.abs(s.dividend_yield - 0.11) < 1e-12, 'дивидендная доходность — по-прежнему T-Invest');
     const n = d.rows.find((r) => r.secid === 'NEWC');
     assert.equal(n.sector, 'unknown_sector', 'неизвестный сектор — как есть');
     assert.equal(n.cagr, null);
     assert.equal(n.logo, null);
+    assert.equal(n.issuer, null);
+    assert.equal(n.pe, null);
     assert.ok(f.calls.every((u) => u.startsWith('/data/')), f.calls);
   });
 
@@ -122,7 +134,14 @@ describe('loadScreener', () => {
     assert.deepEqual(ids(d.rows), ['SBER']);
     const s = d.rows[0];
     assert.equal(s.name, 'SBER');
-    for (const k of ['sector', 'pe', 'pb', 'roe', 'dividend_yield', 'logo']) assert.equal(s[k], null, k);
+    for (const k of ['sector', 'pe', 'pb', 'roe', 'dividend_yield', 'logo', 'issuer']) assert.equal(s[k], null, k);
+  });
+
+  test('stocks: нет issuers.json — мультипликаторы null даже при fundamentals T-Invest', async () => {
+    const f = fakeFetch({ 'symbol_stats.json': STATS, 'tinvest_shares.json': SHARES, 'fundamentals.json': FUND });
+    const s = (await loadScreener('stocks', { base: '/data', fetchImpl: f })).rows.find((r) => r.secid === 'SBER');
+    for (const k of ['pe', 'pb', 'ps', 'ev_ebitda', 'nd_ebitda', 'roe', 'issuer']) assert.equal(s[k], null, k);
+    assert.ok(Math.abs(s.dividend_yield - 0.11) < 1e-12);
   });
 
   test('funds: RusETFs обогащает, commission — доля; иначе fixed_commission T-Invest', async () => {

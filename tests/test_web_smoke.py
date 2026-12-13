@@ -512,6 +512,18 @@ def test_params_bar_by_route(demo, hash_, visible):
     demo.check_clean()
 
 
+@pytest.mark.parametrize("hash_, panel, ready", [
+    ("#/screener/issuers", "screener", "#screener-root tbody tr"),
+    ("#/issuer/MTSS", "issuer", "#issuer-root table.iss-tbl"),
+])
+def test_issuers_pages_render(demo, hash_, panel, ready):
+    """Эмитенты (web/CONTRACT.md, «Эмитенты»): скринер и страница эмитента на public/data/issuers.json — без ошибок."""
+    demo.goto("?demo=1", hash_)
+    demo.page.wait_for_selector(ready, timeout=TIMEOUT)
+    assert demo.visible_panel() == [f"panel-{panel}"], hash_
+    demo.check_clean()
+
+
 def test_demo_docs_has_stage1_formulas(demo):
     """Инвариант 2: новые коэффициенты описаны во вкладке «Методика» веб-версии."""
     demo.goto("?demo=1", "#/docs")

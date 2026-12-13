@@ -871,10 +871,8 @@ def test_showcase_with_tinvest_files(pub, tmp_path, monkeypatch):
     cols = list(df.columns)
     assert cols[cols.index("Название") + 1] == "Сектор"
     assert df.loc["AAAA", "Сектор"] == "Финансы" and df.loc["BBBB", "Сектор"] == "Энергетика"
-    # T-Invest — как есть, ROE % -> доля
-    assert df.loc["AAAA", "P/E"] == pytest.approx(4.2) and df.loc["AAAA", "ROE"] == pytest.approx(0.225)
-    assert df.loc["AAAAP", "P/B"] == pytest.approx(0.9)
-    # BBBB нет в T-Invest -> расчёт по CSV: кап. 100 млрд
+    # мультипликаторы T-Invest не подставляются: всё — расчёт по CSV (AAAA: кап. 500 млрд, прибыль 50 → P/E 10)
+    assert df.loc["AAAA", "P/E"] == pytest.approx(10.0) and df.loc["AAAA", "ROE"] == pytest.approx(0.1)
     b = df.loc["BBBB"]
     assert (b["P/E"], b["P/B"], b["P/S"], b["EV/EBITDA"], b["ND/EBITDA"], b["ROE"]) == pytest.approx(
         (10.0, 2.0, 1.0, 5.5, 0.5, 0.2))
@@ -883,12 +881,6 @@ def test_showcase_with_tinvest_files(pub, tmp_path, monkeypatch):
     ecols = list(et.columns)
     assert ecols[ecols.index("Тип") + 1] == "Комиссия, %"
     assert et.loc["FNDA", "Комиссия, %"] == pytest.approx(0.95) and np.isnan(et.loc["FNDX", "Комиссия, %"])
-
-
-def test_tinvest_multiples_missing_columns():
-    out = screener.tinvest_multiples(pd.DataFrame({"pe": [5.0, None]}, index=["A", "B"]))
-    assert list(out.columns) == screener.MULT_COLUMNS
-    assert out.loc["A", "P/E"] == 5.0 and np.isnan(out.loc["B", "P/E"]) and out["ROE"].isna().all()
 
 
 # ======================================================================= после замечаний критика
@@ -1230,37 +1222,11 @@ def test_collector_no_token_no_warning(tmp_path, monkeypatch, capsys):
 
 
 # ----------------------------------------------------------------------- витрина: мультипликаторы и комиссия
-def test_tinvest_multiples_non_positive_to_nan():
-    f = pd.DataFrame({"pe": [-7.5, 0.0, 4.0], "pb": [1.6, -1.0, 0.5], "ps": [0.0, 2.0, 1.0],
-                      "ev_ebitda": [-3.0, 3.0, 2.0], "nd_ebitda": [-0.5, 1.0, 0.0], "roe": [-4.0, 10.0, 0.0]},
-                     index=["NEG", "ZERO", "OK"])
-    out = screener.tinvest_multiples(f)
-    assert np.isnan(out.loc["NEG", "P/E"]) and np.isnan(out.loc["ZERO", "P/E"]) and out.loc["OK", "P/E"] == 4.0
-    assert np.isnan(out.loc["ZERO", "P/B"]) and np.isnan(out.loc["NEG", "P/S"]) and np.isnan(out.loc["NEG", "EV/EBITDA"])
-    # ND/EBITDA и ROE могут быть отрицательными (чистая денежная позиция, убыток)
-    assert out.loc["NEG", "ND/EBITDA"] == -0.5 and out.loc["NEG", "ROE"] == pytest.approx(-0.04)
-
-
-def test_showcase_tinvest_row_without_valid_multiples_falls_back_to_csv(pub, tmp_path, monkeypatch):
+def test_showcase_ignores_tinvest_multiples(pub, tmp_path, monkeypatch):
     _fake_market(monkeypatch, tmp_path)
-    csv = tmp_path / "fundamentals.csv"
-    csv.write_text("secid,period,net_income,revenue,ebitda,equity,net_debt,shares_out,source\n"
-                   "BBBB,2025,10,100,20,50,10,1,test\n"
-                   "AAAA,2025,50,250,100,500,0,1,test\n", encoding="utf-8")
-    monkeypatch.setattr(screener, "FUNDAMENTALS_CSV", csv)
-    pub("fundamentals", {
-        # только P/E ≤ 0, остальное пусто -> валидных мультипликаторов нет -> вся строка из CSV
-        "BBBB": {"pe": -3.0, "pb": None, "ps": None, "ev_ebitda": None, "nd_ebitda": None, "roe": None},
-        # P/E ≤ 0, но P/B есть -> строка T-Invest целиком, P/E = NaN (не из CSV)
-        "AAAA": {"pe": -1.0, "pb": 0.9, "ps": None, "ev_ebitda": None, "nd_ebitda": None, "roe": None},
-    })
-    df = screener.shares_showcase(with_dividends=False).set_index("SECID")
-    b = df.loc["BBBB"]
-    assert (b["P/E"], b["P/B"], b["P/S"], b["EV/EBITDA"], b["ND/EBITDA"], b["ROE"]) == pytest.approx(
-        (10.0, 2.0, 1.0, 5.5, 0.5, 0.2))
-    a = df.loc["AAAA"]
-    assert np.isnan(a["P/E"]) and a["P/B"] == pytest.approx(0.9)
-    assert np.isnan(a["P/S"]) and np.isnan(a["ROE"])          # ячейки CSV не подмешиваются
+    pub("fundamentals", {"AAAA": {"pe": 4.2, "pb": 0.9, "ps": 1.0, "ev_ebitda": 3.3, "nd_ebitda": 1.1, "roe": 22.5}})
+    df = screener.shares_showcase(with_dividends=False)
+    assert df[screener.MULT_COLUMNS].isna().all().all() if set(screener.MULT_COLUMNS) <= set(df) else "P/E" not in df
 
 
 def test_etf_commission_zero_is_nan(pub, tmp_path, monkeypatch):

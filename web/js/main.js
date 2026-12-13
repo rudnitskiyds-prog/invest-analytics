@@ -11,6 +11,7 @@ import * as correlations from "./page-correlations.js";
 import * as deposits from "./page-deposits.js";
 import * as home from "./page-home.js";
 import * as indices from "./page-indices.js";
+import * as issuer from "./page-issuer.js";
 import * as news from "./page-news.js";
 import * as npf from "./page-npf.js";
 import * as myportfolio from "./page-myportfolio.js";
@@ -29,7 +30,7 @@ import * as frontier from "./tab-frontier.js";
 import * as method from "./tab-method.js";
 import * as security from "./tab-security.js";
 
-const PAGES = { home, blog, budget, tools, compare, correlations, backtest, frontier, security, method, symbol, stub, screener, deposits, portfolios, indices, news, npf, myportfolio, rebalance };
+const PAGES = { home, blog, budget, tools, compare, correlations, backtest, frontier, security, method, symbol, stub, screener, issuer, deposits, portfolios, indices, news, npf, myportfolio, rebalance };
 const BENCH_KEYS = ["MCFTR", "IMOEX", "MEBCTR", "RGBITR", "RUONIA", "GOLD_CBR"];
 let ready = false;
 let active = null;     // текущий маршрут
@@ -70,7 +71,7 @@ function show(route) {
     else a.removeAttribute("aria-current");
   }
   $("#tool-nav").hidden = !route.tool;
-  const scr = { stocks: "Акции", funds: "Фонды", bonds: "Облигации" }[route.params?.kind];
+  const scr = route.page === "screener" && screener.KINDS[route.params?.kind];
   if (scr) $("#scr-crumb").textContent = scr;
   // общие параметры: на инструментах — все, на странице бумаги — только безрисковая ставка
   $("#params-bar").hidden = !route.paramsScope;

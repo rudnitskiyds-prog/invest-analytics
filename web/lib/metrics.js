@@ -976,3 +976,58 @@ export function formatMetric(key, v) {
   if (key === 'days_to_recover') return String(Math.trunc(v));
   return Number(v).toFixed(3).replace('.', ',');
 }
+
+// ------------------------------------------------------------------ показатели эмитентов (отчётность МСФО)
+// Порт issuer_metrics / ltm из core/analytics/metrics.py; определения — там же и в web/CONTRACT.md («Эмитенты»).
+export const ISSUER_FLOW_FIELDS = ['revenue', 'operating_profit', 'net_income_total', 'net_income_parent',
+  'net_income_parent_continuing', 'lease_payments', 'cfo', 'capex', 'depreciation', 'dividends_paid'];
+export const EQUITY_MIN_SHARE = 0.05; // ниже этой доли капитала в активах ROE и P/B → null
+export const PROFIT_TAX_RATE = 0.25; // налог на прибыль в РФ с 2025 г.
+
+const fin = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+const addAll = (...xs) => (xs.some((x) => x === null) ? null : xs.reduce((a, b) => a + b, 0));
+const divPos = (a, b) => (a === null || b === null || b <= 0 ? null : a / b);
+
+/**
+ * Мультипликаторы и рентабельность по периоду с потоками за 12 мес. (год или LTM); price — руб. или null.
+ * Знаменатель ≤ 0 или нет входа → null; доли — в долях; деньги — млн руб.
+ */
+export function issuerMetrics(v, price, pref = null) {
+  const g = (k) => fin((v || {})[k]);
+  const p = fin(price);
+  const niC = g('net_income_parent_continuing'), sh = g('shares_mln'), rev = g('revenue'), op = g('operating_profit');
+  const eqTang = g('equity_parent') === null ? null : g('equity_parent') - (g('intangibles') || 0);   // без НМА и гудвилла
+  const eqP = g('equity_parent'), eqT = g('equity_total'), debt = g('debt'), cash = g('cash'), lp = g('lease_payments');
+  // капитал акционеров < 5 % активов: ROE и P/B не информативны — null (как в Python)
+  const eqB = eqP === null || (g('total_assets') !== null && eqP < EQUITY_MIN_SHARE * g('total_assets')) ? null : eqP;
+  const eps = divPos(niC, sh);
+  let mcap = p === null || sh === null ? null : p * sh;
+  // привилегированные — по своей цене: MCap = P_обыкн × (акции − преф) + P_преф × преф
+  const prS = fin(pref && pref.shares_mln), prP = fin(pref && pref.price);
+  if (mcap !== null && prS && prP !== null && prS < sh) mcap = p * (sh - prS) + prP * prS;
+  const netDebt = debt === null || cash === null ? null : debt - cash;
+  const ev = addAll(mcap, netDebt, eqT === null || eqP === null ? null : eqT - eqP);
+  const ebitda = op === null || g('depreciation') === null || lp === null ? null : op + g('depreciation') - lp;
+  const fcf = g('cfo') === null || g('capex') === null || lp === null ? null : g('cfo') - g('capex') - lp;
+  return {
+    eps, market_cap: mcap, pe: divPos(p, eps), payback_years: divPos(mcap, fcf),
+    pb: divPos(mcap, eqB === null ? null : eqTang), ps: divPos(mcap, rev),
+    net_debt: netDebt, ev, ebitda, ev_ebitda: divPos(ev, ebitda), nd_ebitda: divPos(netDebt, ebitda),
+    fcf, fcf_yield: divPos(fcf, mcap),
+    roe: divPos(niC, eqB), roa: divPos(g('net_income_total'), g('total_assets')),
+    roic: divPos(op === null ? null : op * (1 - PROFIT_TAX_RATE), addAll(eqT, debt)),
+    ebitda_margin: divPos(ebitda, rev), operating_margin: divPos(op, rev), net_margin: divPos(g('net_income_total'), rev),
+    debt_equity: divPos(debt, eqT), payout: divPos(g('dividends_paid'), niC),
+  };
+}
+
+/** LTM: потоки = fy + cur − prev (null, если любого нет); баланс и shares_mln — из cur; eps_basic — null. */
+export function ltm(fy, cur, prev) {
+  const out = { ...(cur || {}) };
+  for (const k of ISSUER_FLOW_FIELDS) {
+    const pv = fin((prev || {})[k]);
+    out[k] = addAll(fin((fy || {})[k]), fin((cur || {})[k]), pv === null ? null : -pv);
+  }
+  out.eps_basic = null;
+  return out;
+}

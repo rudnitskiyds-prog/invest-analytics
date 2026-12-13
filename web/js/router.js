@@ -19,7 +19,8 @@ export const ROUTES = [
   { re: /^\/tools\/metrics$/, page: "security", panel: "security", nav: "tools", tool: "metrics", paramsScope: "all", title: "Коэффициенты бумаги" },
   { re: /^\/docs$/, page: "method", panel: "method", nav: "docs", title: "Методика" },
   { re: /^\/symbol\/([^/]+)$/, page: "symbol", panel: "symbol", nav: null, paramsScope: "rf", title: (m) => m[1] },
-  { re: /^\/screener\/(stocks|funds|bonds)$/, page: "screener", panel: "screener", nav: "screener", title: "Скринеры" },
+  { re: /^\/screener\/(stocks|issuers|funds|bonds)$/, page: "screener", panel: "screener", nav: "screener", title: "Скринеры" },
+  { re: /^\/issuer\/([^/]+)$/, page: "issuer", panel: "issuer", nav: "screener", title: (m) => m[1] },
   { re: /^\/my$/, page: "myportfolio", panel: "my", nav: "my", title: "Мой портфель" },
   { re: /^\/my\/rebalance$/, page: "rebalance", panel: "rebalance", nav: "my", title: "Ребалансировки" },
   { re: /^\/screener\/deposits$/, page: "deposits", panel: "deposits", nav: "screener", title: "Вклады" },
@@ -65,7 +66,7 @@ export function match(path) {
     const m = path.match(r.re);
     if (m) {
       const params = {};
-      if (r.page === "symbol") params.ticker = m[1].trim().toUpperCase();
+      if (r.page === "symbol" || r.page === "issuer") params.ticker = m[1].trim().toUpperCase();
       if (r.page === "stub") params.kind = path.slice(1);
       if (r.page === "screener") params.kind = m[1];
       if (r.page === "npf") { params.section = m[1] || null; params.id = m[2] || null; }
@@ -89,6 +90,10 @@ export function href(path, query = null) {
 
 export function symbolHref(ticker) {
   return href(`/symbol/${encodeURIComponent(String(ticker).trim().toUpperCase())}`);
+}
+
+export function issuerHref(ticker, query = null) {
+  return href(`/issuer/${encodeURIComponent(String(ticker).trim().toUpperCase())}`, query);
 }
 
 /** Перейти на маршрут (новая запись истории → сработает hashchange). */

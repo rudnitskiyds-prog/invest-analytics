@@ -63,6 +63,7 @@
           </button>
           <ul class="nav-sub" id="nav-screeners">
             <li><a href="#/screener/stocks">Акции</a></li>
+            <li><a href="#/screener/issuers">Эмитенты</a></li>
             <li><a href="#/screener/funds">Фонды</a></li>
             <li><a href="#/screener/bonds">Облигации</a></li>
             <li><a href="#/screener/deposits">Вклады</a></li>
@@ -314,6 +315,10 @@
 <section class="panel" id="panel-screener" hidden>
   <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/screener/stocks">Скринеры</a> <span aria-hidden="true">›</span> <span id="scr-crumb" aria-current="page">Акции</span></nav>
 <div id="screener-root"></div></section>
+<section class="panel" id="panel-issuer" aria-labelledby="iss-title" hidden>
+  <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/screener/issuers">Эмитенты</a> <span aria-hidden="true">›</span> <span aria-current="page">Эмитент</span></nav>
+  <div id="issuer-root"></div>
+</section>
 <section class="panel" id="panel-my" hidden><div id="my-root"></div></section>
 <section class="panel" id="panel-budget" aria-labelledby="budget-title" hidden><div id="budget-root"></div></section>
 <section class="panel" id="panel-rebalance" hidden><div id="rebalance-root"></div></section>
@@ -714,6 +719,53 @@
       и максимального Шарпа совпадают с серверной версией с точностью до 0,1&nbsp;п.&nbsp;п.</p>
   </div>
 
+  <h3 class="section-title" id="method-issuers">Показатели эмитентов</h3>
+  <div class="card prose">
+    <p><b>Источник.</b> Консолидированная отчётность по МСФО, которую компании сдают в
+      <a href="https://bo.nalog.gov.ru/" target="_blank" rel="noopener">ГИР БО ФНС</a> (открытые данные). Сборщик скачивает
+      PDF отчёта, находит четыре основные формы (баланс, отчёт о прибылях и убытках, движение денег, капитал), извлекает
+      строки за текущий и сравнительный период и приводит суммы к миллионам рублей. Отчёты в USD, EUR и юанях пересчитываются в рубли по курсу Банка России: баланс — на дату баланса, прибыль и потоки — по среднему курсу за период. Мультипликаторы во вкладке «Акции»
+      и на странице эмитента считает FinServ по этой отчётности; если отчётности нет — ячейка пустая.
+      Банки в ГИР БО отчётность не сдают: для них берутся формы 101 (оборотная ведомость) и 102 (отчёт о финансовых
+      результатах) <a href="https://www.cbr.ru/" target="_blank" rel="noopener">Банка России</a> по РСБУ; капитал и
+      прибыль выводятся из счетов плана счетов, EV/EBITDA, долг и FCF для банков не считаются. Эмитенты, которых нет
+      в ГИР БО, добавлены по МСФО с официальных сайтов компаний; основание отчётности указано на странице эмитента.</p>
+    <p><b>Проверки отчёта.</b> Период попадает в расчёты, только если: активы равны обязательствам плюс капитал (±0,1&nbsp;%);
+      прибыль акционеров на акцию совпадает с отчётной базовой прибылью на акцию (±5&nbsp;%); баланс на 31&nbsp;декабря из
+      полугодового отчёта совпадает с годовым (активы ±0,5&nbsp;%); отчёт в рублях. Не прошедший проверку период
+      показан серым с пометкой «на проверке» и причиной.</p>
+    <p><b>LTM — последние 12 месяцев.</b> Чтобы не ждать годового отчёта, потоки (выручка, прибыль, денежные потоки)
+      считаются как «прошлый год + текущий промежуточный период − тот же период прошлого года», например
+      «2025 + 1 пол. 2026 − 1 пол. 2025». Балансовые показатели и число акций — на конец последнего периода.
+      LTM строится, только если все три отчёта прошли проверки.</p>
+    <p><b>Продолжающаяся деятельность.</b> В P/E, ROE и долю дивидендов берётся прибыль акционеров компании
+      от продолжающейся деятельности: разовый результат от продажи или закрытия бизнеса не повторится в будущем
+      и исказил бы мультипликатор.</p>
+    <p><b>Аренда (МСФО&nbsp;16).</b> С 2019 года арендованные магазины, офисы, вышки и самолёты показываются в балансе
+      как актив и обязательство, а арендные платежи «переезжают» из операционных расходов в амортизацию и проценты —
+      EBITDA при этом искусственно растёт. Мы считаем долг <b>без аренды</b>: арендованный актив можно вернуть арендодателю,
+      это не то же самое, что кредит. Чтобы показатели были согласованы, из EBITDA и свободного денежного потока
+      арендные платежи вычитаются. Обязательства по аренде показаны отдельной строкой.</p>
+  </div>
+  <div class="formula-list" id="formula-list-issuers">
+    <div class="formula"><div class="f-name">Прибыль на акцию и капитализация<small>Число акций — средневзвешенное число акций в обращении из отчёта; привилегированные акции (число выпущенных — по данным Мосбиржи) входят в капитализацию по своей цене, P/E — по цене обыкновенной акции; цена — закрытие на Мосбирже на конец периода или последняя</small></div>
+      <math display="block"><mi>EPS</mi><mo>=</mo><mfrac><mtext>прибыль акционеров (продолж. деят.)</mtext><mtext>акций в обращении</mtext></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>MCap</mi><mo>=</mo><msub><mi>P</mi><mtext>обыкн</mtext></msub><mo>·</mo><mo>(</mo><mtext>акций</mtext><mo>−</mo><mtext>преф</mtext><mo>)</mo><mo>+</mo><msub><mi>P</mi><mtext>преф</mtext></msub><mo>·</mo><mtext>преф</mtext></math></div>
+    <div class="formula"><div class="f-name">P/E, P/B, P/S<small>При убытке или отрицательном капитале P/E и P/B не считаются. Из капитала для P/B вычитаются нематериальные активы и гудвилл: оценка по материальным активам; нет данных о них в отчёте — капитал берётся целиком</small></div>
+      <math display="block"><mi>P/E</mi><mo>=</mo><mfrac><mi>P</mi><mi>EPS</mi></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>P/B</mi><mo>=</mo><mfrac><mi>MCap</mi><mtext>капитал акционеров − НМА − гудвилл</mtext></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>P/S</mi><mo>=</mo><mfrac><mi>MCap</mi><mtext>выручка</mtext></mfrac></math></div>
+    <div class="formula"><div class="f-name">Чистый долг и стоимость бизнеса<small>Долг — кредиты, займы и облигации без аренды; доля меньшинства — капитал, не принадлежащий акционерам компании</small></div>
+      <math display="block"><mi>ND</mi><mo>=</mo><mtext>долг</mtext><mo>−</mo><mtext>деньги</mtext><mo>,</mo><mspace width="1em"></mspace><mi>EV</mi><mo>=</mo><mi>MCap</mi><mo>+</mo><mi>ND</mi><mo>+</mo><mtext>доля меньшинства</mtext></math></div>
+    <div class="formula"><div class="f-name">EBITDA, EV/EBITDA, ND/EBITDA<small>Амортизация — вся (основные средства, нематериальные активы, права пользования); при EBITDA ≤ 0 кратные не считаются</small></div>
+      <math display="block"><mi>EBITDA</mi><mo>=</mo><mtext>опер. прибыль</mtext><mo>+</mo><mtext>амортизация</mtext><mo>−</mo><mtext>арендные платежи</mtext></math>
+      <math display="block"><mfrac><mi>EV</mi><mi>EBITDA</mi></mfrac><mo>,</mo><mspace width="1em"></mspace><mfrac><mi>ND</mi><mi>EBITDA</mi></mfrac></math></div>
+    <div class="formula"><div class="f-name">Свободный денежный поток, доходность FCF, окупаемость<small>Окупаемость при FCF ≤ 0 не считается</small></div>
+      <math display="block"><mi>FCF</mi><mo>=</mo><mtext>опер. поток</mtext><mo>−</mo><mtext>капвложения</mtext><mo>−</mo><mtext>арендные платежи</mtext><mo>,</mo><mspace width="1em"></mspace><mfrac><mi>FCF</mi><mi>MCap</mi></mfrac><mo>,</mo><mspace width="1em"></mspace><mtext>окупаемость</mtext><mo>=</mo><mfrac><mi>MCap</mi><mi>FCF</mi></mfrac></math></div>
+    <div class="formula"><div class="f-name">Рентабельность<small>ROIC — после налога на прибыль 25 % (ставка с 2025 года). Если капитал акционеров меньше 5 % активов или отрицательный, ROE и P/B не показываются: при почти нулевом капитале они дают тысячи процентов и ничего не говорят о бизнесе</small></div>
+      <math display="block"><mi>ROE</mi><mo>=</mo><mfrac><mtext>прибыль акционеров (продолж. деят.)</mtext><mtext>капитал акционеров</mtext></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>ROA</mi><mo>=</mo><mfrac><mtext>чистая прибыль</mtext><mtext>активы</mtext></mfrac></math>
+      <math display="block"><mi>ROIC</mi><mo>=</mo><mfrac><mrow><mtext>опер. прибыль</mtext><mo>·</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>0,25</mn><mo>)</mo></mrow><mrow><mtext>капитал</mtext><mo>+</mo><mtext>долг</mtext></mrow></mfrac></math></div>
+    <div class="formula"><div class="f-name">Маржи, нагрузка, дивиденды</div>
+      <math display="block"><mfrac><mi>EBITDA</mi><mtext>выручка</mtext></mfrac><mo>,</mo><mspace width="0.6em"></mspace><mfrac><mtext>опер. прибыль</mtext><mtext>выручка</mtext></mfrac><mo>,</mo><mspace width="0.6em"></mspace><mfrac><mtext>чистая прибыль</mtext><mtext>выручка</mtext></mfrac><mo>,</mo><mspace width="0.6em"></mspace><mfrac><mtext>долг</mtext><mtext>капитал</mtext></mfrac><mo>,</mo><mspace width="0.6em"></mspace><mfrac><mtext>дивиденды выплаченные</mtext><mtext>прибыль акционеров (продолж.)</mtext></mfrac></math></div>
+  </div>
+
   <h3 class="section-title">Допущения бэктеста</h3>
   <div class="card prose">
     <ul>
@@ -758,7 +810,8 @@
       <ul>
         <li><a href="https://iss.moex.com/iss/reference/" rel="noopener">ISS Московской биржи</a> — котировки, индексы и индикаторы</li>
         <li><a href="https://www.cbr.ru/" rel="noopener">Банк России</a> — ставки и учётная цена золота</li>
-        <li>T-Invest API — дивиденды, мультипликаторы, логотипы</li>
+        <li><a href="https://bo.nalog.gov.ru/" rel="noopener">ГИР БО ФНС</a> — отчётность эмитентов по МСФО (мультипликаторы — расчёт FinServ); банки — формы 101/102 Банка России, часть эмитентов — официальные сайты компаний</li>
+        <li>T-Invest API — дивиденды, сектора, логотипы</li>
         <li><a href="https://rusetfs.com/" rel="noopener">RusETFs</a> — комиссии, УК и СЧА фондов</li>
         <li><a href="https://www.sravni.ru/vklady/" rel="noopener">Сравни</a>, <a href="https://www.banki.ru/products/deposits/" rel="noopener">Банки.ру</a>, <a href="https://finuslugi.ru/vklady" rel="noopener">Финуслуги</a> — ставки вкладов</li>
       </ul>
