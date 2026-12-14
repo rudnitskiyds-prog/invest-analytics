@@ -1,4 +1,4 @@
-// Страница эмитента #/issuer/<тикер>?vs=<тикер2>&m=<показатель>: отчётность МСФО из ГИР БО (web/CONTRACT.md,
+// Страница эмитента #/issuer/<тикер>?vs=<тикер2,тикер3>&p=<период>&m=<показатель>: отчётность МСФО из ГИР БО (web/CONTRACT.md,
 // «Эмитенты»). Показатели считает web/lib/issuers.js (issuerTable, currentMetrics); здесь только вывод:
 // деньги в файле — млн руб., на экране — млрд ₽ с одним знаком.
 
@@ -108,17 +108,20 @@ async function render() {
     h("p", {}, h("a", { href: href("/screener/issuers") }, "Все эмитенты →")));
     return;
   }
-  const vsT = route.query.get("vs");
-  const vs = vsT ? mod.findIssuer(list, vsT) : null;
+  const vss = [];
+  for (const t of String(route.query.get("vs") || "").split(",").filter(Boolean)) {
+    const x = mod.findIssuer(list, t);
+    if (x && x.inn !== iss.inn && !vss.some((v) => v.inn === x.inn) && vss.length < MAX_VS) vss.push(x);
+  }
   crumb(iss.name);
   document.title = `${iss.name} — FinServ`;
 
   put(root,
     header(iss),
     data.updated ? sourceNote(iss, data) : null,
-    vsPicker(list, iss, vs),
-    current(mod, iss, vs),
-    charts(mod, iss, vs),
+    vsPicker(list, iss, vss),
+    multiples(mod, iss, vss),
+    charts(mod, iss, vss),
     periodTable(mod, iss));
 }
 
@@ -144,60 +147,82 @@ function sourceNote(iss, data) {
     `, ${s.basis}; расчёт FinServ`);
 }
 
-/** Второй эмитент для сравнения: поле с подсказками из списка эмитентов. */
-function vsPicker(list, iss, vs) {
+const MAX_VS = 5;
+const vsParam = (arr) => (arr.length ? arr.map((x) => x.ticker).join(",") : null);
+
+/** Эмитенты для сравнения (до MAX_VS): поле с подсказками добавляет, крестик на метке убирает. */
+function vsPicker(list, iss, vss) {
   const id = "iss-vs-list";
-  const others = list.filter((x) => x.inn !== iss.inn);
+  const others = list.filter((x) => x.inn !== iss.inn && !vss.some((v) => v.inn === x.inn));
+  const status = h("span", { class: "hint", id: "iss-vs-hint", role: "status" },
+    vss.length ? "" : "Выберите эмитентов: их показатели появятся рядом на графике и в таблице мультипликаторов.");
   const input = h("input", {
-    type: "search", list: id, autocomplete: "off", placeholder: "Тикер или название",
-    value: vs ? `${vs.ticker} — ${vs.name}` : "", "aria-describedby": "iss-vs-hint",
+    type: "search", list: id, autocomplete: "off", placeholder: vss.length >= MAX_VS ? `Не больше ${MAX_VS}` : "Тикер или название",
+    disabled: vss.length >= MAX_VS, "aria-describedby": "iss-vs-hint",
     onchange: (e) => {
       const v = e.target.value.trim();
-      const t = v.split(" — ")[0].trim();
-      const hit = others.find((x) => x.ticker.toUpperCase() === t.toUpperCase() || x.name.toLowerCase() === v.toLowerCase()
-        || x.tickers?.some((y) => y.toUpperCase() === t.toUpperCase()));
-      if (!v || hit) {
-        setQuery({ vs: hit?.ticker || null });
-        route.query.delete("vs");
-        if (hit) route.query.set("vs", hit.ticker);
-        render();
-      } else status.textContent = "Такого эмитента нет в списке — выберите из подсказок.";
+      if (!v) return;
+      const t = v.split(" — ")[0].trim().toUpperCase();
+      const hit = others.find((x) => x.ticker.toUpperCase() === t || x.name.toLowerCase() === v.toLowerCase()
+        || x.tickers?.some((y) => y.toUpperCase() === t));
+      if (!hit) { status.textContent = "Такого эмитента нет в списке — выберите из подсказок."; return; }
+      const next = vsParam([...vss, hit]);
+      setQuery({ vs: next });
+      route.query.set("vs", next);
+      render();
     },
   });
-  const status = h("span", { class: "hint", id: "iss-vs-hint", role: "status" }, vs ? "" : "Его показатели появятся рядом на графике и в таблице мультипликаторов.");
+  const chips = vss.map((x) => h("a", {
+    class: "btn btn-sm", href: issuerHref(iss.ticker) + (vss.length > 1 ? `?vs=${vsParam(vss.filter((y) => y !== x))}` : ""),
+    title: `Убрать ${x.ticker} из сравнения`,
+  }, `${x.ticker} ✕`));
   return h("form", { class: "scr-controls card iss-vs", onsubmit: (e) => e.preventDefault() },
     h("div", { class: "scr-fields" },
-      h("label", { class: "field scr-search" }, h("span", {}, "Сравнить с эмитентом"), input),
-      vs ? h("div", { class: "iss-vs-reset" }, h("a", { class: "btn btn-ghost btn-sm", href: issuerHref(iss.ticker) }, "Убрать сравнение")) : null),
+      h("label", { class: "field scr-search" }, h("span", {}, "Сравнить с эмитентами"), input),
+      chips.length ? h("div", { class: "iss-vs-reset" }, chips) : null),
     status,
     h("datalist", { id }, others.map((x) => h("option", { value: `${x.ticker} — ${x.name}` }))));
 }
 
-/** Текущие мультипликаторы (последний год или LTM, последняя цена); со вторым эмитентом — две колонки. */
-function current(mod, iss, vs) {
-  const items = [iss, vs].filter(Boolean).map((x) => ({ x, c: mod.currentMetrics(x) }));
+/** Мультипликаторы за выбранный период (год или LTM, цена на конец периода); эмитенты для сравнения — на тот же период. */
+function multiples(mod, iss, vss) {
+  const who = [iss, ...vss];
+  const rowsOf = (x) => new Map(mod.issuerTable(x).filter((r) => r.annual && r.status === "ok").map((r) => [r.key, r]));
+  const per = who.map(rowsOf);
   const sec = h("section", { class: "card", "aria-labelledby": "iss-cur-t" },
-    h("h3", { class: "card-title", id: "iss-cur-t" }, "Текущие мультипликаторы"));
-  if (!items.some((i) => i.c)) {
-    sec.append(h("p", { class: "muted no-data" }, "Нет проверенного годового отчёта или цены акции — мультипликаторы не считаются."));
+    h("h3", { class: "card-title", id: "iss-cur-t" }, "Мультипликаторы"));
+  const periods = [...per[0].values()].sort((a, b) => String(b.end).localeCompare(String(a.end)));   // от свежего к старому
+  if (!periods.length) {
+    sec.append(h("p", { class: "muted no-data" }, "Нет проверенного годового отчёта — мультипликаторы не считаются."));
     return sec;
   }
-  sec.append(h("p", { class: "card-sub" }, items.map((i) => `${i.x.ticker}: ${i.c ? `${i.c.label}, цена на ${fmtDate(i.x.last_date)}` : "нет данных"}`).join(" · "),
-    " · цена — закрытие на Мосбирже"));
-  const rows = [...MULT, ...PROF.slice(0, 3)].filter(([k]) => items.some((i) => i.c?.metrics?.[k] != null));   // нет ни у одного — строку не показываем
+  const common = (p) => per.every((m) => m.has(p.key));
+  const want = route.query.get("p");
+  const key = (periods.find((p) => p.key === want) || periods.find(common) || periods[0]).key;
+  const sel = h("select", {
+    "aria-label": "Период мультипликаторов",
+    onchange: (e) => { setQuery({ p: e.target.value }); route.query.set("p", e.target.value); render(); },
+  }, periods.map((p) => h("option", { value: p.key, selected: p.key === key },
+    p.label + (vss.length && !common(p) ? ` (есть не у всех)` : ""))));
+  const cols = who.map((x, i) => ({ x, r: per[i].get(key) }));
+  const rows = [...MULT, ...PROF.slice(0, 3)].filter(([k]) => cols.some((c) => c.r && pick(c.r, k) != null));
+  sec.append(h("div", { class: "chart-head" }, h("label", { class: "iss-metric" }, h("span", { class: "muted" }, "Период"), sel)),
+    h("p", { class: "card-sub" }, "Цена акции — закрытие на Мосбирже на конец периода",
+      cols.some((c) => !c.r) ? `. Нет отчёта за этот период: ${cols.filter((c) => !c.r).map((c) => c.x.ticker).join(", ")}` : ""));
   sec.append(tableWrap(h("table", { class: "scr-table iss-cur" },
-    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"), items.map((i) => h("th", { scope: "col", class: "num" }, i.x.ticker)))),
+    h("caption", { class: "sr-only" }, "Мультипликаторы за выбранный период"),
+    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"), cols.map((c) => h("th", { scope: "col", class: "num" }, c.x.ticker)))),
     h("tbody", {}, rows.map(([k, label, kind]) => h("tr", {},
       h("th", { scope: "row" }, kind === "bn" ? `${label}, млрд ₽` : label, colHint(k)),
-      items.map((i) => h("td", { class: "num" }, fmtV(kind, i.c?.metrics?.[k])))))))));
+      cols.map((c) => h("td", { class: "num" }, fmtV(kind, c.r ? pick(c.r, k) : null)))))))));
   return sec;
 }
 
 /** График динамики по выбранному показателю: годы и LTM (проверенные периоды); второй эмитент — рядом. */
-function charts(mod, iss, vs) {
+function charts(mod, iss, vss) {
   const sec = h("section", { class: "card", "aria-labelledby": "iss-ch-t" },
     h("h3", { class: "card-title", id: "iss-ch-t" }, "Динамика", hint("ltm")));
-  const who = [iss, vs].filter(Boolean).map((x) => ({
+  const who = [iss, ...vss].map((x) => ({
     x,
     rows: mod.issuerTable(x).filter((r) => r.annual && r.status === "ok"),
     end: new Map(mod.issuerPeriods(x).map((p) => [p.key, p.end])),
@@ -237,7 +262,7 @@ function charts(mod, iss, vs) {
     });
     try {
       barChart(canvas, {
-        labels: order.map(([, v]) => v.label), series: vs ? series : null, name: series[0].name, values: series[0].values,
+        labels: order.map(([, v]) => v.label), series: vss.length ? series : null, name: series[0].name, values: series[0].values,
         yTitle: kind === "bn" ? "млрд ₽" : kind === "pct" ? "%" : label, yFormat: kind === "pct" ? "pct" : "num",
       });
     } catch (e) {
