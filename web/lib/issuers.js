@@ -22,9 +22,13 @@ export async function loadIssuers({ base, fetchImpl } = {}) {
 }
 
 const SUFFIX = { '-H1': ['1 пол.', 6], '-9M': ['9 мес.', 9], '-Q1': ['1 кв.', 3] };
-function periodLabel(key) {
+// end — дата конца периода: у эмитента с нестандартным финансовым годом (Диасофт, год до 31 марта) подпись показывает её
+const STD_END = { '': '12-31', '-H1': '06-30', '-9M': '09-30', '-Q1': '03-31' };
+function periodLabel(key, end) {
   const y = key.slice(0, 4);
   const s = SUFFIX[key.slice(4)];
+  const odd = end && STD_END[key.slice(4)] && (end.slice(5) !== STD_END[key.slice(4)] || end.slice(0, 4) !== y);
+  if (odd) return s ? `${s[1]} мес. до ${ru(end)}` : `${y} (до ${end.slice(8, 10)}.${end.slice(5, 7)})`;
   return s ? `${s[0]} ${y}` : y;
 }
 
@@ -40,7 +44,7 @@ export function issuerPeriods(issuer) {
   for (const p of ps) {
     const annual = p.months === 12;
     const price = p.end && Number.isFinite(prices[p.end]) ? prices[p.end] : null;
-    out.push({ key: p.period, label: periodLabel(p.period), end: p.end, months: p.months, annual, status: p.status,
+    out.push({ key: p.period, label: periodLabel(p.period, p.end), end: p.end, months: p.months, annual, status: p.status,
       issues: p.issues || [], values: p.values || {}, price, pref: prefAt(issuer, p.end) });
     if (annual) continue;
     const y = Number(p.period.slice(0, 4));

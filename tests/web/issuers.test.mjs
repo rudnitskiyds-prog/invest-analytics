@@ -127,3 +127,15 @@ describe('loadIssuersScreener и findIssuer', () => {
     assert.equal(findIssuer(issuers, ''), null);
   });
 });
+
+describe('нестандартный финансовый год (Диасофт, год до 31 марта)', () => {
+  test('подписи по дате конца; LTM строится по общей схеме', () => {
+    const D = { inn: '9', name: 'ПАО «Д»', ticker: 'DDD', prices: {},
+      periods: [per('2026', '2026-03-31', 12, { ...flows(1000, 100), ...bal }), per('2026-H1', '2025-09-30', 6, flows(400, 40)),
+        per('2027-H1', '2026-09-30', 6, { ...flows(500, 70), ...bal })] };
+    const ps = issuerPeriods(D);
+    assert.deepEqual(ps.map((p) => p.label), ['2026 (до 31.03)', '6 мес. до 30.09.2025', '6 мес. до 30.09.2026', '12 мес. до 30.09.2026']);
+    assert.equal(ps.at(-1).values.revenue, 1100);
+    assert.equal(issuerPeriods(AAA)[0].label, '2024');   // обычный календарный год — без пометки
+  });
+});
