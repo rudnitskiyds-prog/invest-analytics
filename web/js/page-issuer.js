@@ -245,7 +245,7 @@ function charts(mod, iss, vss) {
   const draw = (k) => {
     const [, label, kind] = ALL.get(k);
     const keys = new Map();   // key → {label, end}
-    for (const w of who) for (const r of w.rows) if (pick(r, k) != null) keys.set(r.key, { label: r.label, end: w.end.get(r.key) || "" });
+    for (const w of who) for (const r of w.rows) if (pick(r, k) != null) keys.set(r.key, { label: r.key.endsWith("-LTM") ? `LTM ${String(w.end.get(r.key) || "").slice(5, 7)}.${String(w.end.get(r.key) || "").slice(2, 4)}` : r.label, end: w.end.get(r.key) || "" });
     const order = [...keys].sort((a, b) => a[1].end.localeCompare(b[1].end));
     if (!order.length) {
       destroyChart(canvas);
