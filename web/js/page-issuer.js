@@ -184,7 +184,7 @@ function current(mod, iss, vs) {
   }
   sec.append(h("p", { class: "card-sub" }, items.map((i) => `${i.x.ticker}: ${i.c ? `${i.c.label}, цена на ${fmtDate(i.x.last_date)}` : "нет данных"}`).join(" · "),
     " · цена — закрытие на Мосбирже"));
-  const rows = [...MULT, ...PROF.slice(0, 3)];
+  const rows = [...MULT, ...PROF.slice(0, 3)].filter(([k]) => items.some((i) => i.c?.metrics?.[k] != null));   // нет ни у одного — строку не показываем
   sec.append(tableWrap(h("table", { class: "scr-table iss-cur" },
     h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"), items.map((i) => h("th", { scope: "col", class: "num" }, i.x.ticker)))),
     h("tbody", {}, rows.map(([k, label, kind]) => h("tr", {},
@@ -197,24 +197,26 @@ function current(mod, iss, vs) {
 function charts(mod, iss, vs) {
   const sec = h("section", { class: "card", "aria-labelledby": "iss-ch-t" },
     h("h3", { class: "card-title", id: "iss-ch-t" }, "Динамика", hint("ltm")));
-  const key = CHART_KEYS.includes(route.query.get("m")) ? route.query.get("m") : "revenue";
-  const sel = h("select", {
-    "aria-label": "Показатель на графике",
-    onchange: (e) => {
-      route.query.set("m", e.target.value);
-      setQuery({ m: e.target.value === "revenue" ? null : e.target.value });
-      draw(e.target.value);
-    },
-  }, CHART_KEYS.map((k) => h("option", { value: k, selected: k === key }, ALL.get(k)[1])));
-  const canvas = h("canvas", { role: "img", "aria-label": "Динамика показателя эмитента по годам" });
-  const sub = h("p", { class: "card-sub" });
-  sec.append(h("div", { class: "chart-head" }, h("label", { class: "iss-metric" }, h("span", { class: "muted" }, "Показатель"), sel)),
-    sub, h("div", { class: "chart-box short" }, canvas));
   const who = [iss, vs].filter(Boolean).map((x) => ({
     x,
     rows: mod.issuerTable(x).filter((r) => r.annual && r.status === "ok"),
     end: new Map(mod.issuerPeriods(x).map((p) => [p.key, p.end])),
   }));
+  const keys0 = CHART_KEYS.filter((k) => who.some((w) => w.rows.some((r) => pick(r, k) != null)));   // показателей, которых нет в отчётности, в списке нет
+  const dflt = keys0[0] || CHART_KEYS[0];
+  const key = keys0.includes(route.query.get("m")) ? route.query.get("m") : dflt;
+  const sel = h("select", {
+    "aria-label": "Показатель на графике",
+    onchange: (e) => {
+      route.query.set("m", e.target.value);
+      setQuery({ m: e.target.value === dflt ? null : e.target.value });
+      draw(e.target.value);
+    },
+  }, (keys0.length ? keys0 : CHART_KEYS).map((k) => h("option", { value: k, selected: k === key }, ALL.get(k)[1])));
+  const canvas = h("canvas", { role: "img", "aria-label": "Динамика показателя эмитента по годам" });
+  const sub = h("p", { class: "card-sub" });
+  sec.append(h("div", { class: "chart-head" }, h("label", { class: "iss-metric" }, h("span", { class: "muted" }, "Показатель"), sel)),
+    sub, h("div", { class: "chart-box short" }, canvas));
   const draw = (k) => {
     const [, label, kind] = ALL.get(k);
     const keys = new Map();   // key → {label, end}
