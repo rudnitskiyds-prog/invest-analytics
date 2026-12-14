@@ -565,6 +565,8 @@ def save(issuers: dict) -> None:
     issuers = {k: v for k, v in disk.items() if not v.get("gir_id")} | {k: v for k, v in issuers.items() if v.get("gir_id")}
     doc = {"updated": dt.date.today().isoformat(), "source": SOURCE, "unit": "млн руб.",
            "issuers": dict(sorted(issuers.items(), key=lambda kv: kv[1].get("ticker") or kv[0]))}
+    if len(doc["issuers"]) < 0.9 * len(disk):   # потеря записей — сбой, прежний файл не затираем
+        raise RuntimeError(f"эмитентов стало {len(doc['issuers'])} вместо {len(disk)} — файл не записан")
     tmp = OUT.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     os.replace(tmp, OUT)
@@ -678,6 +680,7 @@ def main(argv=None) -> int:
     ap.add_argument("--only", help="тикеры через запятую")
     ap.add_argument("--force", action="store_true", help="извлечь заново уже извлечённые отчёты")
     ap.add_argument("--prices-only", action="store_true", help="только обновить цены")
+    ap.add_argument("--ir", action="store_true", help="также искать отчёты на сайтах эмитентов (платно, вручную; ночью не нужно)")
     a = ap.parse_args(argv)
     only = {t.strip().upper() for t in (a.only or "").split(",") if t.strip()}
     prev = load_previous()
@@ -714,7 +717,7 @@ def main(argv=None) -> int:
                     save(issuers)   # после каждого эмитента: прерванный запуск не теряет уже оплаченные извлечения
                 except Exception as e:  # noqa: BLE001 — сбой эмитента не трогает прежние данные
                     print(f"{inn} {g['tickers']}: ошибка — {e}")
-            if not only:   # эмитенты без ГИР БО — отчёты с их сайтов (scripts/ir_sources.json)
+            if a.ir and not only:   # эмитенты без ГИР БО — отчёты с их сайтов (scripts/ir_sources.json)
                 from scripts.collect_ir_reports import collect_ir
                 collect_ir(issuers, prev, has_key, a.force, started, Path(tmpd), shares={s["ticker"]: s for s in shares})
             from scripts.collect_banks import collect_banks   # банки — формы 101/102 ЦБ
@@ -760,9 +763,10 @@ def collect_one(inn: str, g: dict, issuers: dict, has_key: bool, force: bool, st
     it.setdefault("last_price", None)
     it.setdefault("last_date", None)
     done = {p["report_id"] for p in it["periods"]}
+    have = {p["period"] for p in it["periods"] if p.get("status") == "ok"}   # период уже есть (в т.ч. с сайта эмитента) — не платим за повтор
     new, drop = [], set()
     for r in sorted(gir_reports(org["id"]), key=lambda r: (r["year"], r["months"])):
-        if not has_key or (r["report_id"] in done and not force) or (not force and recently_failed(it, r["report_id"])):
+        if not has_key or (r["report_id"] in done and not force) or (not force and (report_key_of(r) in have or recently_failed(it, r["report_id"]))):
             continue
         if time.time() - started > BUDGET_S:
             print(f"{it['ticker']}: бюджет времени исчерпан, отчёт {report_key_of(r)} — в следующий раз")
