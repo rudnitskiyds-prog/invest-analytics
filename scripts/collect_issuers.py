@@ -655,6 +655,11 @@ def update_prices(it: dict) -> None:
     closes = iss_closes(it["ticker"], start)
     if not closes:
         return
+    # прежние тикеры (YNDX→YDEX, FIVE→X5): бумаги конвертированы 1:1, цены склеиваем; на общие даты — новый тикер
+    old = {}
+    for t in it.get("prev_tickers") or []:
+        old.update(dict(iss_closes(t, start)))
+    closes = sorted({**old, **dict(closes)}.items())
     it["prices"] = {e: price_on(closes, e) for e in ends}
     it["last_date"], it["last_price"] = closes[-1]
     pt = (it.get("pref") or {}).get("ticker")
