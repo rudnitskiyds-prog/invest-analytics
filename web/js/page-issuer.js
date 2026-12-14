@@ -265,6 +265,8 @@ function periodTable(mod, iss) {
   const issues = new Map((iss.periods || []).map((p) => [p.period, p.issues || []]));
   const review = (r) => r.status === "review";
   const why = (r) => `На проверке: ${(issues.get(r.key) || []).join("; ") || "отчёт не прошёл автоматические проверки"}. В расчёты не входит.`;
+  const groups = GROUPS.map(([title, list]) => [title, list.filter(([k]) => all.some((r) => pick(r, k) != null))])
+    .filter(([, list]) => list.length);   // показателя нет ни в одном отчёте эмитента (у банков нет выручки и EBITDA) — строку не показываем
   const views = VIEWS.filter(([, , f]) => all.some((r) => f(r.key)));
   let cur = views[0][0];
   const seg = h("div", { class: "seg", role: "group", "aria-label": "Вид периодов", style: { margin: "12px 0 20px" } });
@@ -278,7 +280,7 @@ function periodTable(mod, iss) {
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"),
         rows.map((r) => h("th", { scope: "col", class: `num${review(r) ? " iss-review" : ""}`, title: review(r) ? why(r) : null },
           r.label, review(r) ? h("span", { class: "iss-flag" }, h("span", { "aria-hidden": "true" }, " ⚠"), h("span", { class: "sr-only" }, ` (${why(r)})`)) : null)))),
-      GROUPS.map(([title, list]) => h("tbody", {},
+      groups.map(([title, list]) => h("tbody", {},
         h("tr", { class: "iss-group" }, h("th", { scope: "rowgroup", colspan: rows.length + 1 }, title)),
         list.map(([k, label, kind]) => h("tr", {},
           h("th", { scope: "row" }, label, colHint(k)),
