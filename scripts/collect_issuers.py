@@ -556,13 +556,12 @@ def load_previous() -> dict:
 
 
 def save(issuers: dict) -> None:
-    """Пишет только записи ГИР БО (есть gir_id): остальные источники (банки ЦБ, сайты эмитентов) пишут тот же файл
-    параллельно — их записи берутся с диска, а не из снимка на старте."""
+    """Пишет снимок запуска поверх файла: записи, которых в снимке нет, остаются как на диске."""
     try:
         disk = json.loads(OUT.read_text(encoding="utf-8")).get("issuers") or {}
     except (FileNotFoundError, ValueError):
         disk = {}
-    issuers = {k: v for k, v in disk.items() if not v.get("gir_id")} | {k: v for k, v in issuers.items() if v.get("gir_id")}
+    issuers = disk | issuers   # снимок запуска новее диска (в т.ч. цены у эмитентов с сайтов и банков); ключи только с диска сохраняются
     doc = {"updated": dt.date.today().isoformat(), "source": SOURCE, "unit": "млн руб.",
            "issuers": dict(sorted(issuers.items(), key=lambda kv: kv[1].get("ticker") or kv[0]))}
     if len(doc["issuers"]) < 0.9 * len(disk):   # потеря записей — сбой, прежний файл не затираем
