@@ -388,3 +388,14 @@ def test_verified_period_survives_merge_and_shares_check():
     it = {"periods": [ver]}
     ci.check_shares(it, 1000.0)   # 1 / 1000 вне окна — без verified ушло бы в review или в ×1000
     assert it["periods"][0]["values"]["shares_mln"] == 1.0 and it["periods"][0]["status"] == "ok"
+
+
+def test_prices_glued_across_renamed_ticker(monkeypatch):
+    from core.data import iss
+    ser = {"NEW": [("2024-07-24", 200.0), ("2024-12-31", 210.0)], "OLD": [("2023-12-29", 100.0), ("2024-06-14", 150.0)]}
+    monkeypatch.setattr(ci, "iss_closes", lambda t, s: ser[t])
+    monkeypatch.setattr(ci, "iss_issue_size", lambda t: None)
+    monkeypatch.setattr(iss, "_all_splits", lambda: __import__("pandas").DataFrame({"secid": [], "date": [], "before": [], "after": []}))
+    it = {"ticker": "NEW", "prev_tickers": ["OLD"], "periods": [{"end": "2023-12-31", "values": {}}, {"end": "2024-12-31", "values": {}}]}
+    ci.update_prices(it)
+    assert it["prices"] == {"2023-12-31": 100.0, "2024-12-31": 210.0} and it["last_price"] == 210.0
