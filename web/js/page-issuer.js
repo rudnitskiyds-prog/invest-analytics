@@ -247,28 +247,46 @@ function charts(mod, iss, vs) {
 }
 
 /** Таблица «показатель × период»; периоды на проверке — приглушены, причины — в подсказке. */
+const VIEWS = [
+  ["year", "Годы", (k) => /^\d{4}$/.test(k)],
+  ["h1", "1 полугодие", (k) => /^\d{4}-H1$/.test(k)],
+  ["ltm", "12 месяцев (LTM)", (k) => k.endsWith("-LTM")],
+  ["other", "Прочие периоды", (k) => /^\d{4}-(Q\d|9M)$/.test(k)],
+];
+
 function periodTable(mod, iss) {
-  const rows = mod.issuerTable(iss);
+  const all = mod.issuerTable(iss);
   const sec = h("section", { class: "card", "aria-labelledby": "iss-tbl-t" },
-    h("h3", { class: "card-title", id: "iss-tbl-t" }, "Отчётность по периодам"),
-    h("p", { class: "card-sub" }, "Мультипликаторы — по годовым периодам и LTM на цену конца периода; у неполных периодов — только рентабельность и долг."));
-  if (!rows.length) {
+    h("h3", { class: "card-title", id: "iss-tbl-t" }, "Отчётность по периодам"));
+  if (!all.length) {
     sec.append(h("p", { class: "muted no-data" }, "Отчётов эмитента в базе пока нет."));
     return sec;
   }
   const issues = new Map((iss.periods || []).map((p) => [p.period, p.issues || []]));
   const review = (r) => r.status === "review";
   const why = (r) => `На проверке: ${(issues.get(r.key) || []).join("; ") || "отчёт не прошёл автоматические проверки"}. В расчёты не входит.`;
-  sec.append(tableWrap(h("table", { class: "scr-table iss-tbl" },
-    h("caption", { class: "sr-only" }, `${iss.name}: показатели по периодам`),
-    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"),
-      rows.map((r) => h("th", { scope: "col", class: `num${review(r) ? " iss-review" : ""}`, title: review(r) ? why(r) : null },
-        r.label, review(r) ? h("span", { class: "iss-flag" }, h("span", { "aria-hidden": "true" }, " ⚠"), h("span", { class: "sr-only" }, ` (${why(r)})`)) : null)))),
-    GROUPS.map(([title, list]) => h("tbody", {},
-      h("tr", { class: "iss-group" }, h("th", { scope: "rowgroup", colspan: rows.length + 1 }, title)),
-      list.map(([k, label, kind]) => h("tr", {},
-        h("th", { scope: "row" }, label, colHint(k)),
-        rows.map((r) => h("td", { class: `num${review(r) ? " iss-review" : ""}` }, fmtV(kind, pick(r, k)))))))))));
-  if (rows.some(review)) sec.append(h("p", { class: "hint" }, "⚠ — отчёт на проверке: не сошёлся баланс, прибыль на акцию или другая автоматическая проверка. Наведите на заголовок периода, чтобы увидеть причину."));
+  const views = VIEWS.filter(([, , f]) => all.some((r) => f(r.key)));
+  let cur = views[0][0];
+  const seg = h("div", { class: "seg", role: "group", "aria-label": "Вид периодов", style: { margin: "12px 0 20px" } });
+  const box = h("div", {});
+  const draw = () => {
+    const f = VIEWS.find((v) => v[0] === cur)[2];
+    const rows = all.filter((r) => f(r.key));
+    [...seg.children].forEach((b) => b.setAttribute("aria-pressed", String(b.getAttribute("data-v") === cur)));
+    put(box, tableWrap(h("table", { class: "scr-table iss-tbl" },
+      h("caption", { class: "sr-only" }, `${iss.name}: показатели по периодам`),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"),
+        rows.map((r) => h("th", { scope: "col", class: `num${review(r) ? " iss-review" : ""}`, title: review(r) ? why(r) : null },
+          r.label, review(r) ? h("span", { class: "iss-flag" }, h("span", { "aria-hidden": "true" }, " ⚠"), h("span", { class: "sr-only" }, ` (${why(r)})`)) : null)))),
+      GROUPS.map(([title, list]) => h("tbody", {},
+        h("tr", { class: "iss-group" }, h("th", { scope: "rowgroup", colspan: rows.length + 1 }, title)),
+        list.map(([k, label, kind]) => h("tr", {},
+          h("th", { scope: "row" }, label, colHint(k)),
+          rows.map((r) => h("td", { class: `num${review(r) ? " iss-review" : ""}` }, fmtV(kind, pick(r, k)))))))))),
+      rows.some(review) ? h("p", { class: "hint" }, "⚠ — отчёт на проверке: не сошёлся баланс, прибыль на акцию или другая автоматическая проверка. Наведите на заголовок периода, чтобы увидеть причину.") : null);
+  };
+  views.forEach(([k, label]) => seg.append(h("button", { type: "button", class: "seg-btn", "data-v": k, onclick: () => { cur = k; draw(); } }, label)));
+  sec.append(seg, box);
+  draw();
   return sec;
 }
