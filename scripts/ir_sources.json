@@ -3302,7 +3302,8 @@
   "name": "ПАО ОМЗ",
   "page": "https://www.omz.ru/investors/",
   "reports": {
-   "2023": "https://www.omz.ru/upload/iblock/d09/d6zuynxg2gp25uc7a7u8r3xwxu73cfff/Otchetnost_-MSFO-2023-god.zip"
+   "2023": "https://www.omz.ru/upload/iblock/d09/d6zuynxg2gp25uc7a7u8r3xwxu73cfff/Otchetnost_-MSFO-2023-god.zip",
+   "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1904675"
   }
  }
 }
