@@ -217,15 +217,12 @@ jobs:
         run: python -m scripts.collect_fund_tracking
 
       - name: Отчётность эмитентов (МСФО, ГИР БО)
-        # public/data/issuers.json: КФО из ГИР БО ФНС, извлечение моделью Yandex AI Studio (deepseek-v4.1-flash),
-        # проверки тождеств; уже извлечённые отчёты не повторяются, без ключа — только цены. Сбой не трогает прежний файл
+        # public/data/issuers.json: только цены (--prices-only). Платное извлечение отчётов моделью Yandex ночью выключено:
+        # ключ в шаг не передаётся; отчёты добавляются вручную. Сбой не трогает прежний файл
         if: success() || failure()
         continue-on-error: true
         timeout-minutes: 30
-        env:
-          YC_LLM_API_KEY: ${{ secrets.YC_LLM_API_KEY }}
-          YC_FOLDER_ID: ${{ secrets.YC_FOLDER_ID }}
-        run: python -m scripts.collect_issuers
+        run: python -m scripts.collect_issuers --prices-only
 
       - name: Новости
         # public/data/news.json: MarketTwits и RSS Банка России — снимок для локального запуска и запасного

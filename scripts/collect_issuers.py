@@ -471,7 +471,14 @@ def gir_pdf(inn: str, r: dict, tmp: Path) -> Optional[Path]:
     return path
 
 
+def paid_llm_enabled() -> bool:
+    """Платная модель Yandex включается только явно: ключ И FINSERV_ALLOW_PAID_LLM=1 (в расписании сборщика не задаётся)."""
+    return bool(os.environ.get("YC_LLM_API_KEY", "").strip()) and os.environ.get("FINSERV_ALLOW_PAID_LLM") == "1"
+
+
 def llm(content: list, max_tokens: int = 3000) -> Optional[dict]:
+    if not paid_llm_enabled():
+        raise RuntimeError("платная модель выключена: нужны YC_LLM_API_KEY и FINSERV_ALLOW_PAID_LLM=1")
     key = os.environ.get("YC_LLM_API_KEY", "").strip()
     folder = os.environ.get("YC_FOLDER_ID", "").strip()
     if not key or not folder:
@@ -689,9 +696,9 @@ def main(argv=None) -> int:
     only = {t.strip().upper() for t in (a.only or "").split(",") if t.strip()}
     prev = load_previous()
     issuers = {k: dict(v) for k, v in prev.items()}
-    has_key = bool(os.environ.get("YC_LLM_API_KEY", "").strip())
+    has_key = paid_llm_enabled()
     if not has_key and not a.prices_only:
-        print("YC_LLM_API_KEY не задан — новые отчёты не извлекаются, обновляются только цены")
+        print("платная модель выключена (нет YC_LLM_API_KEY или FINSERV_ALLOW_PAID_LLM=1) — новые отчёты не извлекаются, обновляются только цены")
 
     if not a.prices_only:
         shares = json.loads((DATA / "tinvest_shares.json").read_text(encoding="utf-8")).get("data") or []

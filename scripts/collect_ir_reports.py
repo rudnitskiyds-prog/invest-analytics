@@ -157,7 +157,7 @@ def main(argv=None) -> int:
            if not k.startswith("_") and (not only or v["ticker"] in only)}
     prev = ci.load_previous()
     shares = {s["ticker"]: s for s in json.loads((ci.DATA / "tinvest_shares.json").read_text(encoding="utf-8"))["data"]}
-    has_key = bool(_os.environ.get("YC_LLM_API_KEY", "").strip())
+    has_key = ci.paid_llm_enabled()
     issuers = {k: dict(v) for k, v in prev.items() if k in src}
     with tempfile.TemporaryDirectory(prefix="finserv_ir_") as d:
         collect_ir(issuers, prev, has_key, a.force, time.time(), Path(d), src, shares, save=save_one)
