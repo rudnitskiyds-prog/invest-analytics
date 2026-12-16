@@ -399,3 +399,15 @@ def test_prices_glued_across_renamed_ticker(monkeypatch):
     it = {"ticker": "NEW", "prev_tickers": ["OLD"], "periods": [{"end": "2023-12-31", "values": {}}, {"end": "2024-12-31", "values": {}}]}
     ci.update_prices(it)
     assert it["prices"] == {"2023-12-31": 100.0, "2024-12-31": 210.0} and it["last_price"] == 210.0
+
+
+def test_paid_llm_off_without_explicit_flag(monkeypatch):
+    """Платная модель Yandex: ключ один не включает её (деньги не списываются в расписании), нужен FINSERV_ALLOW_PAID_LLM=1."""
+    from scripts import collect_issuers as ci
+    monkeypatch.setenv("YC_LLM_API_KEY", "k")
+    monkeypatch.delenv("FINSERV_ALLOW_PAID_LLM", raising=False)
+    assert not ci.paid_llm_enabled()
+    with pytest.raises(RuntimeError):
+        ci.llm([])
+    monkeypatch.setenv("FINSERV_ALLOW_PAID_LLM", "1")
+    assert ci.paid_llm_enabled()

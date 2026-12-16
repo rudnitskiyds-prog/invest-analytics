@@ -145,7 +145,7 @@ const rowHref = (r) => (st.kind === "issuers" ? issuerHref(r.ticker) : symbolHre
 /** Источник над таблицей: у эмитентов и мультипликаторов акций — ГИР БО ФНС со ссылкой. */
 function sourceLine(data) {
   const gir = h("a", { href: GIR_URL, target: "_blank", rel: "noopener" }, "ГИР БО ФНС");
-  if (st.kind === "issuers") return [`Отчётность на ${fmtDate(data.updated)} · источник: `, gir, ", Банк России (банки, РСБУ), сайты эмитентов; консолидированная отчётность МСФО, расчёт FinServ"];
+  if (st.kind === "issuers") return [`Отчётность на ${fmtDate(data.updated)} · источники: официальные раскрытия эмитентов (сайты компаний, e-disclosure), `, gir, ", Банк России (формы 101/102); консолидированная отчётность МСФО, расчёт FinServ"];
   const base = `Данные на ${fmtDateTime(data.updated)} · источник: ${data.source || "—"}`;
   return st.kind === "stocks" ? [base, " · мультипликаторы: отчётность эмитентов (", gir, ", Банк России), расчёт FinServ"] : [base];
 }
