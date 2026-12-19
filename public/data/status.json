@@ -1,58 +1,58 @@
 {
  "cbr_gold": {
   "ok": true,
-  "rows": 4691,
-  "last": "2026-12-18",
-  "checked": "2026-12-18T09:28:38+00:00"
+  "rows": 4692,
+  "last": "2026-12-19",
+  "checked": "2026-12-19T09:04:51+00:00"
  },
  "ruonia_rate": {
   "ok": true,
-  "rows": 4174,
-  "last": "2026-12-16",
-  "checked": "2026-12-18T09:28:38+00:00"
+  "rows": 4175,
+  "last": "2026-12-17",
+  "checked": "2026-12-19T09:04:52+00:00"
  },
  "ruonia_index": {
   "ok": true,
-  "rows": 4174,
-  "last": "2026-12-16",
-  "checked": "2026-12-18T09:28:38+00:00"
+  "rows": 4175,
+  "last": "2026-12-17",
+  "checked": "2026-12-19T09:04:52+00:00"
  },
  "key_rate": {
   "ok": true,
   "rows": 3325,
   "last": "2026-12-18",
-  "checked": "2026-12-18T09:28:39+00:00"
+  "checked": "2026-12-19T09:04:53+00:00"
  },
  "tinvest_shares": {
   "ok": true,
   "rows": 254,
-  "last": "2026-12-18",
-  "checked": "2026-12-18T09:29:00+00:00"
+  "last": "2026-12-19",
+  "checked": "2026-12-19T09:05:14+00:00"
  },
  "tinvest_etfs": {
   "ok": true,
   "rows": 63,
-  "last": "2026-12-18",
-  "checked": "2026-12-18T09:29:00+00:00"
+  "last": "2026-12-19",
+  "checked": "2026-12-19T09:05:15+00:00"
  },
  "dividends": {
   "ok": true,
   "rows": 207,
-  "last": "2026-12-18",
-  "checked": "2026-12-18T09:31:07+00:00"
+  "last": "2026-12-19",
+  "checked": "2026-12-19T09:07:21+00:00"
  },
  "fundamentals": {
   "ok": true,
   "rows": 252,
-  "last": "2026-12-18",
-  "checked": "2026-12-18T09:31:09+00:00"
+  "last": "2026-12-19",
+  "checked": "2026-12-19T09:07:23+00:00"
  },
  "rusetfs_funds": {
   "ok": true,
-  "rows": 214,
-  "last": "2026-12-18",
-  "with_commission": 214,
-  "checked": "2026-12-18T09:28:57+00:00"
+  "rows": 216,
+  "last": "2026-12-19",
+  "with_commission": 216,
+  "checked": "2026-12-19T09:05:09+00:00"
  },
  "symbol_stats": {
   "ok": true,
@@ -63,66 +63,66 @@
   "short_history": 235,
   "failed": 0,
   "total_return": true,
-  "checked": "2026-12-18T09:34:16+00:00"
+  "checked": "2026-12-19T09:09:58+00:00"
  },
  "risk_free": {
   "ok": true,
-  "rows": 5982,
-  "last": "2026-12-17",
-  "checked": "2026-12-18T09:28:55+00:00"
+  "rows": 5983,
+  "last": "2026-12-18",
+  "checked": "2026-12-19T09:05:08+00:00"
  },
  "portfolios": {
   "ok": true,
   "rows": 18,
-  "last": "2026-12-17",
+  "last": "2026-12-18",
   "skipped": 0,
   "stale": 0,
-  "checked": "2026-12-18T09:37:17+00:00"
+  "checked": "2026-12-19T09:12:38+00:00"
  },
  "screener_bonds": {
   "ok": true,
-  "rows": 2670,
-  "last": "2026-12-18",
+  "rows": 2667,
+  "last": "2026-12-19",
   "TQOB": 62,
-  "TQCB": 2608,
-  "checked": "2026-12-18T09:37:20+00:00"
+  "TQCB": 2605,
+  "checked": "2026-12-19T09:12:40+00:00"
  },
  "tinvest_bonds": {
   "ok": true,
-  "rows": 1613,
-  "last": "2026-12-18",
-  "checked": "2026-12-18T09:37:23+00:00"
+  "rows": 1612,
+  "last": "2026-12-19",
+  "checked": "2026-12-19T09:12:43+00:00"
  },
  "indices": {
   "ok": true,
   "rows": 14,
-  "last": "2026-12-18",
+  "last": "2026-12-19",
   "skipped": 0,
   "skipped_keys": {},
-  "checked": "2026-12-18T09:39:39+00:00"
+  "checked": "2026-12-19T09:15:43+00:00"
  },
  "uk_logos": {
   "ok": true,
   "rows": 27,
-  "last": "2026-12-18",
+  "last": "2026-12-19",
   "with_logo": 10,
   "bonds_issuer": 258,
-  "checked": "2026-12-18T09:37:23+00:00"
+  "checked": "2026-12-19T09:12:43+00:00"
  },
  "macro": {
   "ok": true,
   "rows": 8,
-  "last": "2026-12-18",
+  "last": "2026-12-19",
   "stale": [],
   "errors": {},
-  "checked": "2026-12-18T09:28:58+00:00"
+  "checked": "2026-12-19T09:05:10+00:00"
  },
  "deposits": {
   "ok": true,
-  "rows": 2794,
-  "last": "2026-12-18",
+  "rows": 2795,
+  "last": "2026-12-19",
   "sravni": 955,
-  "banki": 2421,
+  "banki": 2422,
   "finuslugi": 144,
   "logos": {
    "downloaded": 0,
@@ -132,6 +132,6 @@
    "with_logo": 127
   },
   "failed": [],
-  "checked": "2026-12-18T10:03:20+00:00"
+  "checked": "2026-12-19T09:35:38+00:00"
  }
 }
