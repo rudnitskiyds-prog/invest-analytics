@@ -411,3 +411,10 @@ def test_paid_llm_off_without_explicit_flag(monkeypatch):
         ci.llm([])
     monkeypatch.setenv("FINSERV_ALLOW_PAID_LLM", "1")
     assert ci.paid_llm_enabled()
+
+
+def test_drop_bank_revenue_only_for_banks():
+    d = {"4401116480": {"periods": [{"values": {"revenue": 5, "net_income_total": 1}}]},
+         "1": {"periods": [{"values": {"revenue": 5}}]}}
+    ci.drop_bank_revenue(d)
+    assert "revenue" not in d["4401116480"]["periods"][0]["values"] and d["1"]["periods"][0]["values"]["revenue"] == 5
