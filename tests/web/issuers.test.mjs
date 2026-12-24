@@ -71,7 +71,7 @@ describe('issuerTable и currentMetrics', () => {
     assert.ok(Math.abs(h1.metrics.operating_margin - 0.2) < 1e-12);
     assert.equal(h1.metrics.net_debt, 200);
     const y = t.find((r) => r.key === '2025');
-    assert.equal(y.metrics.pe, 10, 'цена 100 / EPS 10');
+    assert.equal(y.metrics.pe, 10, 'капитализация / прибыль');
   });
 
   test('текущие — последний annual ok по последней цене', () => {
