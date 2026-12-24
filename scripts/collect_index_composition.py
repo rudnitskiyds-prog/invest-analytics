@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pandas as pd
@@ -44,9 +45,16 @@ ALIASES = {"MCFTR": "IMOEX", "MEBCTR": "MOEXBC", "MEEUTR": "MOEXEU", "CORP_CHAIN
 NO_PERIODS = {"RUCBTRNS"}       # сотни выпусков: свечи по каждому не качаем
 YEARS = 2                       # глубина изменений состава
 SAMPLE = 20                     # шаг опроса состава облигационных индексов, торговых дней
+WORKERS = 6                     # запросы по бумагам параллельно: по одному через iss-proxy не укладываемся в 40 минут
 # С этого дня индексы акций учитывают вечернюю сессию (и дневные свечи с ними сходятся), раньше — только основную.
 # Определено по данным: other по дням равен нулю по обе стороны только с этой границей.
 EVENING_FROM = pd.Timestamp("2026-09-28")
+
+
+def pmap(fn, items) -> list:
+    """fn по items в WORKERS потоков, порядок сохраняется, первая ошибка пробрасывается."""
+    with ThreadPoolExecutor(WORKERS) as pool:
+        return list(pool.map(fn, items))
 
 
 def num(x, digits=6):
@@ -56,8 +64,8 @@ def num(x, digits=6):
 def equity_frames(code: str, start: str, end: str):
     """Дневные веса и коэффициенты бумаг индекса: {поле: матрица даты×тикеры}, названия."""
     t = iss.block(iss.get_json(f"{ANALYTICS}/{code}/tickers", ttl=TTL_MARKET), "tickers")
-    rows = [iss._paged(f"{ANALYTICS}/{code}/tickers/{s}", {"from": start, "till": end}, "ticker", TTL_MARKET)
-            for s in t.loc[t["till"] >= start, "ticker"]]
+    rows = pmap(lambda s: iss._paged(f"{ANALYTICS}/{code}/tickers/{s}", {"from": start, "till": end}, "ticker",
+                                     TTL_MARKET), t.loc[t["till"] >= start, "ticker"])
     df = pd.concat([r for r in rows if not r.empty], ignore_index=True)
     df = df[df["weight"] > 0].assign(date=lambda d: pd.to_datetime(d["tradedate"])).sort_values("date")
     names = dict(zip(df["ticker"], df["shortnames"]))
@@ -98,8 +106,8 @@ def bond_weights(code: str, dates: pd.DatetimeIndex):
 
 def closes(secids, board: str, market: str, start: str, end: str) -> pd.DataFrame:
     out = {}
-    for s in secids:
-        c = iss.candles(s, start, end, "D", "stock", market, board)
+    secids = list(secids)
+    for s, c in zip(secids, pmap(lambda s: iss.candles(s, start, end, "D", "stock", market, board), secids)):
         if c.empty:
             print(f"  нет свечей: {s}", file=sys.stderr)
             continue
@@ -115,8 +123,7 @@ def main_session(prices: pd.DataFrame, start: str) -> pd.DataFrame:
     if start > till:
         return prices
     out = prices.copy()
-    for s in out.columns:
-        h = iss.history(s, start, till, "stock", "shares", "TQBR")
+    for s, h in zip(out.columns, pmap(lambda s: iss.history(s, start, till, "stock", "shares", "TQBR"), out.columns)):
         if not h.empty:
             k = (pd.to_numeric(h["LEGALCLOSEPRICE"]) / pd.to_numeric(h["CLOSE"])).where(lambda x: x > 0)
             out[s] = out[s] * k.reindex(out.index).fillna(1.0)
