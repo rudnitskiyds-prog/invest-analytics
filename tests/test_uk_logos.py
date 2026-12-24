@@ -281,7 +281,7 @@ def test_public_uk_logos_structure(pub):
     assert {"updated", "source", "funds", "uk", "bonds_issuer"} <= set(pub) and pub["source"] and pub["updated"]
     rus = json.loads((DATA / "rusetfs_funds.json").read_text(encoding="utf-8"))["data"]
     tickers = {r["ticker"] for r in rus}
-    assert len(tickers) == len(rus) == 214, "в RusETFs 214 фондов — обновите число, если справочник вырос"
+    assert len(tickers) == len(rus) == 216, "в RusETFs 216 фондов — обновите число, если справочник вырос"
     assert set(pub["funds"]) == tickers, "все тикеры RusETFs должны быть в funds"
     assert {r["ticker"]: r["issuer"] for r in rus} == pub["funds"]
     assert set(pub["funds"].values()) == set(pub["uk"]), "у каждой УК фондов есть запись, лишних записей нет"

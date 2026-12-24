@@ -562,6 +562,17 @@ def load_previous() -> dict:
     return json.loads(text).get("issuers") or {}
 
 
+# Банки: «выручка» в отчётах определяется по-разному (процентные доходы, операционные доходы, чистые доходы), ряд несопоставим.
+# Для банков выручку не храним (как у Сбера, БСПБ, МКБ и др.): остаются прибыль, активы, капитал, ROE, P/E.
+BANK_INNS = {"4401116480", "2540283195", "7702070139"}   # Совкомбанк, Т-Банк (ТКС), ВТБ
+
+
+def drop_bank_revenue(issuers: dict) -> None:
+    for inn in BANK_INNS & issuers.keys():
+        for p in issuers[inn].get("periods") or []:
+            p.get("values", {}).pop("revenue", None)
+
+
 def save(issuers: dict) -> None:
     """Пишет снимок запуска поверх файла: записи, которых в снимке нет, остаются как на диске."""
     try:
@@ -569,6 +580,7 @@ def save(issuers: dict) -> None:
     except (FileNotFoundError, ValueError):
         disk = {}
     issuers = disk | issuers   # снимок запуска новее диска (в т.ч. цены у эмитентов с сайтов и банков); ключи только с диска сохраняются
+    drop_bank_revenue(issuers)
     doc = {"updated": dt.date.today().isoformat(), "source": SOURCE, "unit": "млн руб.",
            "issuers": dict(sorted(issuers.items(), key=lambda kv: kv[1].get("ticker") or kv[0]))}
     if len(doc["issuers"]) < 0.9 * len(disk):   # потеря записей — сбой, прежний файл не затираем

@@ -1010,7 +1010,7 @@ export function issuerMetrics(v, price, pref = null) {
   const ebitda = op === null || g('depreciation') === null || lp === null ? null : op + g('depreciation') - lp;
   const fcf = g('cfo') === null || g('capex') === null || lp === null ? null : g('cfo') - g('capex') - lp;
   return {
-    eps, market_cap: mcap, pe: divPos(p, eps), payback_years: divPos(mcap, fcf),
+    eps, market_cap: mcap, pe: divPos(mcap, niC), payback_years: divPos(mcap, fcf),
     pb: divPos(mcap, eqB === null ? null : eqTang), ps: divPos(mcap, rev),
     net_debt: netDebt, ev, ebitda, ev_ebitda: divPos(ev, ebitda), nd_ebitda: divPos(netDebt, ebitda),
     fcf, fcf_yield: divPos(fcf, mcap),

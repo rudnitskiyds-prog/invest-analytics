@@ -916,7 +916,7 @@ def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None)
     price — руб. за акцию или None (тогда рыночные показатели — None). Определения — стандартные
     (Damodaran, «Investment Valuation», гл. 17–20; CFA Institute, «Equity Asset Valuation»), методика владельца:
       eps = net_income_parent_continuing / shares_mln (прибыль акционеров от продолжающейся деятельности);
-      market_cap = price × shares_mln (при pref = {shares_mln, price}: price × (shares_mln − pref) + цена префа × pref); pe = price / eps; pb = market_cap / (equity_parent − intangibles); ps = market_cap / revenue;
+      market_cap = price × shares_mln (при pref = {shares_mln, price}: price × (shares_mln − pref) + цена префа × pref); pe = market_cap / net_income_parent_continuing; pb = market_cap / (equity_parent − intangibles); ps = market_cap / revenue;
       net_debt = debt − cash (аренда не включается); ev = market_cap + net_debt + (equity_total − equity_parent);
       ebitda = operating_profit + depreciation − lease_payments (без эффекта МСФО 16, согласовано с долгом без аренды);
       ev_ebitda = ev / ebitda; nd_ebitda = net_debt / ebitda;
@@ -946,7 +946,7 @@ def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None)
     ebitda = None if op is None or g("depreciation") is None or lp is None else op + g("depreciation") - lp
     fcf = None if g("cfo") is None or g("capex") is None or lp is None else g("cfo") - g("capex") - lp
     return {
-        "eps": eps, "market_cap": mcap, "pe": _div(p, eps), "payback_years": _div(mcap, fcf),
+        "eps": eps, "market_cap": mcap, "pe": _div(mcap, ni_c), "payback_years": _div(mcap, fcf),
         "pb": _div(mcap, None if eq_b is None or eq_tang is None else eq_tang), "ps": _div(mcap, rev),
         "net_debt": net_debt, "ev": ev, "ebitda": ebitda,
         "ev_ebitda": _div(ev, ebitda), "nd_ebitda": _div(net_debt, ebitda),

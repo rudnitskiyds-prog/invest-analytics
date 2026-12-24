@@ -1388,7 +1388,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 Деление на ≤ 0 там, где знаменатель обязан быть положительным (прибыль в P/E, капитал в P/B, EBITDA в EV/EBITDA, FCF в
 окупаемости) → null. Нет входа → null.
 * `eps` = net_income_parent_continuing / shares_mln (руб.) — прибыль акционеров от продолжающейся деятельности на акцию в обращении
-* `market_cap` = price × shares_mln (млн руб.); есть привилегированные (`pref` эмитента: `{ticker, shares_mln, prices{end}, last_price}` из ISS ISSUESIZE) — price × (shares_mln − pref.shares_mln) + цена префа × pref.shares_mln; третий аргумент `issuerMetrics(v, price, {shares_mln, price})`; `pe` = price / eps; `payback_years` = market_cap / fcf
+* `market_cap` = price × shares_mln (млн руб.); есть привилегированные (`pref` эмитента: `{ticker, shares_mln, prices{end}, last_price}` из ISS ISSUESIZE) — price × (shares_mln − pref.shares_mln) + цена префа × pref.shares_mln; третий аргумент `issuerMetrics(v, price, {shares_mln, price})`; `pe` = market_cap / net_income_parent_continuing; `payback_years` = market_cap / fcf
 * `pb` = market_cap / (equity_parent − intangibles) — без нематериальных активов и гудвилла (решение владельца 12.12.2026; `intangibles` null — вычитается 0); `ps` = market_cap / revenue
 * `net_debt` = debt − cash (аренда не включается); `ev` = market_cap + net_debt + (equity_total − equity_parent)
 * `ebitda` = operating_profit + depreciation − lease_payments (EBITDA без эффекта МСФО 16, согласована с долгом без аренды)

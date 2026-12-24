@@ -859,7 +859,7 @@
   "name": "Публичное акционерное общество \"МОСТОТРЕСТ\"",
   "page": "https://mostotrest.ru/",
   "reports": {
-   "2021": "https://mostotrest.ru/upload/iblock/fe5/7kfwoz1nrn33ipwsg06r61uhi2yz9fvy/IFRS_1H2021.pdf",
+   "2021-H1": "https://mostotrest.ru/upload/iblock/fe5/7kfwoz1nrn33ipwsg06r61uhi2yz9fvy/IFRS_1H2021.pdf",
    "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835213",
    "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878725",
    "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852162",
@@ -3251,7 +3251,6 @@
   "page": "https://www.e-disclosure.ru/",
   "reports": {
    "2021": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1748275",
-   "2022": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1790443",
    "2023": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1835219",
    "2024": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1878090",
    "2024-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1852312",
