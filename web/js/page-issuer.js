@@ -355,6 +355,8 @@ function periodTable(mod, iss) {
   const draw = () => {
     const f = VIEWS.find((v) => v[0] === cur)[2];
     const rows = all.filter(f);
+    const notes = new Map();   // один текст на несколько периодов — одной строкой
+    rows.forEach((r) => { if (r.note) notes.set(r.note, [...(notes.get(r.note) || []), r.label]); });
     const groups = GROUPS.map(([title, list]) => [title, list.filter(([k]) => rows.some((r) => pick(r, k) != null))])
       .filter(([, list]) => list.length);   // показателя нет ни в одном периоде этого вида (у банков — выручки, у кварталов — P/E) — строку не показываем
     [...seg.children].forEach((b) => b.setAttribute("aria-pressed", String(b.getAttribute("data-v") === cur)));
@@ -372,7 +374,9 @@ function periodTable(mod, iss) {
           h("th", { scope: "row" }, label, colHint(k)),
           rows.map((r) => h("td", { class: `num${review(r) ? " iss-review" : ""}` }, fmtV(kind, pick(r, k)))))))))),
       rows.some(review) ? h("p", { class: "hint" }, "⚠ — отчёт на проверке: не сошёлся баланс, прибыль на акцию или другая автоматическая проверка. Наведите на заголовок периода, чтобы увидеть причину.") : null,
-      VIEW_NOTES[cur] ? h("p", { class: "hint" }, VIEW_NOTES[cur]) : null);
+      VIEW_NOTES[cur] ? h("p", { class: "hint" }, VIEW_NOTES[cur]) : null,
+      notes.size ? h("div", { class: "hint iss-notes" }, h("b", {}, "Пояснения к цифрам"),
+        h("ul", {}, [...notes].map(([text, at]) => h("li", {}, `${at.join(", ")}: ${text}`)))) : null);
     requestAnimationFrame(() => { box.firstChild.scrollLeft = box.firstChild.scrollWidth; });   // свежие периоды — справа
   };
   views.forEach(([k, label]) => seg.append(h("button", { type: "button", class: "seg-btn", "data-v": k, onclick: () => { cur = k; draw(); } }, label)));

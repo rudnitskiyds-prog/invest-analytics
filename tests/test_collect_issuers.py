@@ -427,3 +427,19 @@ def test_check_shares_skips_issuer_with_only_preferred_listed():
     it["periods"][0]["values"] = dict(before)
     ci.check_shares(it, 1.784)
     assert it["periods"][0]["values"] == before and it["periods"][0]["status"] == "ok"
+
+
+def test_pref_only_not_sticky(monkeypatch, tmp_path):
+    """Сбой ISS на обыкновенной акции не превращает эмитента в «только префы», а найденная обыкновенная снимает пометку."""
+    monkeypatch.setattr(ci, "gir_org", lambda inn: {"id": 1, "hasKfo": True, "shortName": "А"})
+    monkeypatch.setattr(ci, "gir_reports", lambda org: [])
+    run = lambda issuers, **g: ci.collect_one("1", {"tickers": ["AAAAP"], "main": None, "sector": None, "title": "А", **g},  # noqa: E731
+                                              issuers, False, False, 0.0, tmp_path)
+    d = {"1": {"periods": [_annual(2024, 1000)], "ticker": "AAAA", "tickers": ["AAAA", "AAAAP"], "pref": {"ticker": "AAAAP"}}}
+    run(d, pref="AAAAP")
+    assert "pref_only" not in d["1"] and d["1"]["pref"]["ticker"] == "AAAAP"
+    d = {"1": {"periods": [_annual(2024, 1000)], "ticker": "AAAAP", "tickers": ["AAAAP"], "pref_only": True}}
+    run(d, pref="AAAAP")
+    assert d["1"]["pref_only"] is True
+    run(d, main="AAAA", pref="AAAAP", tickers=["AAAA", "AAAAP"])
+    assert "pref_only" not in d["1"] and d["1"]["ticker"] == "AAAA"

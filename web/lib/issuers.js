@@ -46,21 +46,35 @@ export function issuerPeriods(issuer) {
     const annual = p.months === 12;
     const price = p.end && Number.isFinite(prices[p.end]) ? prices[p.end] : null;
     out.push({ key: p.period, label: periodLabel(p.period, p.end), end: p.end, months: p.months, annual, status: p.status,
-      issues: p.issues || [], url: p.url || null, values: p.values || {}, price, pref: prefAt(issuer, p.end) });
+      issues: p.issues || [], note: p.note || null, url: p.url || null, values: p.values || {}, price, pref: prefAt(issuer, p.end) });
     if (annual) continue;
     const y = Number(p.period.slice(0, 4));
     const fy = by.get(String(y - 1));
     const prev = by.get(`${y - 1}${p.period.slice(4)}`);
     if (p.status === 'ok' && fy && fy.status === 'ok' && prev && prev.status === 'ok') {
       out.push({ key: `${p.period}-LTM`, label: `12 мес. до ${ru(p.end)}`, end: p.end, months: 12, annual: true,
-        status: 'ok', issues: [], url: p.url || null, values: ltm(fy.values, p.values, prev.values), price, pref: prefAt(issuer, p.end) });
+        status: 'ok', issues: [], note: joinNotes(p, fy, prev), url: p.url || null, values: ltm(fy.values, p.values, interimOf(fy, prev)), price, pref: prefAt(issuer, p.end) });
     }
   }
   return out;
 }
 
+/**
+ * Что вычитать из годового отчёта: restated — промежуточный период, пересчитанный эмитентом в периметре года (часть бизнеса продана).
+ * Год выделил прекращённую деятельность (> 1 % прибыли), а промежуточный отчёт ещё нет — прибыль от продолжающейся несопоставима: null.
+ */
+function interimOf(fy, p) {
+  const v = { ...p.values, ...p.restated };
+  const [total, cont] = [fy.values.net_income_parent, fy.values.net_income_parent_continuing];
+  const split = Number.isFinite(total) && Number.isFinite(cont) && Math.abs(total - cont) > 0.01 * Math.abs(total);
+  if (split && v.net_income_parent === v.net_income_parent_continuing) v.net_income_parent_continuing = null;
+  return v;
+}
+
+const joinNotes = (...ps) => [...new Set(ps.map((p) => p && p.note).filter(Boolean))].join('. ') || null;
+
 /** Периоды с данными: проверенный период без единой суммы (отчёт раскрыт без форм) — не отчёт, LTM из него не строим. */
-const hasData = (p) => Object.entries(p.values || {}).some(([k, v]) => Number.isFinite(v) && k !== 'shares_mln' && k !== 'eps_basic');
+const hasData = (p) => Object.entries(p.values || {}).some(([k, v]) => Number.isFinite(v) && v !== 0 && k !== 'shares_mln' && k !== 'eps_basic');
 const reported = (issuer) => ((issuer && issuer.periods) || []).filter((p) => p.status !== 'ok' || hasData(p));
 
 // отдельный период = накопленный итог − предыдущий накопленный итог того же года: [ключ, подпись, из чего, что вычесть, месяцев]
@@ -84,17 +98,18 @@ export function issuerStandalone(issuer) {
       if (!cur || (minus && !prev)) continue;
       const values = { ...cur.values };
       if (prev) {
+        const less = from ? prev.values : interimOf(cur, prev);
         for (const k of ISSUER_FLOW_FIELDS) {
-          const [a, b] = [cur.values[k], prev.values[k]];
+          const [a, b] = [cur.values[k], less[k]];
           const v = Number.isFinite(a) && Number.isFinite(b) ? a - b : null;
           values[k] = v !== null && v < 0 && NON_NEGATIVE.includes(k) ? null : v;
         }
         values.eps_basic = null;
-        if (cur.values.revenue > 0 && prev.values.revenue > 0 && !values.revenue) continue;
+        if (cur.values.revenue > 0 && less.revenue > 0 && !values.revenue) continue;
       }
       const odd = cur.end && cur.end.slice(5) !== STD_END[from];
       out.push({ key: y + sfx, label: odd ? `${months} мес. до ${ru(cur.end)}` : `${name} ${y}`, end: cur.end, months, annual: false,
-        derived: !!prev, status: 'ok', issues: [], url: cur.url || null, values, metrics: metricsOf({ values }) });
+        derived: !!prev, status: 'ok', issues: [], note: joinNotes(cur, prev), url: cur.url || null, values, metrics: metricsOf({ values }) });
     }
   }
   return out.sort((a, b) => String(a.end).localeCompare(String(b.end)));
@@ -118,14 +133,12 @@ function prefAt(issuer, end) {
 
 /** Таблица «показатель × период»: [{key, label, annual, status, issues, values, metrics}]. */
 export function issuerTable(issuer) {
-  return issuerPeriods(issuer).map((p) => ({ key: p.key, label: p.label, end: p.end, annual: p.annual, url: p.url,
+  return issuerPeriods(issuer).map((p) => ({ key: p.key, label: p.label, end: p.end, annual: p.annual, url: p.url, note: p.note || null,
     status: p.status, issues: p.issues, values: p.values, metrics: metricsOf(p) }));
 }
 
-const STALE_MONTHS = 18; // годовой отчёт выходит за 4 месяца: старше полутора лет — свежего отчёта в базе нет
-
 /**
- * Последний годовой/LTM период со status ok при известной последней цене: {period, label, metrics, values, shares_end, stale} | null.
+ * Последний годовой/LTM период со status ok при известной последней цене: {period, label, metrics, values, shares_end} | null.
  * В последнем отчёте нет числа акций — берётся последнее раскрытое (shares_end — его дата, она же в подписи).
  */
 export function currentMetrics(issuer) {
@@ -138,11 +151,8 @@ export function currentMetrics(issuer) {
     : reported(issuer).filter((x) => x.status === 'ok' && x.end <= p.end && x.values.shares_mln > 0)
       .sort((a, b) => a.end.localeCompare(b.end)).at(-1);
   const values = known ? { ...p.values, shares_mln: known.values.shares_mln } : p.values;
-  const last = issuer.last_date || '';
-  const age = (Number(last.slice(0, 4)) - Number(p.end.slice(0, 4))) * 12 + Number(last.slice(5, 7)) - Number(p.end.slice(5, 7));
-  const stale = age > STALE_MONTHS;
-  const label = p.label + (known && !issuer.pref_only ? ` · акции на ${ru(known.end)}` : '') + (stale ? ' · отчёт устарел' : '');
-  return { period: p.key, label, values, shares_end: known ? known.end : null, stale,
+  const label = p.label + (known && !issuer.pref_only ? ` · акции на ${ru(known.end)}` : '');
+  return { period: p.key, label, values, shares_end: known ? known.end : null,
     metrics: issuerMetrics(values, issuer.pref_only ? null : issuer.last_price, prefAt(issuer, null)) };
 }
 

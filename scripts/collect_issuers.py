@@ -778,8 +778,9 @@ def collect_one(inn: str, g: dict, issuers: dict, has_key: bool, force: bool, st
     it.update({"inn": inn, "name": quote_name(org.get("shortName") or g.get("title") or it.get("name") or inn),
                "ticker": g["main"] or it.get("ticker") or tickers[0], "tickers": tickers,
                "sector": g.get("sector"), "gir_id": org["id"], "url": f"{GIR}/organizations-card/{org['id']}"})
-    if not g["main"]:   # торгуются только привилегированные — они и есть основной тикер
-        it.pop("pref", None)
+    if g["main"]:
+        it.pop("pref_only", None)
+    if not g["main"] and not it.get("pref"):   # торгуются только привилегированные — они и есть основной тикер (pref есть — обыкновенная не нашлась из-за сбоя)
         it["pref_only"] = True
     elif g.get("pref") and (it.get("pref") or {}).get("ticker") != g["pref"]:
         it["pref"] = {"ticker": g["pref"]}
