@@ -1000,6 +1000,8 @@ export function issuerMetrics(v, price, pref = null) {
   const eqP = g('equity_parent'), eqT = g('equity_total'), debt = g('debt'), cash = g('cash'), lp = g('lease_payments');
   // капитал акционеров < 5 % активов: ROE и P/B не информативны — null (как в Python)
   const eqB = eqP === null || (g('total_assets') !== null && eqP < EQUITY_MIN_SHARE * g('total_assets')) ? null : eqP;
+  // вся прибыль от продолжающейся деятельности (с долей миноритариев): выручка и операционная прибыль — в том же периметре
+  const niAll = addAll(g('net_income_total'), g('net_income_parent') === null ? 0 : niC === null ? null : niC - g('net_income_parent'));
   const eps = divPos(niC, sh);
   let mcap = p === null || sh === null ? null : p * sh;
   // привилегированные — по своей цене: MCap = P_обыкн × (акции − преф) + P_преф × преф
@@ -1014,9 +1016,9 @@ export function issuerMetrics(v, price, pref = null) {
     pb: divPos(mcap, eqB === null ? null : eqTang), ps: divPos(mcap, rev),
     net_debt: netDebt, ev, ebitda, ev_ebitda: divPos(ev, ebitda), nd_ebitda: divPos(netDebt, ebitda),
     fcf, fcf_yield: divPos(fcf, mcap),
-    roe: divPos(niC, eqB), roa: divPos(g('net_income_total'), g('total_assets')),
+    roe: divPos(niC, eqB), roa: divPos(niAll, g('total_assets')),
     roic: divPos(op === null ? null : op * (1 - PROFIT_TAX_RATE), addAll(eqT, debt)),
-    ebitda_margin: divPos(ebitda, rev), operating_margin: divPos(op, rev), net_margin: divPos(g('net_income_total'), rev),
+    ebitda_margin: divPos(ebitda, rev), operating_margin: divPos(op, rev), net_margin: divPos(niAll, rev),
     debt_equity: divPos(debt, eqT), payout: divPos(g('dividends_paid'), niC),
   };
 }

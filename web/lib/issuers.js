@@ -98,7 +98,7 @@ export function issuerStandalone(issuer) {
       if (!cur || (minus && !prev)) continue;
       const values = { ...cur.values };
       if (prev) {
-        const less = from ? prev.values : interimOf(cur, prev);
+        const less = from ? { ...prev.values, ...prev.restated } : interimOf(cur, prev);
         for (const k of ISSUER_FLOW_FIELDS) {
           const [a, b] = [cur.values[k], less[k]];
           const v = Number.isFinite(a) && Number.isFinite(b) ? a - b : null;

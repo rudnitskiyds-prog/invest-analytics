@@ -1375,7 +1375,8 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
       "status": "ok" | "review", "issues": ["баланс не сходится: …"],
       "values": { revenue, operating_profit, net_income_total, net_income_parent, net_income_parent_continuing,
                   total_assets, total_liabilities, equity_total, equity_parent, intangibles (НМА + гудвилл), cash,
-                  debt,            // кредиты, займы, облигации (долг. + кратк.), БЕЗ аренды и средств клиентов банка
+                  debt,            // кредиты, займы, облигации и проценты по ним (долг. + кратк.), БЕЗ аренды: если отчёт держит её в «заёмных средствах», вычитается
+                                   // у банков нет ключей revenue, operating_profit, debt, capex (drop_bank_fields)
                   lease,           // обязательства по аренде (долг. + кратк.)
                   lease_payments,  // выплаты по аренде за период: основная сумма (+ проценты, если показаны отдельно)
                   cfo, capex, depreciation /* вся: ОС, НМА, права пользования */, dividends_paid,
@@ -1383,7 +1384,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 ```
 Все значения — числа или null; млн руб., кроме EPS (руб.) и shares_mln (млн шт.).
 Необязательные поля: у периода `url` — ссылка на отчёт, из которого он взят; `verified` — сверено вручную (см. выше); `note` — пояснение к цифрам, видно под таблицей на странице эмитента (период остаётся обычным); `restated` — суммы этого же промежуточного
-периода, пересчитанные эмитентом в периметре годового отчёта (часть бизнеса продана): только для LTM и разности «год − период»; у эмитента `pref_only: true` —
+периода, пересчитанные эмитентом в периметре годового отчёта или следующего накопленного отчёта (часть бизнеса продана, сменился стандарт; null — сопоставимой суммы нет): только для LTM и разностей «год − период», «9 мес. − полугодие», «полугодие − 1 кв.»; у эмитента `pref_only: true` —
 на бирже только привилегированные акции (OMZZP, TRNFP): цена не применяется, `check_shares` число акций с ISS не сверяет.
 
 ### Формулы: `issuer_metrics` в `core/analytics/metrics.py` ≡ `issuerMetrics` в `web/lib/metrics.js` (api) + «Методика»
@@ -1397,9 +1398,9 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 * `ebitda` = operating_profit + depreciation − lease_payments (EBITDA без эффекта МСФО 16, согласована с долгом без аренды)
 * `ev_ebitda` = ev / ebitda; `nd_ebitda` = net_debt / ebitda (при ebitda ≤ 0 — null)
 * `fcf` = cfo − capex − lease_payments; `fcf_yield` = fcf / market_cap
-* `roe` = net_income_parent_continuing / equity_parent (ROE и P/B — null, если equity_parent < 5 % total_assets: при почти нулевом капитале показатели не информативны); `roa` = net_income_total / total_assets;
+* `roe` = net_income_parent_continuing / equity_parent (ROE и P/B — null, если equity_parent < 5 % total_assets: при почти нулевом капитале показатели не информативны); `roa` = ni_all / total_assets, ni_all = net_income_total − net_income_parent + net_income_parent_continuing — вся прибыль от продолжающейся деятельности (решение 26.12.2026: один периметр с выручкой, P/E и ROE; net_income_parent null — поправки нет);
   `roic` = operating_profit × (1 − 0,25) / (equity_total + debt)  (ставка налога на прибыль 25 % с 2025 г.)
-* `ebitda_margin`, `operating_margin` = operating_profit / revenue, `net_margin` = net_income_total / revenue
+* `ebitda_margin`, `operating_margin` = operating_profit / revenue, `net_margin` = ni_all / revenue
 * `debt_equity` = debt / equity_total; `payout` = dividends_paid / net_income_parent_continuing
 * доли — в долях (0.12), кратные — числа, деньги — млн руб.
 

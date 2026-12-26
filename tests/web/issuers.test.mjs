@@ -96,6 +96,12 @@ describe('issuerStandalone: отдельные кварталы и полуго�
     assert.equal(l(mk()).net_income_parent_continuing, null);
   });
 
+  test('restated полугодия действует и в разности «9 мес. − полугодие»: null в нём — квартал этой суммы не показывает', () => {
+    const q3 = (restated) => { const x = year(); x.periods.find((p) => p.period === '2024-H1').restated = restated; return issuerStandalone(x).find((r) => r.key === '2024-Q3').values; };
+    assert.equal(q3({ cfo: null }).cfo, null);
+    assert.equal(q3({ cfo: 1 }).cfo, year().periods.find((p) => p.period === '2024-9M').values.cfo - 1);
+  });
+
   test('note периода виден в таблице и в разности: пояснения обоих отчётов, без повторов', () => {
     const x = year();
     x.periods[1].note = 'А'; x.periods[2].note = 'Б';

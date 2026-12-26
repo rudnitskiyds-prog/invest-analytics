@@ -562,15 +562,20 @@ def load_previous() -> dict:
     return json.loads(text).get("issuers") or {}
 
 
-# Банки: «выручка» в отчётах определяется по-разному (процентные доходы, операционные доходы, чистые доходы), ряд несопоставим.
-# Для банков выручку не храним (как у Сбера, БСПБ, МКБ и др.): остаются прибыль, активы, капитал, ROE, P/E.
-BANK_INNS = {"4401116480", "2540283195", "7702070139"}   # Совкомбанк, Т-Банк (ТКС), ВТБ
+# Банки: «выручка» в отчётах определяется по-разному (процентные, операционные, чистые доходы), а заёмные средства — часть
+# обычной работы банка, а не долг. Выручку, операционную прибыль, долг и капзатраты банков не храним: ни EBITDA, ни чистый
+# долг, ни FCF по ним не считаются. Остаются прибыль, активы, капитал, ROE, P/E.
+BANK_INNS = {"0274062111", "2536020789", "2540283195", "4401116480", "5836900162", "7702021163", "7702045051", "7702070139",
+             "7707083893", "7718011918", "7729355614", "7734202860", "7831000027"}
+# Уралсиб, Приморье, Т-Технологии, Совкомбанк, Кузнецкий, Авангард, МТС-Банк, ВТБ, Сбербанк, РДБ, ДОМ.РФ, МКБ, БСПБ
+BANK_SKIP = ("revenue", "operating_profit", "debt", "capex")
 
 
-def drop_bank_revenue(issuers: dict) -> None:
+def drop_bank_fields(issuers: dict) -> None:
     for inn in BANK_INNS & issuers.keys():
         for p in issuers[inn].get("periods") or []:
-            p.get("values", {}).pop("revenue", None)
+            for f in BANK_SKIP:
+                p.get("values", {}).pop(f, None)
 
 
 def save(issuers: dict) -> None:
@@ -580,7 +585,7 @@ def save(issuers: dict) -> None:
     except (FileNotFoundError, ValueError):
         disk = {}
     issuers = disk | issuers   # снимок запуска новее диска (в т.ч. цены у эмитентов с сайтов и банков); ключи только с диска сохраняются
-    drop_bank_revenue(issuers)
+    drop_bank_fields(issuers)
     doc = {"updated": dt.date.today().isoformat(), "source": SOURCE, "unit": "млн руб.",
            "issuers": dict(sorted(issuers.items(), key=lambda kv: kv[1].get("ticker") or kv[0]))}
     if len(doc["issuers"]) < 0.9 * len(disk):   # потеря записей — сбой, прежний файл не затираем

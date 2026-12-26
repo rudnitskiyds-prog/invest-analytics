@@ -752,10 +752,11 @@
     <p><b>Аренда (МСФО&nbsp;16).</b> С 2019 года арендованные магазины, офисы, вышки и самолёты показываются в балансе
       как актив и обязательство, а арендные платежи «переезжают» из операционных расходов в амортизацию и проценты —
       EBITDA при этом искусственно растёт. Мы считаем долг <b>без аренды</b>: арендованный актив можно вернуть арендодателю,
-      это не то же самое, что кредит. Чтобы показатели были согласованы, из EBITDA и свободного денежного потока
+      это не то же самое, что кредит. Если в отчёте аренда спрятана внутри строки «кредиты и займы», мы её оттуда вычитаем. Чтобы показатели были согласованы, из EBITDA и свободного денежного потока
       арендные платежи вычитаются. Обязательства по аренде показаны отдельной строкой.</p>
-    <p><b>Банки.</b> У банков выручку и EBITDA не показываем: в отчётах «доходы» определяются по-разному (процентные, операционные, чистые),
-      ряд несопоставим между периодами. Остаются прибыль, активы, капитал, ROE и P/E.</p>
+    <p><b>Банки.</b> У банков выручку, EBITDA, чистый долг и свободный денежный поток не показываем: «доходы» в отчётах определяются
+      по-разному (процентные, операционные, чистые), а заёмные средства — часть обычной работы банка, а не долг.
+      Остаются прибыль, активы, капитал, ROE и P/E.</p>
   </div>
   <div class="formula-list" id="formula-list-issuers">
     <div class="formula"><div class="f-name">Прибыль на акцию и капитализация<small>Число акций — средневзвешенное число акций в обращении из отчёта; привилегированные акции (число выпущенных — по данным Мосбиржи) входят в капитализацию по своей цене, P/E считается от этой капитализации; цена — закрытие на Мосбирже на конец периода или последняя</small></div>
@@ -770,7 +771,7 @@
     <div class="formula"><div class="f-name">Свободный денежный поток, доходность FCF, окупаемость<small>Окупаемость при FCF ≤ 0 не считается</small></div>
       <math display="block"><mi>FCF</mi><mo>=</mo><mtext>опер. поток</mtext><mo>−</mo><mtext>капвложения</mtext><mo>−</mo><mtext>арендные платежи</mtext><mo>,</mo><mspace width="1em"></mspace><mfrac><mi>FCF</mi><mi>MCap</mi></mfrac><mo>,</mo><mspace width="1em"></mspace><mtext>окупаемость</mtext><mo>=</mo><mfrac><mi>MCap</mi><mi>FCF</mi></mfrac></math></div>
     <div class="formula"><div class="f-name">Рентабельность<small>ROIC — после налога на прибыль 25 % (ставка с 2025 года). Если капитал акционеров меньше 5 % активов или отрицательный, ROE и P/B не показываются: при почти нулевом капитале они дают тысячи процентов и ничего не говорят о бизнесе</small></div>
-      <math display="block"><mi>ROE</mi><mo>=</mo><mfrac><mtext>прибыль акционеров (продолж. деят.)</mtext><mtext>капитал акционеров</mtext></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>ROA</mi><mo>=</mo><mfrac><mtext>чистая прибыль</mtext><mtext>активы</mtext></mfrac></math>
+      <math display="block"><mi>ROE</mi><mo>=</mo><mfrac><mtext>прибыль акционеров (продолж. деят.)</mtext><mtext>капитал акционеров</mtext></mfrac><mo>,</mo><mspace width="1em"></mspace><mi>ROA</mi><mo>=</mo><mfrac><mtext>чистая прибыль (продолж. деят.)</mtext><mtext>активы</mtext></mfrac></math>
       <math display="block"><mi>ROIC</mi><mo>=</mo><mfrac><mrow><mtext>опер. прибыль</mtext><mo>·</mo><mo>(</mo><mn>1</mn><mo>−</mo><mn>0,25</mn><mo>)</mo></mrow><mrow><mtext>капитал</mtext><mo>+</mo><mtext>долг</mtext></mrow></mfrac></math></div>
     <div class="formula"><div class="f-name">Маржи, нагрузка, дивиденды</div>
       <math display="block"><mfrac><mi>EBITDA</mi><mtext>выручка</mtext></mfrac><mo>,</mo><mspace width="0.6em"></mspace><mfrac><mtext>опер. прибыль</mtext><mtext>выручка</mtext></mfrac><mo>,</mo><mspace width="0.6em"></mspace><mfrac><mtext>чистая прибыль</mtext><mtext>выручка</mtext></mfrac><mo>,</mo><mspace width="0.6em"></mspace><mfrac><mtext>долг</mtext><mtext>капитал</mtext></mfrac><mo>,</mo><mspace width="0.6em"></mspace><mfrac><mtext>дивиденды выплаченные</mtext><mtext>прибыль акционеров (продолж.)</mtext></mfrac></math></div>
