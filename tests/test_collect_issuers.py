@@ -262,8 +262,8 @@ EXPECTED = {"eps": 10.0, "market_cap": 1000.0, "pe": 10.0, "pb": 2.0, "ps": 1.0,
             "ebitda": 250.0,               # 200 + 90 − 40
             "ev_ebitda": 6.0, "nd_ebitda": 1.6,
             "fcf": 100.0,                  # 250 − 110 − 40
-            "fcf_yield": 0.1, "payback_years": 10.0, "roe": 0.2, "roa": 0.065,
-            "roic": 150 / 1050, "ebitda_margin": 0.25, "operating_margin": 0.2, "net_margin": 0.13,
+            "fcf_yield": 0.1, "payback_years": 10.0, "roe": 0.2, "roa": 0.055,
+            "roic": 150 / 1050, "ebitda_margin": 0.25, "operating_margin": 0.2, "net_margin": 0.11,
             "debt_equity": 0.75, "payout": 0.6}
 
 
@@ -413,8 +413,33 @@ def test_paid_llm_off_without_explicit_flag(monkeypatch):
     assert ci.paid_llm_enabled()
 
 
-def test_drop_bank_revenue_only_for_banks():
-    d = {"4401116480": {"periods": [{"values": {"revenue": 5, "net_income_total": 1}}]},
-         "1": {"periods": [{"values": {"revenue": 5}}]}}
-    ci.drop_bank_revenue(d)
-    assert "revenue" not in d["4401116480"]["periods"][0]["values"] and d["1"]["periods"][0]["values"]["revenue"] == 5
+def test_drop_bank_fields_only_for_banks():
+    v = {"revenue": 5, "operating_profit": 4, "debt": 3, "capex": 2, "net_income_total": 1}
+    d = {"4401116480": {"periods": [{"values": dict(v)}]}, "1": {"periods": [{"values": dict(v)}]}}
+    ci.drop_bank_fields(d)
+    assert d["4401116480"]["periods"][0]["values"] == {"net_income_total": 1} and d["1"]["periods"][0]["values"] == v
+
+
+def test_check_shares_skips_issuer_with_only_preferred_listed():
+    """ОМЗ: в ISS только выпуск префов, акций в отчёте в ~1000 раз больше — это не ошибка единиц."""
+    it = {"pref_only": True, "periods": [_annual(2024, 1000)]}
+    before = dict(it["periods"][0]["values"], shares_mln=1784.0)
+    it["periods"][0]["values"] = dict(before)
+    ci.check_shares(it, 1.784)
+    assert it["periods"][0]["values"] == before and it["periods"][0]["status"] == "ok"
+
+
+def test_pref_only_not_sticky(monkeypatch, tmp_path):
+    """Сбой ISS на обыкновенной акции не превращает эмитента в «только префы», а найденная обыкновенная снимает пометку."""
+    monkeypatch.setattr(ci, "gir_org", lambda inn: {"id": 1, "hasKfo": True, "shortName": "А"})
+    monkeypatch.setattr(ci, "gir_reports", lambda org: [])
+    run = lambda issuers, **g: ci.collect_one("1", {"tickers": ["AAAAP"], "main": None, "sector": None, "title": "А", **g},  # noqa: E731
+                                              issuers, False, False, 0.0, tmp_path)
+    d = {"1": {"periods": [_annual(2024, 1000)], "ticker": "AAAA", "tickers": ["AAAA", "AAAAP"], "pref": {"ticker": "AAAAP"}}}
+    run(d, pref="AAAAP")
+    assert "pref_only" not in d["1"] and d["1"]["pref"]["ticker"] == "AAAAP"
+    d = {"1": {"periods": [_annual(2024, 1000)], "ticker": "AAAAP", "tickers": ["AAAAP"], "pref_only": True}}
+    run(d, pref="AAAAP")
+    assert d["1"]["pref_only"] is True
+    run(d, main="AAAA", pref="AAAAP", tickers=["AAAA", "AAAAP"])
+    assert "pref_only" not in d["1"] and d["1"]["ticker"] == "AAAA"

@@ -35,6 +35,7 @@ export const COLUMNS = {
     { key: 'nd_ebitda', label: 'Чистый долг / EBITDA', type: 'num', group: 'Мультипликаторы' },
     { key: 'roe', label: 'ROE', type: 'pct', group: 'Мультипликаторы' },
     { key: 'dividend_yield', label: 'Див. доходность (12 мес.)', type: 'pct', group: 'Мультипликаторы' },
+    { key: 'report_period', label: 'Отчётность', type: 'text', group: 'Мультипликаторы' },
   ],
   funds: [
     ...ID,
@@ -119,13 +120,14 @@ function stocks(stats, shares, fund, iss) {
     const t = ti.get(secid);
     const f = fd[secid] || {};
     const it = issBy.get(secid);
-    const m = (it && currentMetrics(it)?.metrics) || {};
+    const cur = it && currentMetrics(it);
+    const m = cur?.metrics || {};
     return {
       secid, name: (t && t.name) || (st.get(secid) || {}).name || secid, ...logo(t),
       sector: t && t.sector ? SECTOR_LABELS[t.sector] || t.sector : null,
       ...risk(st.get(secid)),
       pe: m.pe ?? null, pb: m.pb ?? null, ps: m.ps ?? null, ev_ebitda: m.ev_ebitda ?? null, nd_ebitda: m.nd_ebitda ?? null,
-      roe: m.roe ?? null, dividend_yield: pct(f.dividend_yield_ttm), issuer: it ? it.ticker : null,
+      roe: m.roe ?? null, report_period: cur?.label ?? null, dividend_yield: pct(f.dividend_yield_ttm), issuer: it ? it.ticker : null,
     };
   });
 }

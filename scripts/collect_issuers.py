@@ -562,15 +562,20 @@ def load_previous() -> dict:
     return json.loads(text).get("issuers") or {}
 
 
-# Банки: «выручка» в отчётах определяется по-разному (процентные доходы, операционные доходы, чистые доходы), ряд несопоставим.
-# Для банков выручку не храним (как у Сбера, БСПБ, МКБ и др.): остаются прибыль, активы, капитал, ROE, P/E.
-BANK_INNS = {"4401116480", "2540283195", "7702070139"}   # Совкомбанк, Т-Банк (ТКС), ВТБ
+# Банки: «выручка» в отчётах определяется по-разному (процентные, операционные, чистые доходы), а заёмные средства — часть
+# обычной работы банка, а не долг. Выручку, операционную прибыль, долг и капзатраты банков не храним: ни EBITDA, ни чистый
+# долг, ни FCF по ним не считаются. Остаются прибыль, активы, капитал, ROE, P/E.
+BANK_INNS = {"0274062111", "2536020789", "2540283195", "4401116480", "5836900162", "7702021163", "7702045051", "7702070139",
+             "7707083893", "7718011918", "7729355614", "7734202860", "7831000027"}
+# Уралсиб, Приморье, Т-Технологии, Совкомбанк, Кузнецкий, Авангард, МТС-Банк, ВТБ, Сбербанк, РДБ, ДОМ.РФ, МКБ, БСПБ
+BANK_SKIP = ("revenue", "operating_profit", "debt", "capex")
 
 
-def drop_bank_revenue(issuers: dict) -> None:
+def drop_bank_fields(issuers: dict) -> None:
     for inn in BANK_INNS & issuers.keys():
         for p in issuers[inn].get("periods") or []:
-            p.get("values", {}).pop("revenue", None)
+            for f in BANK_SKIP:
+                p.get("values", {}).pop(f, None)
 
 
 def save(issuers: dict) -> None:
@@ -580,7 +585,7 @@ def save(issuers: dict) -> None:
     except (FileNotFoundError, ValueError):
         disk = {}
     issuers = disk | issuers   # снимок запуска новее диска (в т.ч. цены у эмитентов с сайтов и банков); ключи только с диска сохраняются
-    drop_bank_revenue(issuers)
+    drop_bank_fields(issuers)
     doc = {"updated": dt.date.today().isoformat(), "source": SOURCE, "unit": "млн руб.",
            "issuers": dict(sorted(issuers.items(), key=lambda kv: kv[1].get("ticker") or kv[0]))}
     if len(doc["issuers"]) < 0.9 * len(disk):   # потеря записей — сбой, прежний файл не затираем
@@ -640,7 +645,7 @@ def check_shares(it: dict, iss_mln: Optional[float]) -> None:
     """Сверка числа акций из отчёта с выпуском в ISS (обыкновенные + привилегированные).
     ≈×1000 — модель ошиблась в единицах EPS или акций: масштаб правится (прибыль / акции = EPS сохраняется);
     больше 1,3 или меньше 0,15 — период на проверку. Выкуп, казначейские акции и допэмиссия дают 0,15–1,3."""
-    if not iss_mln:
+    if not iss_mln or it.get("pref_only"):   # торгуются только префы (ОМЗ, Транснефть): их выпуск не сравним с числом акций
         return
     ends = [p["end"] for p in it["periods"] if p.get("end")]
     recent = (dt.date.fromisoformat(max(ends)) - dt.timedelta(days=730)).isoformat() if ends else ""
@@ -778,8 +783,10 @@ def collect_one(inn: str, g: dict, issuers: dict, has_key: bool, force: bool, st
     it.update({"inn": inn, "name": quote_name(org.get("shortName") or g.get("title") or it.get("name") or inn),
                "ticker": g["main"] or it.get("ticker") or tickers[0], "tickers": tickers,
                "sector": g.get("sector"), "gir_id": org["id"], "url": f"{GIR}/organizations-card/{org['id']}"})
-    if not g["main"]:   # торгуются только привилегированные — они и есть основной тикер
-        it.pop("pref", None)
+    if g["main"]:
+        it.pop("pref_only", None)
+    if not g["main"] and not it.get("pref"):   # торгуются только привилегированные — они и есть основной тикер (pref есть — обыкновенная не нашлась из-за сбоя)
+        it["pref_only"] = True
     elif g.get("pref") and (it.get("pref") or {}).get("ticker") != g["pref"]:
         it["pref"] = {"ticker": g["pref"]}
     it.setdefault("prices", {})

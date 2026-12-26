@@ -1375,13 +1375,17 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
       "status": "ok" | "review", "issues": ["баланс не сходится: …"],
       "values": { revenue, operating_profit, net_income_total, net_income_parent, net_income_parent_continuing,
                   total_assets, total_liabilities, equity_total, equity_parent, intangibles (НМА + гудвилл), cash,
-                  debt,            // кредиты, займы, облигации (долг. + кратк.), БЕЗ аренды и средств клиентов банка
+                  debt,            // кредиты, займы, облигации и проценты по ним (долг. + кратк.), БЕЗ аренды: если отчёт держит её в «заёмных средствах», вычитается
+                                   // у банков нет ключей revenue, operating_profit, debt, capex (drop_bank_fields)
                   lease,           // обязательства по аренде (долг. + кратк.)
                   lease_payments,  // выплаты по аренде за период: основная сумма (+ проценты, если показаны отдельно)
                   cfo, capex, depreciation /* вся: ОС, НМА, права пользования */, dividends_paid,
                   eps_basic /* руб. */, shares_mln /* средневзвешенное число акций в обращении */, shares_derived: bool } } ] } } }
 ```
 Все значения — числа или null; млн руб., кроме EPS (руб.) и shares_mln (млн шт.).
+Необязательные поля: у периода `url` — ссылка на отчёт, из которого он взят; `verified` — сверено вручную (см. выше); `note` — пояснение к цифрам, видно под таблицей на странице эмитента (период остаётся обычным); `restated` — суммы этого же промежуточного
+периода, пересчитанные эмитентом в периметре годового отчёта или следующего накопленного отчёта (часть бизнеса продана, сменился стандарт; null — сопоставимой суммы нет): только для LTM и разностей «год − период», «9 мес. − полугодие», «полугодие − 1 кв.»; у эмитента `pref_only: true` —
+на бирже только привилегированные акции (OMZZP, TRNFP): цена не применяется, `check_shares` число акций с ISS не сверяет.
 
 ### Формулы: `issuer_metrics` в `core/analytics/metrics.py` ≡ `issuerMetrics` в `web/lib/metrics.js` (api) + «Методика»
 `issuerMetrics(v, price)` → объект; v — values периода с потоками за 12 мес. (год или LTM), price — руб. за акцию или null.
@@ -1394,9 +1398,9 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 * `ebitda` = operating_profit + depreciation − lease_payments (EBITDA без эффекта МСФО 16, согласована с долгом без аренды)
 * `ev_ebitda` = ev / ebitda; `nd_ebitda` = net_debt / ebitda (при ebitda ≤ 0 — null)
 * `fcf` = cfo − capex − lease_payments; `fcf_yield` = fcf / market_cap
-* `roe` = net_income_parent_continuing / equity_parent (ROE и P/B — null, если equity_parent < 5 % total_assets: при почти нулевом капитале показатели не информативны); `roa` = net_income_total / total_assets;
+* `roe` = net_income_parent_continuing / equity_parent (ROE и P/B — null, если equity_parent < 5 % total_assets: при почти нулевом капитале показатели не информативны); `roa` = ni_all / total_assets, ni_all = net_income_total − net_income_parent + net_income_parent_continuing — вся прибыль от продолжающейся деятельности (решение 26.12.2026: один периметр с выручкой, P/E и ROE; net_income_parent null — поправки нет);
   `roic` = operating_profit × (1 − 0,25) / (equity_total + debt)  (ставка налога на прибыль 25 % с 2025 г.)
-* `ebitda_margin`, `operating_margin` = operating_profit / revenue, `net_margin` = net_income_total / revenue
+* `ebitda_margin`, `operating_margin` = operating_profit / revenue, `net_margin` = ni_all / revenue
 * `debt_equity` = debt / equity_total; `payout` = dividends_paid / net_income_parent_continuing
 * доли — в долях (0.12), кратные — числа, деньги — млн руб.
 
@@ -1410,24 +1414,30 @@ net_income_parent_continuing, lease_payments, cfo, capex, depreciation, dividend
   (status ok/review) и вычисленные LTM: для каждого промежуточного периода P года N, если есть год N−1 и тот же период
   N−1 (все status ok) — key `"<P>-LTM"`, label «12 мес. до 30.06.2026», annual: true. Подписи: «2025», «1 пол. 2026»,
   «9 мес. 2025», «1 кв. 2026». price — prices[end] или null.
-* `issuerTable(issuer) -> [{key, label, annual, status, values, metrics}]` — по всем периодам; metrics = issuerMetrics
+  Проверенный период без единой суммы пропускается (не вытесняет последний отчёт и не участвует в LTM).
+* `issuerStandalone(issuer) -> [{key, label, end, months, derived, url, note, values, metrics}]` — отдельные кварталы (`2024-Q1…Q4`) и полугодия
+  (`2024-H1`, `2024-H2`): потоки — разность накопленных сумм проверенных отчётов одного года, баланс — на конец периода, `eps_basic` null.
+  Неотрицательные статьи (выручка, аренда, capex, амортизация, дивиденды) с минусом после вычитания — null; выручка ≤ 0 — периода нет.
+* `issuerTable(issuer) -> [{key, label, annual, status, url, note, values, metrics}]` — по всем периодам; metrics = issuerMetrics
   для annual (год, LTM) и только маржи/долг/net_debt для неполных периодов (мультипликаторы — null).
-* `currentMetrics(issuer) -> {period: key, label, metrics} | null` — последний annual-период со status ok и last_price
-  (для «Акций» и колонки «сейчас»).
+* `currentMetrics(issuer) -> {period: key, label, metrics, values, shares_end} | null` — последний annual-период со status ok и last_price
+  (для «Акций» и «Сейчас» на странице эмитента). Нет `shares_mln` в последнем отчёте — последнее раскрытое, дата в `shares_end` и в `label`.
+  `pref_only` — цена не используется.
 * `loadIssuersScreener(periodKey|null, {base, fetchImpl}) -> {updated, source, periods: [{key, label}], columns, rows}`:
   periodKey null — «Текущие» (currentMetrics, цена последняя); иначе — год/LTM по выбранному ключу (одинаковые ключи у
   всех эмитентов: "2024", "2025", "2026-H1-LTM"). Строки: `{inn, ticker, name, sector, logo, logo_color, period_label, ...metrics,
   revenue, net_income_parent_continuing, ebitda, net_debt, lease}`; columns — как у loadScreener (key, label, type, group).
 * `findIssuer(issuers, tickerOrInn)` — по ИНН или любому тикеру.
 * `loadScreener('stocks')`: колонки `pe, pb, ev_ebitda, roe` теперь из `currentMetrics` эмитента (T-Invest для них не
-  используется), добавить `ps` и `nd_ebitda`; строка получает `issuer: <тикер страницы эмитента> | null`.
+  используется), добавить `ps` и `nd_ebitda`, `report_period` — подпись из `currentMetrics` (с датой числа акций); строка получает `issuer: <тикер страницы эмитента> | null`.
   `dividend_yield` остаётся из T-Invest (это не отчётность).
 
 ### Интерфейс (site)
 * Вкладка «Эмитенты» в `screenerTabs` (после «Акции»), маршрут `#/screener/issuers?p=<periodKey>`; меню «Скринеры» —
   пункт «Эмитенты». Таблица как у скринеров (сортировка, выбор колонок, поиск, CSV), над ней — выбор периода
   (`periods`), дата и источник со ссылкой на ГИР БО. Клик по эмитенту → `#/issuer/<ticker>`.
-* Страница эмитента `#/issuer/<ticker>?vs=<ticker2>`: шапка (название, тикеры — ссылки на страницы бумаг, ИНН, ссылка
+* Страница эмитента `#/issuer/<ticker>?vs=<ticker2>&p=<период>&m=<показатель>&g=<q|h>`: виды таблицы — годы, кварталы, полугодия, LTM, с начала года
+  (периоды с 2021 года, под заголовком — ссылка на отчёт); график — годы + свежий LTM, кварталы или полугодия; шапка (название, тикеры — ссылки на страницы бумаг, ИНН, ссылка
   «Отчётность в ГИР БО» → url); таблица «показатель × период» (абсолютные: выручка, EBITDA, прибыль акционеров
   (продолж. деят.), активы, капитал, долг, аренда, денежные средства, FCF; мультипликаторы и рентабельность);
   периоды «на проверке» — серым с подсказкой issues; графики динамики (barChart) по выбранному показателю;

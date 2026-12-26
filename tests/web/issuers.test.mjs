@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { issuerPeriods, issuerTable, currentMetrics, loadIssuersScreener, findIssuer, loadIssuers } from '../../web/lib/issuers.js';
+import { issuerPeriods, issuerTable, issuerStandalone, currentMetrics, loadIssuersScreener, findIssuer, loadIssuers } from '../../web/lib/issuers.js';
 import { response } from './_helpers.mjs';
 
 function fakeFetch(files) {
@@ -57,12 +57,95 @@ describe('issuerPeriods', () => {
   });
 
   test('подписи 9 мес. и 1 кв.', () => {
-    const ps = issuerPeriods({ periods: [per('2025-9M', '2025-09-30', 9, {}), per('2026-Q1', '2026-03-31', 3, {})] });
+    const ps = issuerPeriods({ periods: [per('2025-9M', '2025-09-30', 9, { revenue: 1 }), per('2026-Q1', '2026-03-31', 3, { revenue: 1 })] });
     assert.deepEqual(ps.map((p) => p.label), ['9 мес. 2025', '1 кв. 2026']);
   });
 });
 
+describe('issuerStandalone: отдельные кварталы и полугодия', () => {
+  const year = (over = {}) => ({ periods: [per('2024-Q1', '2024-03-31', 3, { ...flows(100, 10), ...bal, ...over.q1 }),
+    per('2024-H1', '2024-06-30', 6, { ...flows(250, 30), ...bal, cash: 50, ...over.h1 }, over.h1st),
+    per('2024-9M', '2024-09-30', 9, { ...flows(450, 25), ...bal }), per('2024', '2024-12-31', 12, { ...flows(700, 60), ...bal, eps_basic: 6, ...over.fy })] });
+  const pick = (x, f) => Object.fromEntries(issuerStandalone(x).map((r) => [r.key, r.values[f]]));
+
+  test('разность накопленных сумм; баланс — на конец; сумма кварталов = год', () => {
+    const rev = pick(year(), 'revenue');
+    assert.deepEqual(rev, { '2024-Q1': 100, '2024-Q2': 150, '2024-H1': 250, '2024-Q3': 200, '2024-Q4': 250, '2024-H2': 450 });
+    assert.equal(rev['2024-Q1'] + rev['2024-Q2'] + rev['2024-Q3'] + rev['2024-Q4'], 700);
+    assert.equal(pick(year(), 'net_income_total')['2024-Q3'], -5, 'квартальный убыток остаётся');
+    const q2 = issuerStandalone(year()).find((r) => r.key === '2024-Q2');
+    assert.equal(q2.label, '2 кв. 2024');
+    assert.equal(q2.values.cash, 50);
+    assert.equal(q2.metrics.pe, null, 'мультипликаторы квартала не считаем');
+    assert.equal(issuerStandalone(year()).find((r) => r.key === '2024-Q4').values.eps_basic, null);
+  });
+
+  test('часть бизнеса продана: год минус пересчитанное полугодие, LTM так же; без пересчёта прибыль от продолжающейся — null', () => {
+    const v = (rev, parent, cont) => ({ ...flows(rev, parent), ...bal, net_income_parent: parent, net_income_parent_continuing: cont });
+    const mk = (restated) => ({ periods: [{ ...per('2025-H1', '2025-06-30', 6, v(3600, 280, 280)), restated },
+      per('2025', '2025-12-31', 12, v(3800, -1000, 90)), per('2026-H1', '2026-06-30', 6, v(2000, 430, 430))] });
+    const h2 = (x) => issuerStandalone(x).find((r) => r.key === '2025-H2').values;
+    const l = (x) => issuerPeriods(x).find((r) => r.key === '2026-H1-LTM').values;
+    const x = mk({ revenue: 1900, net_income_parent_continuing: 85 });
+    assert.equal(h2(x).revenue, 1900);
+    assert.equal(h2(x).net_income_parent_continuing, 5);
+    assert.equal(l(x).revenue, 3900);
+    assert.equal(l(x).net_income_parent_continuing, 435);
+    assert.equal(issuerStandalone(x).find((r) => r.key === '2025-H1').values.revenue, 3600, 'само полугодие — как в отчёте');
+    assert.equal(h2(mk()).net_income_parent_continuing, null);
+    assert.equal(l(mk()).net_income_parent_continuing, null);
+  });
+
+  test('restated полугодия действует и в разности «9 мес. − полугодие»: null в нём — квартал этой суммы не показывает', () => {
+    const q3 = (restated) => { const x = year(); x.periods.find((p) => p.period === '2024-H1').restated = restated; return issuerStandalone(x).find((r) => r.key === '2024-Q3').values; };
+    assert.equal(q3({ cfo: null }).cfo, null);
+    assert.equal(q3({ cfo: 1 }).cfo, year().periods.find((p) => p.period === '2024-9M').values.cfo - 1);
+  });
+
+  test('note периода виден в таблице и в разности: пояснения обоих отчётов, без повторов', () => {
+    const x = year();
+    x.periods[1].note = 'А'; x.periods[2].note = 'Б';
+    const n = Object.fromEntries(issuerStandalone(x).map((r) => [r.key, r.note]));
+    assert.deepEqual(n, { '2024-Q1': null, '2024-Q2': 'А', '2024-H1': 'А', '2024-Q3': 'Б. А', '2024-Q4': 'Б', '2024-H2': 'А' });
+    assert.equal(issuerTable(x).find((r) => r.key === '2024-H1').note, 'А');
+  });
+
+  test('нет или на проверке один из отчётов — разности нет; пересчитанный год не даёт отрицательных статей', () => {
+    assert.deepEqual(Object.keys(pick(year({ h1st: 'review' }), 'revenue')), ['2024-Q1', '2024-Q4']);
+    assert.equal(pick(year({ fy: { capex: 1 }, h1: { capex: 5 } }), 'capex')['2024-H2'], null);
+    assert.ok(!('2024-H2' in pick(year({ fy: { revenue: 200 } }), 'revenue')), 'выручка года меньше полугодия — периода нет');
+    assert.equal(pick(year({ q1: { cfo: null } }), 'cfo')['2024-Q2'], null);
+    assert.deepEqual(issuerStandalone(null), []);
+  });
+});
+
 describe('issuerTable и currentMetrics', () => {
+  test('пустой период не вытесняет последний отчёт', () => {
+    const x = { ...BBB, periods: [...BBB.periods.slice(1, 2), per('2026-H1', '2026-06-30', 6, { revenue: null, lease_payments: 0, shares_derived: false })] };
+    assert.deepEqual(issuerPeriods(x).map((p) => p.key), ['2025']);
+    assert.equal(currentMetrics(x).period, '2025');
+  });
+
+  test('нет числа акций — последнее раскрытое с датой в подписи; возраст отчёта не помечается', () => {
+    const x = { ...BBB, last_date: '2026-12-25', periods: [per('2024', '2024-12-31', 12, { ...flows(300, 30), ...bal }),
+      per('2025', '2025-12-31', 12, { ...flows(400, 40), ...bal, shares_mln: null })] };
+    const c = currentMetrics(x);
+    assert.equal(c.metrics.market_cap, 500);
+    assert.equal(c.label, '2025 · акции на 31.12.2024');
+    assert.equal(c.shares_end, '2024-12-31');
+    const old = currentMetrics({ ...x, periods: x.periods.slice(0, 1) });
+    assert.equal(old.label, '2024');
+  });
+
+  test('торгуются только префы — мультипликаторов от цены нет, рентабельность есть', () => {
+    const x = { ...AAA, pref_only: true };
+    const c = currentMetrics(x);
+    assert.equal(c.metrics.market_cap, null);
+    assert.equal(c.metrics.pe, null);
+    assert.ok(c.metrics.roe > 0);
+    assert.ok(issuerTable(x).every((r) => r.metrics.market_cap === null));
+  });
+
   test('неполный период — без мультипликаторов, маржи есть', () => {
     const t = issuerTable(AAA);
     const h1 = t.find((r) => r.key === '2026-H1');
