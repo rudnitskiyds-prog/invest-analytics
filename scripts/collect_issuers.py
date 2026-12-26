@@ -780,6 +780,7 @@ def collect_one(inn: str, g: dict, issuers: dict, has_key: bool, force: bool, st
                "sector": g.get("sector"), "gir_id": org["id"], "url": f"{GIR}/organizations-card/{org['id']}"})
     if not g["main"]:   # торгуются только привилегированные — они и есть основной тикер
         it.pop("pref", None)
+        it["pref_only"] = True
     elif g.get("pref") and (it.get("pref") or {}).get("ticker") != g["pref"]:
         it["pref"] = {"ticker": g["pref"]}
     it.setdefault("prices", {})

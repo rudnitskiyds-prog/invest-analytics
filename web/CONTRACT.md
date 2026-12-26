@@ -1382,7 +1382,7 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
                   eps_basic /* руб. */, shares_mln /* средневзвешенное число акций в обращении */, shares_derived: bool } } ] } } }
 ```
 Все значения — числа или null; млн руб., кроме EPS (руб.) и shares_mln (млн шт.).
-Необязательные поля: у периода `url` — ссылка на отчёт, из которого он взят; `verified` — сверено вручную (см. выше); у эмитента `pref_only: true` —
+Необязательные поля: у периода `url` — ссылка на отчёт, из которого он взят; `verified` — сверено вручную (см. выше); `note` — пояснение без сверки (период остаётся обычным); у эмитента `pref_only: true` —
 на бирже только привилегированные акции (OMZZP, TRNFP): цена не применяется, `check_shares` число акций с ISS не сверяет.
 
 ### Формулы: `issuer_metrics` в `core/analytics/metrics.py` ≡ `issuerMetrics` в `web/lib/metrics.js` (api) + «Методика»
@@ -1427,7 +1427,7 @@ net_income_parent_continuing, lease_payments, cfo, capex, depreciation, dividend
   revenue, net_income_parent_continuing, ebitda, net_debt, lease}`; columns — как у loadScreener (key, label, type, group).
 * `findIssuer(issuers, tickerOrInn)` — по ИНН или любому тикеру.
 * `loadScreener('stocks')`: колонки `pe, pb, ev_ebitda, roe` теперь из `currentMetrics` эмитента (T-Invest для них не
-  используется), добавить `ps` и `nd_ebitda`; строка получает `issuer: <тикер страницы эмитента> | null`.
+  используется), добавить `ps` и `nd_ebitda`, `report_period` — подпись из `currentMetrics` (дата числа акций, «отчёт устарел»); строка получает `issuer: <тикер страницы эмитента> | null`.
   `dividend_yield` остаётся из T-Invest (это не отчётность).
 
 ### Интерфейс (site)

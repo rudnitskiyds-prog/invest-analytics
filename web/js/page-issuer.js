@@ -215,9 +215,9 @@ function multiples(mod, iss, vss) {
   const rows = [...MULT, ...PROF.slice(0, 3)].filter(([k]) => cols.some((c) => c.r && pick(c.r, k) != null));
   sec.append(h("div", { class: "chart-head" }, h("label", { class: "iss-metric" }, h("span", { class: "muted" }, "Период"), sel)),
     h("p", { class: "card-sub" }, key === "now"
-      ? `Цена акции — последнее закрытие на Мосбирже (${fmtDate(iss.last_date)}). Отчётность: ${cols.filter((c) => c.r).map((c) => `${c.x.ticker} — ${c.r.label}`).join("; ")}`
+      ? `Цена акции — последнее закрытие на Мосбирже (${iss.ticker} — ${fmtDate(iss.last_date)}). Отчётность: ${cols.filter((c) => c.r).map((c) => `${c.x.ticker} — ${c.r.label}`).join("; ")}`
       : "Цена акции — закрытие на Мосбирже на конец периода",
-      iss.pref_only ? ". На бирже торгуются только привилегированные акции: капитализация, P/E и другие мультипликаторы от цены не считаются" : "",
+      who.some((x) => x.pref_only) ? `. ${who.filter((x) => x.pref_only).map((x) => x.ticker).join(", ")}: на бирже торгуются только привилегированные акции, капитализация, P/E и другие мультипликаторы от цены не считаются` : "",
       cols.some((c) => !c.r) ? `. Нет отчёта за этот период: ${cols.filter((c) => !c.r).map((c) => c.x.ticker).join(", ")}` : ""));
   sec.append(tableWrap(h("table", { class: "scr-table iss-cur" },
     h("caption", { class: "sr-only" }, "Мультипликаторы за выбранный период"),
@@ -241,12 +241,15 @@ const CHART_ROWS = {
   h: (mod, x) => mod.issuerStandalone(x).filter((r) => !isQuarter(r) && r.end >= FROM),
 };
 const CHART_VIEWS = [["year", "Годы"], ["q", "Кварталы"], ["h", "Полугодия"]];
-/** Короткая подпись оси: 2024 | LTM 09.26 | 1к24 | 1п24. */
+/** Свежие LTM эмитентов стоят рядом, даже если отчёты за разные даты (даты — в подписи над графиком). */
+const chartKey = (r) => (r.key.endsWith("-LTM") ? "LTM" : "derived" in r ? r.end : r.key);   // квартал — по дате конца: у Диасофта год до 31 марта
+/** Короткая подпись оси: 2024 | LTM | 1к24 | 1п24. */
 const axisLabel = (r) => {
-  const yy = r.key.slice(2, 4);
-  if (r.key.endsWith("-LTM")) return `LTM ${r.end.slice(5, 7)}.${r.end.slice(2, 4)}`;
-  const m = /-([QH])(\d)$/.exec(r.key);
-  return m ? `${m[2]}${m[1] === "Q" ? "к" : "п"}${yy}` : r.key.slice(0, 4);
+  if (r.key.endsWith("-LTM")) return "LTM";
+  if (!("derived" in r)) return r.key.slice(0, 4);
+  const [yy, month] = [r.end.slice(2, 4), Number(r.end.slice(5, 7))];
+  if (isQuarter(r)) return `${month / 3}к${yy}`;
+  return month % 6 ? `до ${r.end.slice(5, 7)}.${yy}` : `${month / 6}п${yy}`;
 };
 
 /** График динамики по выбранному показателю (проверенные периоды); эмитенты для сравнения — рядом. */
@@ -286,8 +289,13 @@ function charts(mod, iss, vss) {
     sub, h("div", { class: "chart-box short" }, canvas));
   const draw = (k) => {
     const [, label, kind] = ALL.get(k);
+    const ltms = [];
     const keys = new Map();   // key → {label, end}
-    for (const w of who) for (const r of w.rows) if (pick(r, k) != null) keys.set(r.key, { label: axisLabel(r), end: r.end || "" });
+    for (const w of who) for (const r of w.rows) if (pick(r, k) != null) {
+      const isLtm = r.key.endsWith("-LTM");
+      if (isLtm) ltms.push(`${vss.length ? `${w.x.ticker} ` : ""}до ${fmtDate(r.end)}`);
+      keys.set(chartKey(r), { label: axisLabel(r), end: isLtm ? "9999" : r.end || "" });
+    }
     const order = [...keys].sort((a, b) => a[1].end.localeCompare(b[1].end));
     if (!order.length) {
       destroyChart(canvas);
@@ -296,10 +304,10 @@ function charts(mod, iss, vss) {
       return;
     }
     canvas.parentElement.hidden = false;
-    sub.textContent = `${label}${kind === "bn" ? ", млрд ₽" : ""}: ${view === "year" ? "годы и последние 12 месяцев (LTM)" : view === "q" ? "отдельные кварталы" : "отдельные полугодия"}. Периоды на проверке не показаны.`;
+    sub.textContent = `${label}${kind === "bn" ? ", млрд ₽" : ""}: ${view === "year" ? `годы${ltms.length ? ` и последние 12 месяцев (LTM: ${ltms.join(", ")})` : ""}` : view === "q" ? "отдельные кварталы" : "отдельные полугодия"}. Периоды на проверке не показаны.`;
     const scale = (v) => (v == null ? null : kind === "bn" ? v / 1000 : v);
     const series = who.map((w) => {
-      const m = new Map(w.rows.map((r) => [r.key, pick(r, k)]));
+      const m = new Map(w.rows.map((r) => [chartKey(r), pick(r, k)]));
       return { name: w.x.ticker, values: order.map(([kk]) => scale(m.get(kk) ?? null)) };
     });
     try {
@@ -359,7 +367,7 @@ function periodTable(mod, iss) {
           rows.map((r) => h("td", { class: "num" }, reportUrl(r.url)
             ? h("a", { href: r.url, target: "_blank", rel: "noopener", "aria-label": `Отчёт за период ${r.label}` }, "Открыть ↗") : "—"))) : null),
       groups.map(([title, list]) => h("tbody", {},
-        h("tr", { class: "iss-group" }, h("th", { scope: "rowgroup", colspan: rows.length + 1 }, title)),
+        h("tr", { class: "iss-group" }, h("th", { scope: "rowgroup", colspan: rows.length + 1 }, h("span", {}, title))),
         list.map(([k, label, kind]) => h("tr", {},
           h("th", { scope: "row" }, label, colHint(k)),
           rows.map((r) => h("td", { class: `num${review(r) ? " iss-review" : ""}` }, fmtV(kind, pick(r, k)))))))))),

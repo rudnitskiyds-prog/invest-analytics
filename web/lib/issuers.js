@@ -130,7 +130,7 @@ const STALE_MONTHS = 18; // годовой отчёт выходит за 4 ме
  */
 export function currentMetrics(issuer) {
   if (!issuer || !Number.isFinite(issuer.last_price)) return null;
-  const ps = issuerPeriods(issuer).filter((p) => p.annual && p.status === 'ok');
+  const ps = issuerPeriods(issuer).filter((p) => p.annual && p.status === 'ok' && p.end);
   // LTM и год с одним концом невозможны; при равном end LTM идёт после своего периода — берём последний
   const p = ps.sort((a, b) => String(a.end).localeCompare(String(b.end))).at(-1);
   if (!p) return null;
