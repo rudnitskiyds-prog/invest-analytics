@@ -3,7 +3,7 @@
  * мультипликаторы (issuerMetrics из metrics.js) и скринер «Эмитенты». Контракт — web/CONTRACT.md, «Эмитенты».
  */
 import { getCached, DEFAULT_DATA_BASE } from './data.js';
-import { issuerMetrics, ltm } from './metrics.js';
+import { ISSUER_FLOW_FIELDS, issuerMetrics, ltm } from './metrics.js';
 import { SECTOR_LABELS } from './sector-labels.js';
 
 export const GIR_URL = 'https://bo.nalog.gov.ru';
@@ -37,25 +37,67 @@ function periodLabel(key, end) {
  * и тот же период N−1 (все status ok). price — prices[end] или null.
  */
 export function issuerPeriods(issuer) {
-  const ps = (issuer && issuer.periods) || [];
-  const prices = (issuer && issuer.prices) || {};
+  const ps = reported(issuer);
+  // торгуются только префы: их цена не относится к обыкновенным акциям — капитализации нет
+  const prices = (issuer && !issuer.pref_only && issuer.prices) || {};
   const by = new Map(ps.map((p) => [p.period, p]));
   const out = [];
   for (const p of ps) {
     const annual = p.months === 12;
     const price = p.end && Number.isFinite(prices[p.end]) ? prices[p.end] : null;
     out.push({ key: p.period, label: periodLabel(p.period, p.end), end: p.end, months: p.months, annual, status: p.status,
-      issues: p.issues || [], values: p.values || {}, price, pref: prefAt(issuer, p.end) });
+      issues: p.issues || [], url: p.url || null, values: p.values || {}, price, pref: prefAt(issuer, p.end) });
     if (annual) continue;
     const y = Number(p.period.slice(0, 4));
     const fy = by.get(String(y - 1));
     const prev = by.get(`${y - 1}${p.period.slice(4)}`);
     if (p.status === 'ok' && fy && fy.status === 'ok' && prev && prev.status === 'ok') {
       out.push({ key: `${p.period}-LTM`, label: `12 мес. до ${ru(p.end)}`, end: p.end, months: 12, annual: true,
-        status: 'ok', issues: [], values: ltm(fy.values, p.values, prev.values), price, pref: prefAt(issuer, p.end) });
+        status: 'ok', issues: [], url: p.url || null, values: ltm(fy.values, p.values, prev.values), price, pref: prefAt(issuer, p.end) });
     }
   }
   return out;
+}
+
+/** Периоды с данными: проверенный период без единой суммы (отчёт раскрыт без форм) — не отчёт, LTM из него не строим. */
+const hasData = (p) => Object.entries(p.values || {}).some(([k, v]) => Number.isFinite(v) && k !== 'shares_mln' && k !== 'eps_basic');
+const reported = (issuer) => ((issuer && issuer.periods) || []).filter((p) => p.status !== 'ok' || hasData(p));
+
+// отдельный период = накопленный итог − предыдущий накопленный итог того же года: [ключ, подпись, из чего, что вычесть, месяцев]
+const STANDALONE = [['-Q1', '1 кв.', '-Q1', null, 3], ['-Q2', '2 кв.', '-H1', '-Q1', 3], ['-Q3', '3 кв.', '-9M', '-H1', 3],
+  ['-Q4', '4 кв.', '', '-9M', 3], ['-H1', '1 пол.', '-H1', null, 6], ['-H2', '2 пол.', '', '-H1', 6]];
+// эти суммы не бывают отрицательными: минус после вычитания — статью в отчётах года классифицировали по-разному
+const NON_NEGATIVE = ['revenue', 'lease_payments', 'capex', 'depreciation', 'dividends_paid'];
+
+/**
+ * Отдельные кварталы и полугодия (отчёты раскрывают суммы с начала года): строки как у issuerTable + {months, derived}.
+ * Потоки — разность проверенных отчётов одного года, баланс — на конец периода. Выручка ≤ 0 (год пересчитан) — периода нет.
+ */
+export function issuerStandalone(issuer) {
+  const ps = reported(issuer).filter((p) => p.status === 'ok');
+  const by = new Map(ps.map((p) => [p.period, p]));
+  const out = [];
+  for (const y of new Set(ps.map((p) => p.period.slice(0, 4)))) {
+    for (const [sfx, name, from, minus, months] of STANDALONE) {
+      const cur = by.get(y + from);
+      const prev = minus && by.get(y + minus);
+      if (!cur || (minus && !prev)) continue;
+      const values = { ...cur.values };
+      if (prev) {
+        for (const k of ISSUER_FLOW_FIELDS) {
+          const [a, b] = [cur.values[k], prev.values[k]];
+          const v = Number.isFinite(a) && Number.isFinite(b) ? a - b : null;
+          values[k] = v !== null && v < 0 && NON_NEGATIVE.includes(k) ? null : v;
+        }
+        values.eps_basic = null;
+        if (cur.values.revenue > 0 && prev.values.revenue > 0 && !values.revenue) continue;
+      }
+      const odd = cur.end && cur.end.slice(5) !== STD_END[from];
+      out.push({ key: y + sfx, label: odd ? `${months} мес. до ${ru(cur.end)}` : `${name} ${y}`, end: cur.end, months, annual: false,
+        derived: !!prev, status: 'ok', issues: [], url: cur.url || null, values, metrics: metricsOf({ values }) });
+    }
+  }
+  return out.sort((a, b) => String(a.end).localeCompare(String(b.end)));
 }
 
 // у неполного периода — только то, что не зависит от длины периода и цены (маржи, долг)
@@ -76,17 +118,32 @@ function prefAt(issuer, end) {
 
 /** Таблица «показатель × период»: [{key, label, annual, status, issues, values, metrics}]. */
 export function issuerTable(issuer) {
-  return issuerPeriods(issuer).map((p) => ({ key: p.key, label: p.label, end: p.end, annual: p.annual,
+  return issuerPeriods(issuer).map((p) => ({ key: p.key, label: p.label, end: p.end, annual: p.annual, url: p.url,
     status: p.status, issues: p.issues, values: p.values, metrics: metricsOf(p) }));
 }
 
-/** Последний годовой/LTM период со status ok при известной последней цене: {period, label, metrics} | null. */
+const STALE_MONTHS = 18; // годовой отчёт выходит за 4 месяца: старше полутора лет — свежего отчёта в базе нет
+
+/**
+ * Последний годовой/LTM период со status ok при известной последней цене: {period, label, metrics, values, shares_end, stale} | null.
+ * В последнем отчёте нет числа акций — берётся последнее раскрытое (shares_end — его дата, она же в подписи).
+ */
 export function currentMetrics(issuer) {
   if (!issuer || !Number.isFinite(issuer.last_price)) return null;
   const ps = issuerPeriods(issuer).filter((p) => p.annual && p.status === 'ok');
   // LTM и год с одним концом невозможны; при равном end LTM идёт после своего периода — берём последний
   const p = ps.sort((a, b) => String(a.end).localeCompare(String(b.end))).at(-1);
-  return p ? { period: p.key, label: p.label, metrics: issuerMetrics(p.values, issuer.last_price, prefAt(issuer, null)) } : null;
+  if (!p) return null;
+  const known = Number.isFinite(p.values.shares_mln) ? null
+    : reported(issuer).filter((x) => x.status === 'ok' && x.end <= p.end && x.values.shares_mln > 0)
+      .sort((a, b) => a.end.localeCompare(b.end)).at(-1);
+  const values = known ? { ...p.values, shares_mln: known.values.shares_mln } : p.values;
+  const last = issuer.last_date || '';
+  const age = (Number(last.slice(0, 4)) - Number(p.end.slice(0, 4))) * 12 + Number(last.slice(5, 7)) - Number(p.end.slice(5, 7));
+  const stale = age > STALE_MONTHS;
+  const label = p.label + (known && !issuer.pref_only ? ` · акции на ${ru(known.end)}` : '') + (stale ? ' · отчёт устарел' : '');
+  return { period: p.key, label, values, shares_end: known ? known.end : null, stale,
+    metrics: issuerMetrics(values, issuer.pref_only ? null : issuer.last_price, prefAt(issuer, null)) };
 }
 
 /** Эмитент по ИНН или любому тикеру. */
@@ -150,7 +207,7 @@ export async function loadIssuersScreener(periodKey = null, { base, fetchImpl } 
     for (const p of ps) keys.set(p.key, p);
     if (periodKey === null) {
       const c = currentMetrics(it);
-      if (c) rows.push(row(it, info, c.label, c.metrics, ps.find((p) => p.key === c.period).values));
+      if (c) rows.push(row(it, info, c.label, c.metrics, c.values));
     } else {
       const p = ps.find((x) => x.key === periodKey);
       if (p) rows.push(row(it, info, p.label, issuerMetrics(p.values, p.price, p.pref), p.values));

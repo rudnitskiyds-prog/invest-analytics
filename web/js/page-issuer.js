@@ -1,4 +1,4 @@
-// Страница эмитента #/issuer/<тикер>?vs=<тикер2,тикер3>&p=<период>&m=<показатель>: отчётность МСФО из ГИР БО (web/CONTRACT.md,
+// Страница эмитента #/issuer/<тикер>?vs=<тикер2,тикер3>&p=<период>&m=<показатель>&g=<q|h>: отчётность МСФО из ГИР БО (web/CONTRACT.md,
 // «Эмитенты»). Показатели считает web/lib/issuers.js (issuerTable, currentMetrics); здесь только вывод:
 // деньги в файле — млн руб., на экране — млрд ₽ с одним знаком.
 
@@ -53,11 +53,13 @@ function load() {
 // ссылка только на ГИР БО: адрес из файла данных не доверяем вслепую
 const girUrl = (x) => (String(x && x.url || "").startsWith("https://bo.nalog.gov.ru/") ? x.url : "https://bo.nalog.gov.ru/");
 
+const reportUrl = (u) => (/^https?:\/\//.test(String(u || "")) ? u : null);
+
 // источник отчётности: ГИР БО (МСФО) | Банк России (РСБУ, формы 101/102) | сайт эмитента (МСФО); ссылка — только https
 function reportSource(x) {
   const url = /^https?:\/\//.test(String(x && x.url || "")) ? x.url : null;
   if (x && x.basis) return { label: "Банк России", basis: x.basis, url: url && url.startsWith("https://www.cbr.ru/") ? url : "https://www.cbr.ru/" };
-  if (x && x.source) return { label: "сайт эмитента", basis: "консолидированная отчётность МСФО", url };
+  if (x && x.source) return { label: "раскрытия эмитента", basis: "консолидированная отчётность МСФО", url: reportUrl(x.periods.findLast((p) => reportUrl(p.url))?.url) };
   return { label: "ГИР БО ФНС", basis: "консолидированная отчётность МСФО", url: girUrl(x) };
 }
 
@@ -94,7 +96,7 @@ async function render() {
   } catch (e) {
     if (my !== gen) return;
     console.warn(e);
-    put(root, head, notice("error", "Отчётность эмитентов пока недоступна: файл собирается ночью из ГИР БО ФНС. Загляните позже."));
+    put(root, head, notice("error", "Отчётность эмитентов сейчас не загрузилась. Обновите страницу или зайдите позже."));
     return;
   }
   if (my !== gen) return;
@@ -103,8 +105,8 @@ async function render() {
   if (!iss) {
     crumb("Эмитент");
     put(root, head, notice("info", list.length
-      ? `Эмитента с тикером ${route.ticker} нет в базе отчётности. Банки пока не покрыты: их отчётность (формы ЦБ) появится на следующем этапе.`
-      : "Отчётности эмитентов пока нет: она собирается ночью из ГИР БО ФНС."),
+      ? `Эмитента с тикером ${route.ticker} нет в базе отчётности: проверьте тикер или выберите эмитента из списка.`
+      : "Отчётности эмитентов пока нет."),
     h("p", {}, h("a", { href: href("/screener/issuers") }, "Все эмитенты →")));
     return;
   }
@@ -184,20 +186,25 @@ function vsPicker(list, iss, vss) {
     h("datalist", { id }, others.map((x) => h("option", { value: `${x.ticker} — ${x.name}` }))));
 }
 
-/** Мультипликаторы за выбранный период (год или LTM, цена на конец периода); эмитенты для сравнения — на тот же период. */
+/** Мультипликаторы: «Сейчас» (последний отчёт и последняя цена) или выбранный год / LTM по цене на конец периода; эмитенты для сравнения — рядом. */
 function multiples(mod, iss, vss) {
   const who = [iss, ...vss];
-  const rowsOf = (x) => new Map(mod.issuerTable(x).filter((r) => r.annual && r.status === "ok").map((r) => [r.key, r]));
+  const rowsOf = (x) => {
+    const m = new Map(mod.issuerTable(x).filter((r) => r.annual && r.status === "ok" && r.end >= FROM).map((r) => [r.key, r]));
+    const c = mod.currentMetrics(x);
+    return c ? m.set("now", { ...c, key: "now" }) : m;
+  };
   const per = who.map(rowsOf);
   const sec = h("section", { class: "card", "aria-labelledby": "iss-cur-t" },
     h("h3", { class: "card-title", id: "iss-cur-t" }, "Мультипликаторы"));
-  const periods = [...per[0].values()].sort((a, b) => String(b.end).localeCompare(String(a.end)));   // от свежего к старому
+  const periods = [...per[0].values()].filter((r) => r.key !== "now").sort((a, b) => String(b.end).localeCompare(String(a.end)));   // от свежего к старому
   if (!periods.length) {
     sec.append(h("p", { class: "muted no-data" }, "Нет проверенного годового отчёта — мультипликаторы не считаются."));
     return sec;
   }
   const common = (p) => per.every((m) => m.has(p.key));
   const want = route.query.get("p");
+  if (per[0].has("now")) periods.unshift({ key: "now", label: "Сейчас" });
   const key = (periods.find((p) => p.key === want) || periods.find(common) || periods[0]).key;
   const sel = h("select", {
     "aria-label": "Период мультипликаторов",
@@ -207,7 +214,10 @@ function multiples(mod, iss, vss) {
   const cols = who.map((x, i) => ({ x, r: per[i].get(key) }));
   const rows = [...MULT, ...PROF.slice(0, 3)].filter(([k]) => cols.some((c) => c.r && pick(c.r, k) != null));
   sec.append(h("div", { class: "chart-head" }, h("label", { class: "iss-metric" }, h("span", { class: "muted" }, "Период"), sel)),
-    h("p", { class: "card-sub" }, "Цена акции — закрытие на Мосбирже на конец периода",
+    h("p", { class: "card-sub" }, key === "now"
+      ? `Цена акции — последнее закрытие на Мосбирже (${fmtDate(iss.last_date)}). Отчётность: ${cols.filter((c) => c.r).map((c) => `${c.x.ticker} — ${c.r.label}`).join("; ")}`
+      : "Цена акции — закрытие на Мосбирже на конец периода",
+      iss.pref_only ? ". На бирже торгуются только привилегированные акции: капитализация, P/E и другие мультипликаторы от цены не считаются" : "",
       cols.some((c) => !c.r) ? `. Нет отчёта за этот период: ${cols.filter((c) => !c.r).map((c) => c.x.ticker).join(", ")}` : ""));
   sec.append(tableWrap(h("table", { class: "scr-table iss-cur" },
     h("caption", { class: "sr-only" }, "Мультипликаторы за выбранный период"),
@@ -218,15 +228,46 @@ function multiples(mod, iss, vss) {
   return sec;
 }
 
-/** График динамики по выбранному показателю: годы и LTM (проверенные периоды); второй эмитент — рядом. */
+const FROM = "2021-01-01";   // отчётность показываем с 2021 года; более ранние периоды нужны только для расчёта LTM
+const isQuarter = (r) => /-Q\d$/.test(r.key);
+
+/** Строки графика: годы и самый свежий LTM (если он новее последнего года) | отдельные кварталы | полугодия. */
+const CHART_ROWS = {
+  year: (mod, x) => {
+    const rows = mod.issuerTable(x).filter((r) => r.annual && r.status === "ok" && r.end >= FROM).sort((a, b) => a.end.localeCompare(b.end));
+    return rows.filter((r, i) => !r.key.endsWith("-LTM") || i === rows.length - 1);
+  },
+  q: (mod, x) => mod.issuerStandalone(x).filter((r) => isQuarter(r) && r.end >= FROM),
+  h: (mod, x) => mod.issuerStandalone(x).filter((r) => !isQuarter(r) && r.end >= FROM),
+};
+const CHART_VIEWS = [["year", "Годы"], ["q", "Кварталы"], ["h", "Полугодия"]];
+/** Короткая подпись оси: 2024 | LTM 09.26 | 1к24 | 1п24. */
+const axisLabel = (r) => {
+  const yy = r.key.slice(2, 4);
+  if (r.key.endsWith("-LTM")) return `LTM ${r.end.slice(5, 7)}.${r.end.slice(2, 4)}`;
+  const m = /-([QH])(\d)$/.exec(r.key);
+  return m ? `${m[2]}${m[1] === "Q" ? "к" : "п"}${yy}` : r.key.slice(0, 4);
+};
+
+/** График динамики по выбранному показателю (проверенные периоды); эмитенты для сравнения — рядом. */
 function charts(mod, iss, vss) {
   const sec = h("section", { class: "card", "aria-labelledby": "iss-ch-t" },
     h("h3", { class: "card-title", id: "iss-ch-t" }, "Динамика", hint("ltm")));
-  const who = [iss, ...vss].map((x) => ({
-    x,
-    rows: mod.issuerTable(x).filter((r) => r.annual && r.status === "ok"),
-    end: new Map(mod.issuerPeriods(x).map((p) => [p.key, p.end])),
-  }));
+  const views = CHART_VIEWS.filter(([v]) => v === "year" || CHART_ROWS[v](mod, iss).length > 1);
+  const view = views.some(([v]) => v === route.query.get("g")) ? route.query.get("g") : "year";
+  const who = [iss, ...vss].map((x) => ({ x, rows: CHART_ROWS[view](mod, x) }));
+  const viewSel = h("select", {
+    "aria-label": "Периоды на графике",
+    onchange: (e) => {
+      const g = e.target.value === "year" ? null : e.target.value;
+      setQuery({ g });
+      if (g) route.query.set("g", g); else route.query.delete("g");
+      const next = charts(mod, iss, vss);
+      destroyChart(canvas);
+      sec.replaceWith(next);
+      next.querySelector("[aria-label='Периоды на графике']").focus();
+    },
+  }, views.map(([v, label]) => h("option", { value: v, selected: v === view }, label)));
   const keys0 = CHART_KEYS.filter((k) => who.some((w) => w.rows.some((r) => pick(r, k) != null)));   // показателей, которых нет в отчётности, в списке нет
   const dflt = keys0[0] || CHART_KEYS[0];
   const key = keys0.includes(route.query.get("m")) ? route.query.get("m") : dflt;
@@ -238,23 +279,24 @@ function charts(mod, iss, vss) {
       draw(e.target.value);
     },
   }, (keys0.length ? keys0 : CHART_KEYS).map((k) => h("option", { value: k, selected: k === key }, ALL.get(k)[1])));
-  const canvas = h("canvas", { role: "img", "aria-label": "Динамика показателя эмитента по годам" });
+  const canvas = h("canvas", { role: "img", "aria-label": "Динамика показателя эмитента по периодам" });
   const sub = h("p", { class: "card-sub" });
-  sec.append(h("div", { class: "chart-head" }, h("label", { class: "iss-metric" }, h("span", { class: "muted" }, "Показатель"), sel)),
+  sec.append(h("div", { class: "chart-head" }, h("label", { class: "iss-metric" }, h("span", { class: "muted" }, "Показатель"), sel),
+    views.length > 1 ? h("label", { class: "iss-metric" }, h("span", { class: "muted" }, "Периоды"), viewSel) : null),
     sub, h("div", { class: "chart-box short" }, canvas));
   const draw = (k) => {
     const [, label, kind] = ALL.get(k);
     const keys = new Map();   // key → {label, end}
-    for (const w of who) for (const r of w.rows) if (pick(r, k) != null) keys.set(r.key, { label: r.key.endsWith("-LTM") ? `LTM ${String(w.end.get(r.key) || "").slice(5, 7)}.${String(w.end.get(r.key) || "").slice(2, 4)}` : r.label, end: w.end.get(r.key) || "" });
+    for (const w of who) for (const r of w.rows) if (pick(r, k) != null) keys.set(r.key, { label: axisLabel(r), end: r.end || "" });
     const order = [...keys].sort((a, b) => a[1].end.localeCompare(b[1].end));
     if (!order.length) {
       destroyChart(canvas);
       canvas.parentElement.hidden = true;
-      sub.textContent = `Нет проверенных годовых данных для показателя «${label}».`;
+      sub.textContent = `Нет проверенных данных для показателя «${label}».`;
       return;
     }
     canvas.parentElement.hidden = false;
-    sub.textContent = `${label}${kind === "bn" ? ", млрд ₽" : ""}: годы и последние 12 месяцев (LTM). Периоды на проверке не показаны.`;
+    sub.textContent = `${label}${kind === "bn" ? ", млрд ₽" : ""}: ${view === "year" ? "годы и последние 12 месяцев (LTM)" : view === "q" ? "отдельные кварталы" : "отдельные полугодия"}. Периоды на проверке не показаны.`;
     const scale = (v) => (v == null ? null : kind === "bn" ? v / 1000 : v);
     const series = who.map((w) => {
       const m = new Map(w.rows.map((r) => [r.key, pick(r, k)]));
@@ -275,14 +317,20 @@ function charts(mod, iss, vss) {
 
 /** Таблица «показатель × период»; периоды на проверке — приглушены, причины — в подсказке. */
 const VIEWS = [
-  ["year", "Годы", (k) => /^\d{4}$/.test(k)],
-  ["h1", "1 полугодие", (k) => /^\d{4}-H1$/.test(k)],
-  ["ltm", "12 месяцев (LTM)", (k) => k.endsWith("-LTM")],
-  ["other", "Прочие периоды", (k) => /^\d{4}-(Q\d|9M)$/.test(k)],
+  ["year", "Годы", (r) => /^\d{4}$/.test(r.key)],
+  ["q", "Кварталы", (r) => "derived" in r && isQuarter(r)],
+  ["h", "Полугодия", (r) => "derived" in r && !isQuarter(r)],
+  ["ltm", "12 месяцев (LTM)", (r) => r.key.endsWith("-LTM")],
+  ["ytd", "С начала года", (r) => !("derived" in r) && /-(Q1|H1|9M)$/.test(r.key)],
 ];
+const VIEW_NOTES = {
+  q: "Отчёты раскрывают суммы с начала года. Второй, третий и четвёртый кварталы — разность соседних отчётов: например, 4 кв. = год − 9 месяцев. Нет одного из отчётов — квартала нет. Долг, капитал и деньги — на конец квартала.",
+  h: "Второе полугодие — год минус первое полугодие. Долг, капитал и деньги — на конец периода.",
+  ytd: "Как в отчёте: 1 квартал, 6 и 9 месяцев с начала года.",
+};
 
 function periodTable(mod, iss) {
-  const all = mod.issuerTable(iss);
+  const all = [...mod.issuerTable(iss), ...mod.issuerStandalone(iss)].filter((r) => !r.end || r.end >= FROM);
   const sec = h("section", { class: "card", "aria-labelledby": "iss-tbl-t" },
     h("h3", { class: "card-title", id: "iss-tbl-t" }, "Отчётность по периодам"));
   if (!all.length) {
@@ -292,27 +340,32 @@ function periodTable(mod, iss) {
   const issues = new Map((iss.periods || []).map((p) => [p.period, p.issues || []]));
   const review = (r) => r.status === "review";
   const why = (r) => `На проверке: ${(issues.get(r.key) || []).join("; ") || "отчёт не прошёл автоматические проверки"}. В расчёты не входит.`;
-  const groups = GROUPS.map(([title, list]) => [title, list.filter(([k]) => all.some((r) => pick(r, k) != null))])
-    .filter(([, list]) => list.length);   // показателя нет ни в одном отчёте эмитента (у банков нет выручки и EBITDA) — строку не показываем
-  const views = VIEWS.filter(([, , f]) => all.some((r) => f(r.key)));
+  const views = VIEWS.filter(([, , f]) => all.some(f));
   let cur = views[0][0];
   const seg = h("div", { class: "seg", role: "group", "aria-label": "Вид периодов", style: { margin: "12px 0 20px" } });
   const box = h("div", {});
   const draw = () => {
     const f = VIEWS.find((v) => v[0] === cur)[2];
-    const rows = all.filter((r) => f(r.key));
+    const rows = all.filter(f);
+    const groups = GROUPS.map(([title, list]) => [title, list.filter(([k]) => rows.some((r) => pick(r, k) != null))])
+      .filter(([, list]) => list.length);   // показателя нет ни в одном периоде этого вида (у банков — выручки, у кварталов — P/E) — строку не показываем
     [...seg.children].forEach((b) => b.setAttribute("aria-pressed", String(b.getAttribute("data-v") === cur)));
     put(box, tableWrap(h("table", { class: "scr-table iss-tbl" },
       h("caption", { class: "sr-only" }, `${iss.name}: показатели по периодам`),
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Показатель"),
         rows.map((r) => h("th", { scope: "col", class: `num${review(r) ? " iss-review" : ""}`, title: review(r) ? why(r) : null },
-          r.label, review(r) ? h("span", { class: "iss-flag" }, h("span", { "aria-hidden": "true" }, " ⚠"), h("span", { class: "sr-only" }, ` (${why(r)})`)) : null)))),
+          r.label, review(r) ? h("span", { class: "iss-flag" }, h("span", { "aria-hidden": "true" }, " ⚠"), h("span", { class: "sr-only" }, ` (${why(r)})`)) : null))),
+        rows.some((r) => reportUrl(r.url)) ? h("tr", { class: "iss-src" }, h("th", { scope: "row" }, "Отчёт"),
+          rows.map((r) => h("td", { class: "num" }, reportUrl(r.url)
+            ? h("a", { href: r.url, target: "_blank", rel: "noopener", "aria-label": `Отчёт за период ${r.label}` }, "Открыть ↗") : "—"))) : null),
       groups.map(([title, list]) => h("tbody", {},
         h("tr", { class: "iss-group" }, h("th", { scope: "rowgroup", colspan: rows.length + 1 }, title)),
         list.map(([k, label, kind]) => h("tr", {},
           h("th", { scope: "row" }, label, colHint(k)),
           rows.map((r) => h("td", { class: `num${review(r) ? " iss-review" : ""}` }, fmtV(kind, pick(r, k)))))))))),
-      rows.some(review) ? h("p", { class: "hint" }, "⚠ — отчёт на проверке: не сошёлся баланс, прибыль на акцию или другая автоматическая проверка. Наведите на заголовок периода, чтобы увидеть причину.") : null);
+      rows.some(review) ? h("p", { class: "hint" }, "⚠ — отчёт на проверке: не сошёлся баланс, прибыль на акцию или другая автоматическая проверка. Наведите на заголовок периода, чтобы увидеть причину.") : null,
+      VIEW_NOTES[cur] ? h("p", { class: "hint" }, VIEW_NOTES[cur]) : null);
+    requestAnimationFrame(() => { box.firstChild.scrollLeft = box.firstChild.scrollWidth; });   // свежие периоды — справа
   };
   views.forEach(([k, label]) => seg.append(h("button", { type: "button", class: "seg-btn", "data-v": k, onclick: () => { cur = k; draw(); } }, label)));
   sec.append(seg, box);

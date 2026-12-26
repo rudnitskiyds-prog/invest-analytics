@@ -418,3 +418,12 @@ def test_drop_bank_revenue_only_for_banks():
          "1": {"periods": [{"values": {"revenue": 5}}]}}
     ci.drop_bank_revenue(d)
     assert "revenue" not in d["4401116480"]["periods"][0]["values"] and d["1"]["periods"][0]["values"]["revenue"] == 5
+
+
+def test_check_shares_skips_issuer_with_only_preferred_listed():
+    """ОМЗ: в ISS только выпуск префов, акций в отчёте в ~1000 раз больше — это не ошибка единиц."""
+    it = {"pref_only": True, "periods": [_annual(2024, 1000)]}
+    before = dict(it["periods"][0]["values"], shares_mln=1784.0)
+    it["periods"][0]["values"] = dict(before)
+    ci.check_shares(it, 1.784)
+    assert it["periods"][0]["values"] == before and it["periods"][0]["status"] == "ok"

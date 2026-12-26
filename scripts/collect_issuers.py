@@ -640,7 +640,7 @@ def check_shares(it: dict, iss_mln: Optional[float]) -> None:
     """Сверка числа акций из отчёта с выпуском в ISS (обыкновенные + привилегированные).
     ≈×1000 — модель ошиблась в единицах EPS или акций: масштаб правится (прибыль / акции = EPS сохраняется);
     больше 1,3 или меньше 0,15 — период на проверку. Выкуп, казначейские акции и допэмиссия дают 0,15–1,3."""
-    if not iss_mln:
+    if not iss_mln or it.get("pref_only"):   # торгуются только префы (ОМЗ, Транснефть): их выпуск не сравним с числом акций
         return
     ends = [p["end"] for p in it["periods"] if p.get("end")]
     recent = (dt.date.fromisoformat(max(ends)) - dt.timedelta(days=730)).isoformat() if ends else ""

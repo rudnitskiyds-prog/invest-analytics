@@ -1190,8 +1190,12 @@
    "2021": "https://www.sberbank.com/common/img/uploaded/files/info/2022_IFRS_reporting.pdf",
    "2022": "https://www.sberbank.com/common/img/uploaded/files/info/2022_IFRS_reporting.pdf",
    "2023": "https://www.sberbank.com/common/img/uploaded/files/info/2023_ifrs_reporting.pdf",
+   "2023-Q1": "https://www.sberbank.com/common/img/uploaded/files/info/sb_2023_q1_ifrs_reporting.pdf",
    "2024": "https://www.sberbank.com/common/img/uploaded/files/info/reporting_4q_pmz4bfhv_2024.pdf",
+   "2024-9M": "https://www.sberbank.com/common/img/uploaded/files/info/sb_reporting_2024_n8z63n9h.pdf",
+   "2024-H1": "https://www.sberbank.com/common/img/uploaded/files/info/sb_2024_j8tfslv1_reporting.pdf",
    "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1912839",
+   "2025-Q1": "https://www.sberbank.com/common/img/uploaded/files/info/sb_reporting_1q_5hzlpkgq_2025.pdf",
    "2026-H1": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1940144"
   }
  },
@@ -1433,10 +1437,17 @@
   "name": "Публичное акционерное общество \"Корпоративный центр ИКС 5\"",
   "page": "https://www.x5.ru/",
   "reports": {
-   "2021": "https://www.x5.ru/ru/PublishingImages/Pages/Media/News/X5_Q4_2021_Financial_Results_RUS.pdf",
+   "2021": "https://www.x5.ru/wp-content/uploads/2022/07/financial-statements-12m2021.pdf",
+   "2021-9M": "https://www.x5.ru/wp-content/uploads/2022/02/x5_q3_2021_financial_results_rus.pdf",
+   "2021-H1": "https://www.x5.ru/wp-content/uploads/2022/02/x5_q2_2021_financial_results_rus.pdf",
+   "2021-Q1": "https://www.x5.ru/wp-content/uploads/2022/02/x5_q1_2021_financial_results_rus.pdf",
    "2022": "https://www.x5.ru/wp-content/uploads/2023/03/x5_q4_2022_financial_results.pdf",
-   "2023": "https://www.x5.ru/wp-content/uploads/2024/03/x5_q4_2023_financial_results_rus.pdf",
+   "2022-9M": "https://www.x5.ru/wp-content/uploads/2022/11/x5_q3_2022_financial_results_rus.pdf",
+   "2022-H1": "https://www.x5.ru/wp-content/uploads/2022/08/x5_q2_2022_financial_results_rus.pdf",
+   "2022-Q1": "https://www.x5.ru/wp-content/uploads/2021/12/x5_q1_2022_financial_results_rus.pdf",
    "2024": "https://www.x5.ru/wp-content/uploads/2025/03/godovaya-konsolidirovannaya-finansovaya-otchetnost.pdf",
+   "2024-9M": "https://www.x5.ru/wp-content/uploads/2024/10/x5_q3_2024_financial_results_rus.pdf",
+   "2024-Q1": "https://www.x5.ru/wp-content/uploads/2024/04/x5_q1_2024_financial_results_rus-1.pdf",
    "2025": "https://www.e-disclosure.ru/portal/FileLoad.ashx?Fileid=1915676",
    "2026-H1": "https://e-disclosure.ru/portal/FileLoad.ashx?Fileid=1941729"
   }
