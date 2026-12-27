@@ -68,7 +68,7 @@
 .tm-pane { position: relative; flex: 0 0 130px; min-width: 0; overflow: hidden; border-top: 2px solid var(--border-strong); }
 .tm-pane-main { flex: 1 0 460px; border-top: 0; }
 .tm-canvas { position: absolute; inset: 0; }
-.tm-legend { position: absolute; z-index: 3; top: 4px; left: 4px; right: 82px; display: grid; gap: 2px; justify-items: start; font-size: 12.5px; line-height: 1.5; font-variant-numeric: tabular-nums; pointer-events: none; }
+.tm-legend { position: absolute; z-index: 3; top: 4px; left: 4px; right: 88px; display: grid; gap: 2px; justify-items: start; font-size: 12.5px; line-height: 1.5; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tm-legend > * { max-width: 100%; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--surface) 78%, transparent); }
 .tm-ohlc, .tm-ind { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: center; }
 .tm-ind { min-height: 24px; pointer-events: auto; }
@@ -151,7 +151,7 @@
   #tm-tabs { margin-left: 0; }
   #tm-tf, #tm-tabs { width: 100%; }
   .tm-pane-main { flex-basis: 360px; }
-  .tm-legend { font-size: 11.5px; right: 76px; }
+  .tm-legend { font-size: 11.5px; right: 82px; }
   .tm-ohlc, .tm-ind { column-gap: 5px; }
   .tm-keys { display: none; }
   .tm-tiles { grid-template-columns: 1fr 1fr; }

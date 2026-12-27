@@ -220,18 +220,50 @@ test('индикаторы: известные значения и отсутс�
   near(T.donchian(k, 2).upper[2], 6);
   near(T.atr(k, 2)[2], (2.5 + 3) / 2);
   const wave = Array.from({ length: 300 }, (_, i) => 100 + 10 * Math.sin(i / 7) + i / 20);
-  const all = { open: wave, high: wave.map((v) => v + 1), low: wave.map((v) => v - 1), close: wave, volume: wave };
+  const all = { open: wave, high: wave.map((v) => v + 1), low: wave.map((v) => v - 1), close: wave, volume: wave, dates: wave.map((_, i) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10)) };
   const cut = Object.fromEntries(Object.entries(all).map(([key, v]) => [key, v.slice(0, 250)]));
   for (const [id, x] of Object.entries(T.INDICATORS)) {
     const p = x.params.map(([, v]) => v);
-    assert.ok(T.validParams(id, p), id);
+    assert.equal(T.paramsError(id, p), null, id);
+    assert.ok(x.rows(all, p).every((r) => r.length === 300), id);
     assert.deepEqual(x.rows(all, p).map((r) => r.slice(0, 250)), x.rows(cut, p), id);
   }
-  for (const [id, p] of [['sma', [0]], ['sma', [2.5]], ['sma', []], ['macd', [26, 12, 9]], ['bands', [20, 0]], ['nope', [1]]]) assert.equal(T.validParams(id, p), false, id);
+  for (const [id, p] of [['sma', [0]], ['sma', [2.5]], ['sma', []], ['macd', [26, 12, 9]], ['bands', [20, 0]], ['hma', [1]], ['sar', [0, 0.02, 0.2]], ['ao', [34, 5]], ['nope', [1]]]) assert.ok(T.paramsError(id, p), id);
   for (const id of Object.keys(T.STRATEGIES)) {
     const p = Object.fromEntries(T.STRATEGIES[id].params.map(([key, , v]) => [key, v]));
     assert.deepEqual(T.strategySignals(id, all, p).slice(0, 250), T.strategySignals(id, cut, p), id);
   }
+});
+
+test('индикаторы второй очереди: значения, посчитанные вручную', () => {
+  const run = (id, k, p = []) => T.INDICATORS[id].rows(k, p).map((r) => r.at(-1));
+  const k = { dates: ['2024-01-30', '2024-01-31', '2024-02-01', '2024-02-02'], high: [11, 13, 15, 14], low: [9, 10, 12, 10], close: [10, 12, 14, 11], volume: [100, 200, 300, 400] };
+  near(run('wma', k, [3])[0], (12 + 14 * 2 + 11 * 3) / 6);
+  near(run('hma', k, [2])[0], 2 * 11 - (14 + 11 * 2) / 3);
+  const tp = [10, 35 / 3, 41 / 3, 35 / 3];
+  near(run('vwap', k)[0], (tp[2] * 300 + tp[3] * 400) / 700);              // февраль — отсчёт заново
+  near(run('obv', k)[0], 200 + 300 - 400);
+  near(run('momentum', k, [2])[0], -1); near(run('roc', k, [2])[0], 100 * (11 / 12 - 1));
+  near(run('williams', k, [3])[0], (100 * (11 - 15)) / 5);
+  near(run('mfi', k, [2])[0], (100 * tp[2] * 300) / (tp[2] * 300 + tp[3] * 400));
+  const avg = (tp[1] + tp[2] + tp[3]) / 3, dev = (Math.abs(tp[1] - avg) * 2 + Math.abs(tp[2] - avg)) / 3;
+  near(run('cci', k, [3])[0], (tp[3] - avg) / (0.015 * dev));
+  near(run('ao', k, [1, 2])[0], 12 - (13.5 + 12) / 2);
+  // ADX 2: истинный размах 3, 3, 4; +DM 2, 2, 0; −DM 0, 0, 2
+  const range = ((3 + 3) / 2 + 4) / 2, [adx, plus, minus] = run('adx', k, [2]);
+  near(plus, (100 * 1) / range); near(minus, (100 * 1) / range); near(adx, (100 + 0) / 2);
+  const mid = (12 + 14 + 11) / 3, atr = T.atr(k, 2)[3], e = T.ema(k.close, 3)[3];
+  assert.ok(mid > 0); assert.deepEqual(run('keltner', k, [3, 2, 2]), [e, e + 2 * atr, e - 2 * atr]);
+  assert.deepEqual(run('ichimoku', k, [2, 3, 4]), [12.5, 12.5, 12.5, 12, 11]);
+  // параболик: рост с первой свечи, старт от минимума 9; на третьей свече новый максимум ускоряет шаг, на четвёртой точка не выше минимумов двух прошлых
+  const s = T.sar(k, 0.02, 0.02, 0.2), s1 = 9 + 0.02 * (13 - 9), s2 = Math.min(9 + 0.02 * 4 + 0.02 * (13 - 9.08), 9);
+  near(s[1], Math.min(s1, 9)); near(s[2], s2); near(s[3], 9 + 0.04 * (15 - 9));
+  // параболик и супертренд разворачиваются: при падении линия над ценой, при росте под ней
+  const p = [...Array.from({ length: 40 }, (_, i) => 100 + i), ...Array.from({ length: 40 }, (_, i) => 139 - 2 * i)];
+  const v = { high: p.map((x) => x + 1), low: p.map((x) => x - 1), close: p }, st = T.supertrend(v), ps = T.sar(v);
+  assert.ok(st.up[39] < 139 && Number.isNaN(st.down[39]) && st.down[79] > 61 && Number.isNaN(st.up[79]));
+  assert.ok(ps[39] < 139 && ps[79] > 61);
+  near(T.adx(v).adx[39], 100);
 });
 
 test('бэктест: вход по открытию следующей свечи, выход по обратному сигналу, короткие — по выбору', () => {

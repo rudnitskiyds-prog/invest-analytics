@@ -1,19 +1,34 @@
 // Индикаторы симулятора: окно выбора с поиском, настройки и подписи в углу графика. Расчёты — web/lib/terminal.js.
 
 import { h, put } from "./dom.js";
-import { fmtNum, parseNum } from "./format.js";
-import { STYLE } from "./terminal-chart.js";
+import { parseNum } from "./format.js";
+import { indicatorText, STYLE } from "./terminal-chart.js";
 
 const KEY = "finserv.terminal.indicators";
 const NAMES = {
   sma: ["SMA", "Скользящая средняя", "Средняя цена закрытия за период. Показывает направление без мелких колебаний."],
   ema: ["EMA", "Экспоненциальная средняя", "Средняя, где последние свечи весят больше. Поворачивает раньше обычной."],
+  wma: ["WMA", "Взвешенная средняя", "Средняя, где вес свечи растёт к последней равномерно."],
+  hma: ["HMA", "Средняя Халла", "Hull. Гладкая средняя с малым запаздыванием."],
+  vwap: ["VWAP", "Средняя цена по объёму", "По какой цене в среднем прошли сделки. Отсчёт заново: внутри дня каждый день, на дневных свечах каждый месяц, на недельных и месячных каждый год."],
   bands: ["Боллинджер", "Полосы Боллинджера", "Bollinger Bands. Средняя и коридор, который расширяется, когда цена скачет сильнее."],
+  keltner: ["Кельтнер", "Канал Кельтнера", "Keltner. Средняя и коридор по ATR."],
   donchian: ["Дончиан", "Канал Дончиана", "Donchian. Самая высокая и самая низкая цена за период."],
+  ichimoku: ["Ишимоку", "Облако Ишимоку", "Ichimoku. Две средние линии, облако, сдвинутое на 26 свечей вперёд, и цена, сдвинутая назад."],
+  sar: ["SAR", "Параболик", "Parabolic SAR. Точки под ценой при росте и над ценой при падении."],
+  supertrend: ["Supertrend", "Супертренд", "Линия на расстоянии нескольких ATR от цены, меняет сторону при развороте."],
   volume: ["Объём", "Объём торгов", "Volume. Сколько бумаг прошло за свечу."],
   rsi: ["RSI", "Индекс относительной силы", "От 0 до 100. Выше 70 рост был сильным, ниже 30 сильным было падение."],
   macd: ["MACD", "Схождение и расхождение средних", "Разница двух средних и её сигнальная линия."],
   stoch: ["Стохастик", "Стохастический осциллятор", "Stochastic. Где закрытие внутри размаха цен за период, от 0 до 100."],
+  adx: ["ADX", "Индекс направленного движения", "DMI. Сила тренда без учёта стороны; линии +DI и −DI показывают, чья сторона сильнее."],
+  cci: ["CCI", "Индекс товарного канала", "Насколько цена отошла от своей средней. Обычные границы −100 и 100."],
+  williams: ["%R", "Процентный диапазон Уильямса", "Williams %R. Где закрытие внутри размаха цен, от −100 до 0."],
+  mfi: ["MFI", "Индекс денежного потока", "Money Flow. Похож на RSI, но учитывает объём."],
+  obv: ["OBV", "Балансовый объём", "On Balance Volume. Объём прибавляется в дни роста и вычитается в дни падения. Важно направление, а не само число."],
+  momentum: ["Momentum", "Моментум", "На сколько рублей цена изменилась за период."],
+  roc: ["ROC", "Скорость изменения цены", "Rate of Change. На сколько процентов цена изменилась за период."],
+  ao: ["AO", "Чудесный осциллятор", "Awesome Oscillator Билла Уильямса. Разница двух средних от середины свечи."],
   atr: ["ATR", "Средний истинный диапазон", "На сколько рублей цена обычно ходит за свечу. Помогает выбрать расстояние до стопа."],
 };
 const CYCLE = ["#E65100", "#7E57C2", "#089981", "#C2185B", "#5D4037", "#2962FF"];     // цвета следующих средних
@@ -32,7 +47,7 @@ export function createIndicators({ T, onChange }) {
     try {
       const x = JSON.parse(localStorage.getItem(KEY));
       if (!Array.isArray(x)) return null;
-      return x.filter((v) => Object.hasOwn(NAMES, v?.type) && T.validParams(v.type, v.params) && Array.isArray(v.colors) && v.colors.length === STYLE[v.type].colors.length
+      return x.filter((v) => Object.hasOwn(NAMES, v?.type) && !T.paramsError(v.type, v.params) && Array.isArray(v.colors) && v.colors.length === STYLE[v.type].colors.length
         && v.colors.every((q, i) => (STYLE[v.type].lines[i] ? /^#[0-9a-f]{6}$/i.test(q) : q === ""))).slice(0, MAX).map((v) => make(v.type, v.params, v.colors, Boolean(v.hidden)));
     } catch { return null; }
   }
@@ -40,7 +55,7 @@ export function createIndicators({ T, onChange }) {
     try { localStorage.setItem(KEY, JSON.stringify(items.map(({ type, params, colors, hidden }) => ({ type, params, colors, hidden })))); } catch (e) { console.warn(e); }
     onChange();
   }
-  const title = (x) => [NAMES[x.type][0], ...x.params.map((v) => fmtNum(v, Number.isInteger(v) ? 0 : 1))].join(" ");
+  const title = (x) => [NAMES[x.type][0], ...x.params.map((v) => String(v).replace(".", ","))].join(" ");
 
   /** Ряды до текущей свечи; полный расчёт — один раз на данные и настройки. */
   function rows(data, n) {
@@ -60,8 +75,8 @@ export function createIndicators({ T, onChange }) {
   }
   function add(type) {
     if (items.length >= MAX || (!STYLE[type].over && items.filter((x) => !STYLE[x.type].over).length >= MAX_PANES)) return `Больше не поместится: до ${MAX} индикаторов и до ${MAX_PANES} окон под графиком.`;
-    const same = items.filter((x) => ["sma", "ema"].includes(x.type)).map((x) => x.colors[0]);
-    const x = make(type, undefined, ["sma", "ema"].includes(type) ? [CYCLE.find((v) => !same.includes(v)) ?? CYCLE[0]] : undefined);
+    const same = items.filter((x) => STYLE[x.type].cycle).map((x) => x.colors[0]);
+    const x = make(type, undefined, STYLE[type].cycle ? [CYCLE.find((v) => !same.includes(v)) ?? CYCLE[0]] : undefined);
     items.push(x);
     changed();
     return `Добавлен ${title(x)}. Период и цвет меняются в подписи на графике.`;
@@ -93,14 +108,15 @@ export function createIndicators({ T, onChange }) {
     open(title(x), h("form", { novalidate: true, onsubmit: (e) => {
       e.preventDefault();
       const next = nums.map((el) => parseNum(el.value));
-      if (!T.validParams(x.type, next)) { err.textContent = x.type === "macd" ? "Периоды: целые числа от 1 до 500, быстрая короче медленной." : x.type === "bands" ? "Период: целое число от 1 до 500. Отклонений: от 0,1 до 10." : "Период: целое число от 1 до 500."; return; }
+      err.textContent = T.paramsError(x.type, next) ?? "";
+      if (err.textContent) return;
       x.params = next;
       x.colors = colors.map((el) => el?.value ?? "");
       dialog.close();
       changed();
     } }, p.map(([name], i) => row(`tm-set-${i}`, name, nums[i])), colors.map((el, i) => el && row(`tm-color-${i}`, `Цвет: ${st.lines[i]}`, el)), err,
     h("div", { class: "tm-row" }, h("button", { type: "submit", class: "btn btn-sm btn-primary" }, "Применить"),
-      h("button", { type: "button", class: "btn btn-sm btn-ghost", onclick: () => { p.forEach(([, v], i) => { nums[i].value = String(v); }); st.colors.forEach((v, i) => { if (colors[i]) colors[i].value = v; }); } }, "По умолчанию"))));
+      h("button", { type: "button", class: "btn btn-sm btn-ghost", onclick: () => { p.forEach(([, v], i) => { nums[i].value = String(v).replace(".", ","); }); st.colors.forEach((v, i) => { if (colors[i]) colors[i].value = v; }); } }, "По умолчанию"))));
   }
 
   // ---------------------------------------------------------------- подписи на графике
@@ -120,7 +136,7 @@ export function createIndicators({ T, onChange }) {
       if (!x.hidden) cells.push([x.uid, values]);
       return h("div", { class: `tm-ind${x.hidden ? " is-off" : ""}`, "data-ind": x.uid, "data-type": x.type }, h("b", {}, title(x)), ...(x.hidden ? [] : values),
         h("span", { class: "tm-ind-acts" }, act(x, "hide", x.hidden ? "Показать" : "Скрыть", x.hidden ? "◌" : "◉", () => { x.hidden = !x.hidden; changed(); again(x, "hide"); }),
-          T.INDICATORS[x.type].params.length ? act(x, "set", "Настройки", "⚙", () => settings(x)) : null,
+          STYLE[x.type].colors.some(Boolean) || T.INDICATORS[x.type].params.length ? act(x, "set", "Настройки", "⚙", () => settings(x)) : null,
           act(x, "drop", "Убрать", "×", () => { items = items.filter((v) => v !== x); changed(); document.querySelector('#tm-menu [data-k="indicators"]')?.focus(); })));
     };
     put(main, head, folded ? null : over.map(row), over.length ? h("button", { type: "button", class: "tm-fold", "aria-expanded": String(!folded), "aria-label": folded ? "Развернуть подписи индикаторов" : "Свернуть подписи индикаторов",
@@ -132,8 +148,8 @@ export function createIndicators({ T, onChange }) {
     for (const [id, els] of cells) {
       const x = shown.find((v) => v.uid === id);
       els.forEach((el, n) => {
-        const v = x?.rows[n][i];
-        el.textContent = !Number.isFinite(v) ? "—" : x.type === "volume" ? fmtNum(v, 0) : ["rsi", "stoch"].includes(x.type) ? fmtNum(v, 2) : fmtNum(v, digits);
+        const st = STYLE[x.type], v = x.rows[n][i - (st.shift?.[n] ?? 0)];
+        el.textContent = Number.isFinite(v) ? indicatorText(x.type, v, digits) : st.split ? "" : "—";
       });
     }
   }

@@ -73,24 +73,141 @@ export function atr(k, n = 14) {
   return ema(k.close.map((_, i) => (i ? Math.max(k.high[i], k.close[i - 1]) - Math.min(k.low[i], k.close[i - 1]) : k.high[i] - k.low[i])), n, 1 / n);
 }
 
-/** Индикаторы графика: params — [подпись, значение по умолчанию], rows(свечи, значения) — ряды для линий. */
+/** Взвешенная средняя: веса 1…n, у последней свечи самый большой. */
+export const wma = (x, n) => windowed(x, n, (w) => w.reduce((a, v, i) => a + v * (i + 1), 0) / ((n * (n + 1)) / 2));
+
+/** Средняя Халла. */
+export function hma(x, n) {
+  const fast = wma(x, Math.floor(n / 2)), slow = wma(x, n);
+  return wma(fast.map((v, i) => 2 * v - slow[i]), Math.floor(Math.sqrt(n)));
+}
+
+const typical = (k) => k.close.map((c, i) => (k.high[i] + k.low[i] + c) / 3);
+const middle = (k) => k.high.map((v, i) => (v + k.low[i]) / 2);
+const channel = (k, n) => { const { upper, lower } = donchian(k, n); return upper.map((v, i) => (v + lower[i]) / 2); };
+
+/** VWAP; отсчёт заново: внутри дня — каждый день, на дневных свечах — каждый месяц, на недельных и месячных — каждый год. */
+export function vwap(k) {
+  const inside = k.dates[0].length > 10;
+  const gap = Math.min(...k.dates.slice(1, 10).map((d, i) => Date.parse(d.slice(0, 10)) - Date.parse(k.dates[i].slice(0, 10)))) / 864e5;
+  const len = inside ? 10 : gap < 5 ? 7 : 4, p = typical(k);
+  let money = 0, qty = 0;
+  return k.dates.map((d, i) => {
+    if (!i || d.slice(0, len) !== k.dates[i - 1].slice(0, len)) money = qty = 0;
+    money += p[i] * k.volume[i]; qty += k.volume[i];
+    return qty ? money / qty : NaN;
+  });
+}
+
+/** Parabolic SAR Уайлдера: шаг, прибавка, предел. */
+export function sar(k, start = 0.02, inc = 0.02, max = 0.2) {
+  const { high, low, close } = k, out = close.map(() => NaN);
+  if (close.length < 2) return out;
+  let up = close[1] > close[0], ep = up ? high[1] : low[1], af = start, v = up ? low[0] : high[0];
+  for (let i = 1; i < close.length; i++) {
+    let fresh = i === 1;
+    v += af * (ep - v);
+    if (up ? v > low[i] : v < high[i]) {
+      v = up ? Math.max(high[i], ep) : Math.min(low[i], ep);
+      up = !up; ep = up ? high[i] : low[i]; af = start; fresh = true;
+    }
+    if (!fresh && (up ? high[i] > ep : low[i] < ep)) { ep = up ? high[i] : low[i]; af = Math.min(af + inc, max); }
+    const a = Math.max(0, i - 2);
+    v = up ? Math.min(v, ...low.slice(a, i)) : Math.max(v, ...high.slice(a, i));
+    out[i] = v;
+  }
+  return out;
+}
+
+/** Supertrend: {up, down} — линия под ценой при росте и над ценой при падении. */
+export function supertrend(k, n = 10, m = 3) {
+  const a = atr(k, n), mid = middle(k), up = a.map(() => NaN), down = a.map(() => NaN);
+  let hi = NaN, lo = NaN, rising = false;
+  for (let i = 0; i < a.length; i++) {
+    if (Number.isNaN(a[i])) continue;
+    const h = mid[i] + m * a[i], l = mid[i] - m * a[i], prev = k.close[i - 1];
+    hi = !(h >= hi) || prev > hi ? h : hi;
+    lo = !(l <= lo) || prev < lo ? l : lo;
+    rising = rising ? k.close[i] >= lo : k.close[i] > hi;
+    (rising ? up : down)[i] = rising ? lo : hi;
+  }
+  return { up, down };
+}
+
+/** ADX Уайлдера с линиями +DI и −DI. */
+export function adx(k, n = 14) {
+  const move = (f) => ema(k.close.map((_, i) => (i ? f(k.high[i] - k.high[i - 1], k.low[i - 1] - k.low[i], i) : NaN)), n, 1 / n);
+  const range = move((u, d, i) => Math.max(k.high[i], k.close[i - 1]) - Math.min(k.low[i], k.close[i - 1]));
+  const di = (x) => x.map((v, i) => (range[i] === 0 ? 0 : (100 * v) / range[i]));
+  const plus = di(move((u, d) => (u > d && u > 0 ? u : 0))), minus = di(move((u, d) => (d > u && d > 0 ? d : 0)));
+  return { adx: ema(plus.map((p, i) => (p + minus[i] === 0 ? 0 : (100 * Math.abs(p - minus[i])) / (p + minus[i]))), n, 1 / n), plus, minus };
+}
+
+export function cci(k, n = 20) {
+  return windowed(typical(k), n, (w) => { const a = mean(w), d = mean(w.map((v) => Math.abs(v - a))); return d > 1e-12 * Math.abs(a) ? (w.at(-1) - a) / (0.015 * d) : 0; });
+}
+
+export function williams(k, n = 14) {
+  const { upper, lower } = donchian(k, n);
+  return k.close.map((c, i) => (upper[i] === lower[i] ? -50 : (100 * (c - upper[i])) / (upper[i] - lower[i])));
+}
+
+/** Балансовый объём: с нуля от начала загруженной истории. */
+export function obv(k) {
+  let v = 0;
+  return k.close.map((c, i) => (i ? (v += Math.sign(c - k.close[i - 1]) * k.volume[i]) : 0));
+}
+
+export function mfi(k, n = 14) {
+  const p = typical(k), flow = p.map((v, i) => (i ? Math.sign(v - p[i - 1]) * v * k.volume[i] : NaN));
+  return windowed(flow, n, (w) => {
+    if (w.some(Number.isNaN)) return NaN;
+    const up = sum(w, (v) => Math.max(v, 0)), all = sum(w, Math.abs);
+    return all ? (100 * up) / all : 50;
+  });
+}
+
+const before = (x, n, f) => x.map((v, i) => (i >= n ? f(v, x[i - n]) : NaN));
+
+/** Индикаторы графика: params — [подпись, по умолчанию, от, до] (без границ — целое 1-500), rows(свечи, значения) — ряды для линий.
+ *  Ряд знает только прошлое; сдвиг линий Ишимоку во времени делает график, уже после отсечения будущего. */
 export const INDICATORS = {
   volume: { params: [], rows: (k) => [k.volume] },
   sma: { params: [['Период', 20]], rows: (k, [n]) => [sma(k.close, n)] },
   ema: { params: [['Период', 20]], rows: (k, [n]) => [ema(k.close, n)] },
-  bands: { params: [['Период', 20], ['Отклонений', 2]], rows: (k, [n, m]) => { const b = bands(k.close, n, m); return [b.mid, b.upper, b.lower]; } },
-  donchian: { params: [['Период', 20]], rows: (k, [n]) => { const d = donchian(k, n); return [d.upper.map((v, i) => (v + d.lower[i]) / 2), d.upper, d.lower]; } },
+  wma: { params: [['Период', 20]], rows: (k, [n]) => [wma(k.close, n)] },
+  hma: { params: [['Период', 20, 2, 500]], rows: (k, [n]) => [hma(k.close, n)] },
+  vwap: { params: [], rows: (k) => [vwap(k)] },
+  bands: { params: [['Период', 20], ['Отклонений', 2, 0.1, 10]], rows: (k, [n, m]) => { const b = bands(k.close, n, m); return [b.mid, b.upper, b.lower]; } },
+  keltner: { params: [['Период', 20], ['Множитель ATR', 2, 0.1, 10], ['Период ATR', 10]], rows: (k, [n, m, r]) => { const mid = ema(k.close, n), a = atr(k, r); return [mid, mid.map((v, i) => v + m * a[i]), mid.map((v, i) => v - m * a[i])]; } },
+  donchian: { params: [['Период', 20]], rows: (k, [n]) => { const d = donchian(k, n); return [channel(k, n), d.upper, d.lower]; } },
+  ichimoku: { params: [['Тенкан', 9], ['Киджун', 26], ['Сенкоу B', 52]], rows: (k, [a, b, c]) => { const t = channel(k, a), j = channel(k, b); return [t, j, t.map((v, i) => (v + j[i]) / 2), channel(k, c), k.close]; } },
+  sar: { params: [['Шаг', 0.02, 0.001, 1], ['Прибавка', 0.02, 0.001, 1], ['Предел', 0.2, 0.001, 1]], rows: (k, p) => [sar(k, ...p)] },
+  supertrend: { params: [['Период ATR', 10], ['Множитель', 3, 0.1, 20]], rows: (k, p) => { const s = supertrend(k, ...p); return [s.up, s.down]; } },
   rsi: { params: [['Период', 14]], rows: (k, [n]) => [rsi(k.close, n)] },
   macd: { params: [['Быстрая', 12], ['Медленная', 26], ['Сигнальная', 9]], rows: (k, [f, s, n]) => { const m = macd(k.close, f, s, n); return [m.line.map((v, i) => v - m.signal[i]), m.line, m.signal]; } },
   stoch: { params: [['Период', 14], ['Сглаживание %K', 3], ['Период %D', 3]], rows: (k, [n, a, b]) => { const s = stochastic(k, n, a, b); return [s.k, s.d]; } },
+  adx: { params: [['Период', 14]], rows: (k, [n]) => { const a = adx(k, n); return [a.adx, a.plus, a.minus]; } },
+  cci: { params: [['Период', 20]], rows: (k, [n]) => [cci(k, n)] },
+  williams: { params: [['Период', 14]], rows: (k, [n]) => [williams(k, n)] },
+  mfi: { params: [['Период', 14]], rows: (k, [n]) => [mfi(k, n)] },
+  obv: { params: [], rows: (k) => [obv(k)] },
+  momentum: { params: [['Период', 10]], rows: (k, [n]) => [before(k.close, n, (v, w) => v - w)] },
+  roc: { params: [['Период', 9]], rows: (k, [n]) => [before(k.close, n, (v, w) => 100 * (v / w - 1))] },
+  ao: { params: [['Быстрая', 5], ['Медленная', 34]], rows: (k, [f, s]) => { const m = middle(k), b = sma(m, s); return [sma(m, f).map((v, i) => v - b[i])]; } },
   atr: { params: [['Период', 14]], rows: (k, [n]) => [atr(k, n)] },
 };
 
-/** Годятся ли настройки: периоды — целые 1-500, отклонения 0,1-10, быстрая MACD короче медленной. */
-export function validParams(type, v) {
+/** null, если настройки годятся, иначе текст, что исправить. */
+export function paramsError(type, v) {
   const p = INDICATORS[type]?.params;
-  return Boolean(p) && Array.isArray(v) && v.length === p.length && v.every((x, i) => (p[i][0] === 'Отклонений' ? x >= 0.1 && x <= 10 : Number.isInteger(x) && x >= 1 && x <= 500))
-    && (type !== 'macd' || v[0] < v[1]);
+  if (!p || !Array.isArray(v) || v.length !== p.length) return 'Неверные настройки.';
+  for (const [i, [name, , min, max]] of p.entries()) {
+    const real = min < 1;
+    if (!(v[i] >= (min ?? 1) && v[i] <= (max ?? 500) && (real || Number.isInteger(v[i])))) return `${name}: ${real ? 'число' : 'целое число'} от ${String(min ?? 1).replace('.', ',')} до ${max ?? 500}.`;
+  }
+  if (['macd', 'ao'].includes(type) && v[0] >= v[1]) return 'Быстрая должна быть короче медленной.';
+  return null;
 }
 
 // ---------------------------------------------------------------- счёт

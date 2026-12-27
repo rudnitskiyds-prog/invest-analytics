@@ -242,6 +242,30 @@ def test_terminal_no_trading_after_peek(live):  # noqa: F811
     live.check_clean()
 
 
+def test_terminal_every_indicator_draws(live):  # noqa: F811
+    page = _open(live)
+    page.evaluate("() => localStorage.setItem('finserv.terminal.indicators', '[]')")
+    live.goto("?x=1", "#/simulator?s=SBER&tf=D&sc=covid")
+    page.wait_for_function(READY, timeout=TIMEOUT)
+    assert _data(page, "items") == ""
+    page.click("#tm-menu [data-k='indicators']")
+    kinds = page.eval_on_selector_all("#tm-dialog [data-add]", "(x) => x.map((e) => e.dataset.add)")
+    assert len(kinds) == 24
+    page.keyboard.press("Escape")
+    for kind in kinds:
+        page.click("#tm-menu [data-k='indicators']")
+        page.click(f"[data-add='{kind}']")
+        page.keyboard.press("Escape")
+        row = page.locator(f"[data-type='{kind}']")
+        text = row.inner_text()
+        assert any(ch.isdigit() for ch in text) and not BAD_TEXT.search(text), text
+        page.click("#tm-next")
+        row.hover()
+        row.locator("[data-act='drop']").click()
+        assert _data(page, "items") == ""
+    live.check_clean()
+
+
 def test_terminal_errors_and_sections(live):  # noqa: F811
     for ticker, words in (("IMOEX", "Индекс или облигацию"), ("NOSUCH", "не найдена")):
         live.goto("", f"#/simulator?s={ticker}&sc=covid")
