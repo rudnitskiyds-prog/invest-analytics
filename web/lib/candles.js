@@ -1,6 +1,6 @@
 // Японские свечи для графика цены: агрегация дневных OHLC, изменения за свечу и часовые свечи ISS (web/CONTRACT.md).
 
-import { ISS_BASE, block, candleBoardRanges, fetchBoards, getCached, qs, todayIso } from './data.js';
+import { ISS_BASE, block, candleBoardRanges, fetchBoards, fixCandles, getCached, qs, todayIso } from './data.js';
 
 const PERIOD_KEY = { D: (d) => d, W: (d) => Math.floor((Date.parse(d) / 864e5 + 3) / 7), M: (d) => d.slice(0, 7) };
 
@@ -117,7 +117,7 @@ export function hourlyLoader(secid, { fetchImpl, till = todayIso() } = {}) {
       const sg = segments[0];
       const page = block(await getCached(`${marketPath(prim, sg.board, secid)}/candles.json?` +
         qs({ 'iss.meta': 'off', interval: 60, 'iss.reverse': 'true', till: sg.till, start }), fetchImpl), 'candles');
-      for (const r of page) {
+      for (const r of fixCandles(secid, page)) {
         const key = String(r.begin).slice(0, 16);
         const c = Number(r.close);
         if (!(c > 0) || rows.has(key)) continue;   // пересечение режимов: остаётся более новый

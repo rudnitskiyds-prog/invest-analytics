@@ -9,7 +9,7 @@
  * с data.js. Код терпим к отсутствию полей ISS: нет поля — null, а не исключение.
  * Доли — в долях (0.123 = 12,3 %), кроме полей с суффиксом Percent/_pct (как в источнике, в %).
  */
-import { ISS_BASE, DEFAULT_DATA_BASE, getCached, qs, block, todayIso, isoDate, fetchBoards, fetchHistoryPages,
+import { ISS_BASE, DEFAULT_DATA_BASE, UNADJUSTED_SPLITS, getCached, qs, block, todayIso, isoDate, fetchBoards, fetchHistoryPages,
   candleBoardRanges, fetchDailyCandleRows, mapLimit, ISS_PARALLEL } from './data.js';
 import { percentile, adjustSplits, splitFactors } from './metrics.js';
 
@@ -185,6 +185,7 @@ async function loadSplits(id, fetchImpl) {
   const norm = (rows) => rows.filter((r) => String(r.secid || '').toUpperCase() === id && isoDate(r.tradedate))
     .map((r) => ({ date: isoDate(r.tradedate), before: num(r.before), after: num(r.after) }))
     .filter((r) => r.before > 0 && r.after > 0)
+    .concat(UNADJUSTED_SPLITS[id] || [])
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   try {
     const all = [];
@@ -217,7 +218,7 @@ async function loadSplits(id, fetchImpl) {
     if (!data || !data.splits) throw new Error('нет блока splits');
     return { splits: norm(block(data, 'splits')), ok: true };
   } catch {
-    return { splits: [], ok: false };
+    return { splits: norm([]), ok: false };
   }
 }
 

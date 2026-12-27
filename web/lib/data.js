@@ -236,7 +236,28 @@ export function candleBoardRanges(boards, primary, from, till) {
   return ranges;
 }
 
-/** Дневные свечи на заданном диапазоне: страницы по 500 строк без cursor. */
+/**
+ * События, которых нет в списке сплитов ISS и по которым биржа НЕ пересчитала старые свечи (проверено 27.12.2026).
+ * Тот же набор — UNADJUSTED_SPLITS в core/data/iss.py (паритет проверяет тест).
+ * BELU — 7 бесплатных акций на каждую (moex.com/n71736); IRAO — номинал ×100 (interrao.ru, 19.01.2015).
+ * ponytail: список ручной; если биржа сама пересчитает эти свечи, строку убрать, иначе поправка удвоится.
+ */
+export const UNADJUSTED_SPLITS = {
+  BELU: [{ date: '2024-08-22', before: 1, after: 8 }],
+  IRAO: [{ date: '2015-01-20', before: 100, after: 1 }],
+};
+
+/** Свечи ISS (строки {begin, open, high, low, close, …}) в нынешних акциях; объём не меняется (его приводит adjustVolume). */
+export function fixCandles(secid, rows) {
+  const splits = UNADJUSTED_SPLITS[String(secid).toUpperCase()];
+  if (!splits) return rows;
+  return rows.map((r) => {
+    const k = splits.reduce((a, s) => (String(r.begin).slice(0, 10) < s.date ? (a * s.before) / s.after : a), 1);
+    return k === 1 ? r : { ...r, open: r.open * k, high: r.high * k, low: r.low * k, close: r.close * k };
+  });
+}
+
+/** Дневные свечи на заданном диапазоне: страницы по 500 строк без cursor. path — …/securities/{SECID}/candles.json */
 export async function fetchDailyCandleRows(path, from, till, fetchImpl) {
   const out = [];
   let start = 0;
@@ -247,7 +268,7 @@ export async function fetchDailyCandleRows(path, from, till, fetchImpl) {
     if (page.length < 500) break;
     start += page.length;
   }
-  return out;
+  return fixCandles(path.split('/').at(-2), out);
 }
 
 /**

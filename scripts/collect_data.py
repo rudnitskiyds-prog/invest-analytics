@@ -313,7 +313,7 @@ def tinvest_dividends(ctx: dict, spec: dict) -> tuple:
             data[t] = [{k: v for k, v in r.items() if k not in DIVIDEND_DROP}
                        for r in prev[t] if isinstance(r, dict)]
             reused += 1
-    data = {t: tinvest.dedup_dividends(rows) for t, rows in sorted(data.items())}
+    data = {t: tinvest.fix_dividends(t, tinvest.dedup_dividends(rows)) for t, rows in sorted(data.items())}
     _check("тикеров с дивидендами", len(data), spec["min_rows"])
     extra = {"missing": len(missing), "missing_tickers": missing[:20], "reused_previous": reused} \
         if missing else {}

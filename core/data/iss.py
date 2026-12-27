@@ -195,6 +195,13 @@ def search(query: str, limit: int = 20) -> pd.DataFrame:
 INTERVAL = {"D": 24, "W": 7, "M": 31, "Q": 4}
 
 
+# События, которых нет в списке сплитов ISS и по которым биржа НЕ пересчитала старые свечи (проверено 27.12.2026):
+# secid -> [(первый день торгов новыми акциями, before, after)]. Тот же набор — UNADJUSTED_SPLITS в web/lib/data.js.
+# BELU — 7 бесплатных акций на каждую (moex.com/n71736); IRAO — номинал ×100 (interrao.ru, 19.01.2015).
+# ponytail: список ручной; если биржа сама пересчитает эти свечи, строку убрать, иначе поправка удвоится.
+UNADJUSTED_SPLITS = {"BELU": [("2024-08-22", 1, 8)], "IRAO": [("2015-01-20", 100, 1)]}
+
+
 def candles(secid: str, start: str = "2000-01-01", end: Optional[str] = None,
             interval: str = "D", engine: Optional[str] = None,
             market: Optional[str] = None, board: Optional[str] = None) -> pd.DataFrame:
@@ -210,6 +217,11 @@ def candles(secid: str, start: str = "2000-01-01", end: Optional[str] = None,
     if df.empty:
         return df
     df["date"] = pd.to_datetime(df["begin"]).dt.normalize()
+    for day, before, after in UNADJUSTED_SPLITS.get(secid, ()):
+        # свеча, внутри которой прошло событие (месяц), закрылась уже в новых акциях: close верен, open/high/low — нет
+        end = pd.to_datetime(df["end"]) if "end" in df.columns else df["date"]
+        cols = ["open", "high", "low", "close"]
+        df[cols] = df[cols].astype(float).mul((end < pd.Timestamp(day)).map({True: before / after, False: 1.0}), axis=0)
     return df.set_index("date")[["open", "high", "low", "close", "value", "volume"]]
 
 
@@ -247,7 +259,9 @@ def _all_splits() -> pd.DataFrame:
         if n_new == seen or len(df) < 100:
             break
         seen, start = n_new, start + len(df)
-    return _splits_frame(pd.concat(frames, ignore_index=True) if frames else pd.DataFrame())
+    frames.append(pd.DataFrame([(d, s, b, a) for s, ev in UNADJUSTED_SPLITS.items() for d, b, a in ev],
+                               columns=["tradedate", "secid", "before", "after"]))
+    return _splits_frame(pd.concat(frames, ignore_index=True))
 
 
 def splits(secid: Optional[str] = None) -> pd.DataFrame:

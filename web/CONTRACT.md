@@ -296,6 +296,10 @@ export async function loadSymbolStats({base, fetchImpl}={}) -> {updated, items: 
     строки вида FIXGMKN. `/splits/{secid}.json` — тот же формат.
   - `candleborders.json` — `{"borders":{"columns":["begin","end","interval","board_group_id"],"data":[…]}}`, `begin` со
     временем (`"1997-09-22 00:00:00"`); берётся строка `interval = 24`. У IMOEX дневные свечи — с 1997-09-22.
+* **Исключения (27.12.2026):** BELU (22.08.2024, 1:8) и IRAO (20.01.2015, 100:1) биржа не пересчитала и в списке сплитов не показывает.
+  Они заданы в `UNADJUSTED_SPLITS` (`web/lib/data.js` ≡ `core/data/iss.py`): загрузчики свечей приводят старые цены к нынешним акциям,
+  `fetchSplits` / `iss.splits` отдают эти события вместе со списком ISS. Ошибки выплат T-Invest (GEMA, BELU — на старую акцию; BSPBP — ложная
+  запись) исправляет сборщик: `tinvest.fix_dividends`. Дивиденды в `dividends.json` — всегда на нынешнюю акцию, второй раз их не делить.
 * `export async function fetchSplits(secid, {fetchImpl}) -> {splits: [{date, before, after}], ok}`: общий список
   `splits.json` (пагинация по `splits.cursor`, если появится, иначе по start, пока приходят новые строки), при
   недоступности — `splits/{secid}.json`; оба недоступны — `ok: false` (по одной попытке, без задержек; результат
