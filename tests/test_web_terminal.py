@@ -242,6 +242,21 @@ def test_terminal_no_trading_after_peek(live):  # noqa: F811
     live.check_clean()
 
 
+def test_terminal_review_after_game(live):  # noqa: F811
+    page = _open(live)
+    page.click("#tm-tabs [data-k='stats']")
+    assert "Закройте хотя бы одну сделку" in page.inner_text("#tm-review")
+    page.click("#tm-tabs [data-k='sim']")
+    page.click("#tm-buy")
+    page.click("#tm-next")
+    page.click("#tm-closeall")
+    page.evaluate("() => { for (let i = 0; i < 200 && !document.querySelector('#tm-to-stats'); i++) document.querySelector('#tm-next').click(); }")
+    page.click("#tm-to-stats")
+    text = page.inner_text("#tm-review").replace("\xa0", " ")
+    assert "Без стоп-лосса при открытии: 1 из 1" in text and "Закрытых сделок: 1," in text and "а не советы" in text and not BAD_TEXT.search(text), text
+    live.check_clean()
+
+
 def test_terminal_every_indicator_draws(live):  # noqa: F811
     page = _open(live)
     page.evaluate("() => localStorage.setItem('finserv.terminal.indicators', '[]')")
@@ -263,6 +278,32 @@ def test_terminal_every_indicator_draws(live):  # noqa: F811
         row.hover()
         row.locator("[data-act='drop']").click()
         assert _data(page, "items") == ""
+    live.check_clean()
+
+
+def test_terminal_zoom_keeps_panes_together(live):  # noqa: F811
+    """Кнопка масштаба после курсора в окне осциллятора двигает все окна вместе."""
+    page = live.page
+    page.add_init_script("""(() => { let lib; window.__charts = [];
+        Object.defineProperty(window, 'LightweightCharts', { configurable: true, get: () => lib, set: (v) => { lib = { ...v, createChart: (...a) => { const c = v.createChart(...a); window.__charts.push(c); return c; } }; } });
+        localStorage.setItem('finserv.terminal.indicators', '[]'); })()""")
+    _open(live)
+    page.click("#tm-menu [data-k='indicators']")
+    page.click("[data-add='rsi']")
+    page.keyboard.press("Escape")
+    assert _data(page, "panes") == "1"
+    ranges = "() => window.__charts.slice(-2).map((c) => { const r = c.timeScale().getVisibleLogicalRange(); return [Math.round(r.from), Math.round(r.to)]; })"
+    before = page.evaluate(ranges)
+    page.locator("[data-type='rsi']").hover()
+    page.click("[aria-label='Отдалить']")
+    page.wait_for_timeout(200)
+    after = page.evaluate(ranges)
+    assert after[0] == after[1] and after[0][0] < before[0][0], (before, after)
+    page.locator("[data-type='rsi']").hover()
+    page.evaluate("() => { for (let i = 0; i < 5; i++) document.querySelector('#tm-next').click(); }")
+    page.wait_for_timeout(200)
+    moved = page.evaluate(ranges)
+    assert moved[0] == moved[1] and moved[0][1] == after[0][1] + 5, (after, moved)
     live.check_clean()
 
 

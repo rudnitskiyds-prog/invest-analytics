@@ -123,6 +123,9 @@ export async function terminalChart(box, { nameOf, blind, drawings = [], onHover
     if (!now || Math.abs(now.from - r.from) + Math.abs(now.to - r.to) > 0.01) to.timeScale().setVisibleLogicalRange(r);
   }
 
+  /** Диапазон всем окнам сразу: библиотека применяет его с задержкой, а курсор мог остаться в другом окне. */
+  function show(r) { for (const x of panes.values()) x.chart.timeScale().setVisibleLogicalRange(r); }
+
   const main = addPane(null), chart = main.chart;
   const line = (color, more = {}) => chart.addLineSeries({ ...quiet, color, lineWidth: 2, ...more });
   const candles = main.series = chart.addCandlestickSeries({ upColor: c.pos, downColor: c.neg, borderUpColor: c.pos, borderDownColor: c.neg, wickUpColor: c.pos, wickDownColor: c.neg,
@@ -245,18 +248,15 @@ export async function terminalChart(box, { nameOf, blind, drawings = [], onHover
       for (const x of levelLines) candles.removePriceLine(x);
       levelLines = levels.map((x) => priceLine(x.price, x.title, x.color, 2, true));
       drawings.forEach(drawing);
-      const scale = chart.timeScale();
-      if (!range || step !== tf) scale.setVisibleLogicalRange({ from: n - BARS, to: n + Math.max(5, ahead.length) });
-      else scale.setVisibleLogicalRange({ from: range.from + n - count, to: range.to + n - count + (Math.max(5, ahead.length) - Math.max(5, room)) });
+      if (!range || step !== tf) show({ from: n - BARS, to: n + Math.max(5, ahead.length) });
+      else show({ from: range.from + n - count, to: range.to + n - count + (Math.max(5, ahead.length) - Math.max(5, room)) });
       step = tf;
-      const now = scale.getVisibleLogicalRange();
-      if (now) for (const x of panes.values()) if (x !== main) follow(x.chart, now);
       Object.assign(box.dataset, { count: n, last: k.dates[n - 1], items: items.map((x) => x.type).join(" "), panes: panes.size - 1, tf, markers: markers.length, levels: levels.length, drawings: drawings.length });
     },
     legend: (uid) => (panes.get(uid) ?? main).legend,
     zoom(f) {
       const r = chart.timeScale().getVisibleLogicalRange();
-      if (r) chart.timeScale().setVisibleLogicalRange({ from: r.to - Math.max(15, (r.to - r.from) * f), to: r.to });
+      if (r) show({ from: r.to - Math.max(15, (r.to - r.from) * f), to: r.to });
     },
     tool(v) { mode = v; first = null; box.classList.toggle("tm-drawing", Boolean(v)); },
     level(price) { add({ type: "level", price }); },

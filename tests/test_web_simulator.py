@@ -90,3 +90,19 @@ def test_simulator_bad_link_and_leave(demo):  # noqa: F811
     page.wait_for_timeout(700)
     assert page.locator("#sim-out > *").count() == 0
     demo.check_clean()
+
+
+def test_simulator_deposit_and_compare(demo):  # noqa: F811
+    """Вклад: до 2014 года ставок нет, кнопка переносит начало; индекс для сравнения выбирается и попадает в адрес."""
+    page = demo.page
+    demo.goto("?demo=1", "#/simulator/portfolio")
+    assert "ставки Банка России есть с 01.2014" in _wait(page)
+    page.click("#sim-dep-from")
+    page.wait_for_function("() => document.querySelector('#sim-result .hint')?.textContent.startsWith('Вклад')", timeout=TIMEOUT)
+    assert page.input_value("#sim-from") == "2014-01-01" and "На годовых вкладах" in _wait(page)
+    for key, name in (("GOLD_CBR", "Золото"), ("CORP_CHAIN", "Индекс корп. облигаций"), ("RGBITR", "Индекс ОФЗ")):
+        page.select_option("#sim-cmp", key)
+        page.click("#sim-run")
+        page.wait_for_function("(n) => document.querySelector('#sim-stress thead')?.textContent.includes(n)", arg=name, timeout=TIMEOUT)
+        assert name in page.inner_text("#sim-result .kpis") and f"cmp={key}" in page.evaluate("() => location.hash")
+    demo.check_clean()

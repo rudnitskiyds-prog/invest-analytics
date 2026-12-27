@@ -129,6 +129,14 @@ SOURCES: dict[str, dict] = {
         "digits": 4,
         "min_rows": 2000,
     },
+    "deposit_rate": {
+        "title": "Средняя ставка банков по рублёвым вкладам населения от 181 дня до 1 года",
+        "unit": "доля годовых",
+        "source": "https://www.cbr.ru/statistics/bank_sector/int_rat/ (JSON cbr.ru/dataservice)",
+        "load": lambda: cbr.deposit_rate(),
+        "digits": 4,
+        "min_rows": 140,
+    },
     # безрисковая ставка платформы (core/data/risk_free.py): YIELD RUGBITR1Y, до 11.01.2011 — RGBEY;
     # данные ISS, а не ЦБ, но формат и порядок сбора — как у рядов ЦБ (файл нужен шагу «Рейтинги»)
     "risk_free": {

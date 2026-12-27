@@ -266,6 +266,46 @@ test('индикаторы второй очереди: значения, пос
   near(T.adx(v).adx[39], 100);
 });
 
+test('разбор сделок: стопы, риск, докупка в убыток, время, расходы', () => {
+  const ids = (s, ctx) => Object.fromEntries(T.review(s, ctx).map((x) => [x.id, x]));
+  assert.deepEqual(T.review(make(flat(3)).s, make(flat(3)).ctx), []);
+  const p = [100, 90, 80, 80, 80, 84, 84];
+  const { s, ctx } = make(p.map((c) => [c, c, c, c]), { fee: 0.001 });
+  T.market(s, ctx, { side: 1, qty: 10, stop: 50 });          // риск 500 из 10 000
+  T.step(s, ctx);
+  T.market(s, ctx, { side: 1, qty: 10 });                    // докупка дешевле, без стопа
+  for (let i = 0; i < 3; i++) T.step(s, ctx);
+  T.closeNow(s, ctx);                                        // обе в убытке
+  T.market(s, ctx, { side: 1, qty: 10, stop: 79 });
+  T.step(s, ctx); T.closeNow(s, ctx);
+  const r = ids(s, ctx);
+  assert.deepEqual([r.stops.good, r.stops.n, r.stops.of], [false, 1, 3]);
+  near(r.risk.share, 0.05, 0.002);
+  assert.equal(r.average.n, 1);
+  assert.deepEqual([r.holding.good, r.holding.loss, r.holding.win], [false, 3.5, 1]);
+  assert.equal(r.margin, undefined); assert.equal(r.one, undefined);
+  near(r.hold.total, T.equityAt(s, 84) / s.initial - 1);
+  assert.deepEqual(T.review(s, ctx).map((x) => x.good), T.review(s, ctx).map((x) => x.good).sort((a, b) => a - b), 'сначала ошибки');
+  // докупка в прибыли по цене ниже последней, но выше средней — не докупка в убыток; сетка одной свечой — докупка
+  const up = make([...flat(1), [120, 120, 120, 120], [115, 115, 115, 115]]);
+  for (const qty of [10, 1, 10]) { T.market(up.s, up.ctx, { side: 1, qty }); T.step(up.s, up.ctx); }
+  T.closeNow(up.s, up.ctx); assert.equal(ids(up.s, up.ctx).average, undefined);
+  const grid = make([...flat(1), [100, 100, 80, 82]]);
+  for (const price of [95, 90, 85]) T.place(grid.s, grid.ctx, { type: 'limit', side: 1, qty: 1, price });
+  T.step(grid.s, grid.ctx); T.closeNow(grid.s, grid.ctx); assert.equal(ids(grid.s, grid.ctx).average.n, 2);
+  // риск не дробится при закрытии частями; цена открылась за стопом — стоп всё равно был
+  const cutUp = make(flat(3)); T.market(cutUp.s, cutUp.ctx, { side: 1, qty: 80, stop: 90 });
+  T.closeNow(cutUp.s, cutUp.ctx, 0.5); T.closeNow(cutUp.s, cutUp.ctx, 0.5); T.closeNow(cutUp.s, cutUp.ctx);
+  near(ids(cutUp.s, cutUp.ctx).risk.share, 0.08); assert.equal(ids(cutUp.s, cutUp.ctx).stops.of, 1);
+  const gap = make([...flat(1), [80, 80, 80, 80], [80, 80, 80, 80]]);
+  T.place(gap.s, gap.ctx, { type: 'limit', side: 1, qty: 1, price: 95, stop: 90 });
+  T.step(gap.s, gap.ctx); T.step(gap.s, gap.ctx); T.closeNow(gap.s, gap.ctx); assert.ok(ids(gap.s, gap.ctx).stops.good);
+  // закрытие частями — один вход, а не докупка
+  const b = make(flat(3)); T.market(b.s, b.ctx, { side: 1, qty: 10, stop: 99.5 }); T.step(b.s, b.ctx);
+  T.closeNow(b.s, b.ctx, 0.5); T.step(b.s, b.ctx); T.closeNow(b.s, b.ctx);
+  const c = ids(b.s, b.ctx); assert.equal(c.average, undefined); assert.ok(c.stops.good);
+});
+
 test('бэктест: вход по открытию следующей свечи, выход по обратному сигналу, короткие — по выбору', () => {
   const p = [10, 10, 10, 12, 14, 13, 9, 8, 8];
   const rows = p.map((c, i) => [i ? p[i - 1] + 0.5 : c, c + 1, c - 1, c]);

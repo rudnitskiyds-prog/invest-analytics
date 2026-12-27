@@ -52,14 +52,15 @@ export function cashSeries(rate, dates) {
  * Общий фрейм расчёта. series — ряды полной доходности {ключ: Series}, bench и rate — необязательны,
  * fee — расходы портфеля в год (доля): уменьшают только его активы, не индекс и не ставку. Даты — дни торгов
  * биржевых рядов (как _calendar в core/analytics/portfolios.py); если есть только ряды ЦБ — их даты.
+ * benchKey — ключ каталога, чей ряд передан в bench.
  * -> {frame, limitedBy: ключ с самой поздней первой датой, endsBy: ключ, оборвавший ряд раньше остальных, | null}
  */
-export function prepareFrame({ series, bench = null, rate = null, fee = 0 }) {
+export function prepareFrame({ series, bench = null, benchKey = null, rate = null, fee = 0 }) {
   const all = { ...series, ...(bench ? { [BENCH]: bench } : {}) };
   const cut = commonEnd(all);
   let frame = sliceFrame(alignFrame(all), null, cut.end);
   // только дни торгов: курс золота ЦБ менялся и при закрытой бирже (март 2022) — сделок по нему быть не могло
-  const traded = Object.keys(all).filter((k) => !CBR_FILES[k]);
+  const traded = Object.keys(all).filter((k) => !CBR_FILES[k === BENCH ? benchKey : k]);
   if (traded.length) {
     const open = new Set(traded.flatMap((k) => all[k].dates)), keep = frame.dates.map((d) => open.has(d));
     frame = { dates: frame.dates.filter((_, i) => keep[i]),
@@ -94,14 +95,37 @@ export function annualReturn(run) {
 }
 
 /**
+ * Те же деньги на годовых вкладах. Каждый взнос открывает свой вклад на 12 месяцев по средней ставке месяца открытия (rate),
+ * проценты простые, в конце срока сумма с процентами кладётся заново по новой ставке. Дальше последней публикации — последняя ставка.
+ * Без налога и лимита страхования. -> Series по датам run.equity или null, если вложили раньше первой ставки.
+ */
+export function depositEquity(rate, run) {
+  const { dates, values: invested } = run.invested;
+  if (dates[0] < rate.dates[0]) return null;
+  const values = dates.map(() => 0);
+  const rateOn = (d) => { let v = rate.values[0]; for (let i = 0; i < rate.dates.length && rate.dates[i] <= d; i++) v = rate.values[i]; return v; };
+  invested.forEach((v, i) => {
+    let sum = i ? v - invested[i - 1] : v;
+    if (!(sum > 0)) return;
+    let n = 0, open = dates[i], end = addMonths(dates[i], 12), r = rateOn(open);
+    for (let j = i; j < dates.length; j++) {
+      while (dates[j] >= end) { sum *= 1 + r * daysBetween(open, end) / 365; open = end; n++; end = addMonths(dates[i], 12 * (n + 1)); r = rateOn(open); }
+      values[j] += sum * (1 + r * daysBetween(open, dates[j]) / 365);
+    }
+  });
+  return { dates: dates.slice(), values };
+}
+
+/**
  * Что стало бы с деньгами за [start, end].
  * cfg: {weights, initial, contribution?, rebalance?, start?, end?}
- * -> {runs: {portfolio, bench, cash}, final, invested, gain, annual, drawdown (maxDrawdownInfo по twr), benchFinal, cashFinal}
+ * depositRate — ряд ставок по вкладам или null.
+ * -> {runs: {portfolio, bench, cash}, deposit: Series | null, final, invested, gain, annual, drawdown (maxDrawdownInfo по twr), benchFinal, cashFinal}
  */
-export function simulate(frame, cfg) {
+export function simulate(frame, cfg, depositRate = null) {
   const runs = runAll(frame, cfg);
   const final = last(runs.portfolio.equity), invested = last(runs.portfolio.invested);
-  return { runs, final, invested, gain: final - invested, annual: annualReturn(runs.portfolio),
+  return { runs, deposit: depositRate && depositEquity(depositRate, runs.portfolio), final, invested, gain: final - invested, annual: annualReturn(runs.portfolio),
     drawdown: maxDrawdownInfo(runs.portfolio.twr),
     benchFinal: runs.bench && last(runs.bench.equity), cashFinal: runs.cash && last(runs.cash.equity) };
 }

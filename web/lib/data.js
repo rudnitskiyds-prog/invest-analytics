@@ -315,6 +315,14 @@ export async function loadRiskFree({ base = DEFAULT_DATA_BASE, fetchImpl } = {})
   return { meta, series };
 }
 
+/** Средняя ставка банков по годовым вкладам (public/data/deposit_rate.json): {dates — первые числа месяцев, values — доли}. */
+export async function loadDepositRate({ base = DEFAULT_DATA_BASE, fetchImpl } = {}) {
+  const json = await getCached(`${base.endsWith('/') ? base : `${base}/`}deposit_rate.json`, fetchImpl);
+  const series = pairsToSeries(json?.data || []);
+  if (!series.dates.length) throw new Error('Пустой ряд ставок по вкладам (deposit_rate.json)');
+  return series;
+}
+
 /**
  * Срез ступенчатого ряда ставок на [start, end] (rate_series в Python): если start не совпадает
  * с датой публикации, первой точкой ставится start со ставкой, действовавшей на эту дату

@@ -117,7 +117,10 @@ const cut = (k, n) => Object.fromEntries(entries(k).map(([key, v]) => [key, v.sl
 function readSaved() {
   try {
     const x = JSON.parse(localStorage.getItem(SAVE_KEY));
-    return x && x.q && Array.isArray(x.s?.trades) && Array.isArray(x.at) ? x : null;
+    if (!(x && x.q && Array.isArray(x.s?.trades) && Array.isArray(x.at))) return null;
+    // игры, сохранённые до появления разбора
+    for (const t of [...x.s.trades, ...(x.s.positions ?? [])]) { t.stopped ??= t.risk !== null; if ("why" in t) t.pos ??= t.id; }
+    return x;
   } catch { return null; }
 }
 
@@ -179,10 +182,13 @@ async function start({ saved = null, blind = null, lesson = null } = {}) {
   });
 }
 
-/** В челлендже цены условные: по уровню цены бумагу легко узнать. */
+/** В челлендже цены и объём условные: по ним бумагу легко узнать. */
 function hidePrices(x, i) {
   const m = 100 / x.data.close[i];
   for (const key of ["open", "high", "low", "close"]) x.data[key] = x.data[key].map((v) => v * m);
+  // и по объёму тоже: средний до старта принят за миллион
+  const v = x.data.volume.slice(0, i + 1).reduce((a, b) => a + b, 0) / (i + 1);
+  if (v > 0) x.data.volume = x.data.volume.map((b) => Math.round((b / v) * 1e6));
   x.dividends = x.dividends.map((d) => ({ ...d, value: d.value * m }));
 }
 
@@ -450,7 +456,7 @@ function finish(before = "") {
   const { s, ctx } = g, x = T.stats(s, ctx), won = x.total >= x.hold;
   const head = g.blind ? `Это ${g.name}, ${fmtDate(ctx.data.dates[s.start])} - ${fmtDate(ctx.data.dates[s.end])}. ` : "История закончилась. ";
   say(won ? "ok" : "info", `${before}${head}Ваш результат ${pct(x.total)}, если бы купили в начале и держали: ${pct(x.hold)}. ${won ? "Вы не хуже." : "Просто держать было выгоднее."} `,
-    btn("tm-to-stats", "Статистика", () => showTab("stats")), " ", g.blind ? btn("tm-again", "Ещё челлендж", challenge) : btn("tm-again", "Начать заново", () => start({ lesson: g.lesson })));
+    btn("tm-to-stats", "Разбор сделок", () => showTab("stats")), " ", g.blind ? btn("tm-again", "Ещё челлендж", challenge) : btn("tm-again", "Начать заново", () => start({ lesson: g.lesson })));
   if (g.blind) drawBar();
 }
 
@@ -617,12 +623,36 @@ function statCards(x, none) {
     kpi("Серии", `${x.winStreak} / ${x.lossStreak}`, "прибылей / убытков подряд"), kpi("В сделке", x.bars === null ? "—" : fmtNum(x.bars, 1), "свечей в среднем"), kpi("Комиссии", fmtRub(x.fees), `дивиденды ${fmtRub(x.dividends)}, заём ${fmtRub(x.carry)}`));
 }
 
+const plural = (n, one, few, many) => { const a = n % 100, b = n % 10; return `${fmtNum(n)} ${a > 10 && a < 20 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many}`; };
+const deals = (n) => plural(n, "сделка", "сделки", "сделок");
+/** Вывод разбора → [заголовок, пояснение]. */
+const REVIEW = {
+  margin: (x) => [`Принудительно закрыто: ${deals(x.n)}`, `Средства упали ниже половины залога, и позиции закрылись сами. Итог этих сделок ${signed(x.pnl)}.`],
+  stops: (x) => (x.good ? ["Стоп-лосс был в каждой сделке", "Убыток каждой сделки был посчитан ещё до входа."]
+    : [`Без стоп-лосса при открытии: ${x.n} из ${x.of}`, `Итог этих сделок ${signed(x.pnl)}. Без стопа размер возможного убытка заранее не известен.`]),
+  risk: (x) => [`Самый большой риск в одной сделке: ${fmtPct(x.share, 1)} средств`, `Пять таких убытков подряд забрали бы около ${fmtPct(1 - (1 - Math.min(1, x.share)) ** 5, 0)} денег.`],
+  average: (x) => [`Добавляли к убыточной позиции: ${plural(x.n, "раз", "раза", "раз")}`, "Новый вход был по цене хуже средней цены позиции. Вложенная сумма росла, пока сделка была в минусе."],
+  holding: (x) => (x.good ? ["Убытки закрывали быстрее прибыли", `В среднем ${fmtNum(x.loss, 1)} свечи против ${fmtNum(x.win, 1)}.`]
+    : ["Убытки держали дольше прибыли", `В среднем ${fmtNum(x.loss, 1)} свечи против ${fmtNum(x.win, 1)}. Так бывает, когда ждут возврата цены, а прибыль спешат забрать.`]),
+  one: (x) => [`Одна сделка дала ${fmtPct(x.share, 0)} всех убытков`, `Её итог ${signed(x.pnl)}. Все остальные убытки вместе меньше.`],
+  costs: (x) => [`Расходы: ${fmtRub(x.fees + x.carry)}`, `Комиссии ${fmtRub(x.fees)}, плата за заём ${fmtRub(x.carry)}. ${x.share === null ? "" : `Вместе это ${fmtPct(x.share, 0)} результата до расходов. `}${x.carry > x.fees ? "Больше всего стоил заём: он дорожает с каждым днём сделки." : "Больше всего стоили комиссии: их платят с каждой сделки."}`],
+  hold: (x) => [x.good ? "Результат не хуже, чем просто купить и держать" : "Просто купить и держать было выгоднее", `У вас ${pct(x.total)}, у «купил и держал» ${pct(x.hold)}. Ваш счёт падал от максимума на ${fmtPct(Math.abs(x.drawdown), 1)}.`],
+};
+
+function reviewBox() {
+  const items = T.review(g.s, g.ctx), n = new Set(g.s.trades.map((t) => t.pos)).size;
+  return h("section", { class: "tm-review", id: "tm-review", "aria-labelledby": "tm-review-t" }, h("h3", { id: "tm-review-t" }, "Разбор сделок"),
+    items.length ? h("ul", {}, items.map((x) => { const [title, text] = REVIEW[x.id](x); return h("li", { class: x.good ? "is-good" : "is-bad", "data-id": x.id }, h("b", {}, h("span", { class: "sr-only" }, x.good ? "Получилось: " : "Обратите внимание: "), title), h("span", {}, text)); }))
+      : h("p", { class: "tm-empty" }, "Закройте хотя бы одну сделку, и здесь появится разбор."),
+    items.length ? h("p", { class: "hint" }, `${g.s.positions.length ? "Открытые позиции учтены только в расходах, докупках и общем итоге. " : ""}${n < 10 ? `Закрытых сделок: ${fmtNum(n)}, этого мало, чтобы судить о навыке. ` : ""}Это факты о прошлой игре, а не советы, что покупать.`) : null);
+}
+
 function drawStats() {
   const box = $("#tm-stats");
   destroyChart($("#tm-equity-chart"));
   if (!g) { put(box, h("p", { class: "tm-empty" }, "Сначала начните симуляцию.")); return; }
   const { s, ctx } = g, x = T.stats(s, ctx);
-  put(box, statCards(x, "пока не было"), h("div", { class: "chart-box sim-chart" }, h("canvas", { id: "tm-equity-chart", role: "img", "aria-label": "Средства счёта по свечам" })),
+  put(box, reviewBox(), statCards(x, "пока не было"), h("div", { class: "chart-box sim-chart" }, h("canvas", { id: "tm-equity-chart", role: "img", "aria-label": "Средства счёта по свечам" })),
     h("p", { class: "hint" }, "R — результат сделки в долях первоначального риска: +2R значит, что заработано вдвое больше, чем было поставлено под стоп."));
   equityChart($("#tm-equity-chart"), s, ctx, !g.blind || g.over);
 }

@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SCENARIOS, addMonths, annualReturn, behaviours, cashSeries, holdingWeights, prepareFrame, rollingStarts, simulate, stressTests } from '../../web/lib/simulator.js';
+import { SCENARIOS, addMonths, annualReturn, behaviours, cashSeries, depositEquity, holdingWeights, prepareFrame, rollingStarts, simulate, stressTests } from '../../web/lib/simulator.js';
 import { runBacktest } from '../../web/lib/backtest.js';
 import { frameColumn, loadDemoFrame } from '../../web/lib/data.js';
 import { close, closeArr, fixtureFetch } from './_helpers.mjs';
@@ -185,4 +185,23 @@ test('актив появился в середине короткого кри�
   const late = prepareFrame({ series: { A: mk('2020-02-10', 100) }, bench: mk('2019-01-01', 505) });
   assert.equal(stressTests(late.frame, { weights: { A: 1 }, initial: 100 }).find((s) => s.id === '2020').ok, false);
   assert.equal(prepareFrame({ series: { A: mk('2019-01-01', 505) }, bench: mk('2020-02-10', 100) }).limitedBy, '~bench');
+});
+
+test('вклад: ставка фиксируется на год, проценты простые, взносы — отдельные вклады', () => {
+  const rate = { dates: ['2020-01-01', '2021-01-01', '2022-01-01'], values: [0.1, 0.2, 0.05] };
+  const run = (dates, values) => ({ invested: { dates, values } });
+  const one = depositEquity(rate, run(['2020-06-01', '2021-01-15', '2021-06-01', '2022-06-01', '2022-12-01'], [1000, 1000, 1000, 1000, 1000]));
+  close(one.values[0], 1000, EPS);
+  close(one.values[1], 1000 * (1 + 0.1 * 228 / 365), EPS, 'ставка выросла, но вклад лежит под прежние 10 %');
+  close(one.values[2], 1100, EPS); close(one.values[3], 1100 * 1.2, EPS);
+  close(one.values[4], 1320 * (1 + 0.05 * 183 / 365), EPS);
+  const two = depositEquity(rate, run(['2020-06-01', '2021-01-15', '2022-01-15'], [1000, 1500, 1500]));
+  close(two.values[2], 1100 * (1 + 0.2 * 228 / 365) + 500 * 1.2, EPS);
+  assert.equal(depositEquity(rate, run(['2019-12-31', '2020-12-31'], [1, 1])), null);
+});
+
+test('сравнение с золотом ЦБ: дни без торгов не добавляются', () => {
+  const A = { dates: ['2022-02-25', '2022-03-24', '2022-03-25'], values: [100, 90, 91] };
+  const gold = { dates: ['2022-02-25', '2022-03-10', '2022-03-24', '2022-03-25'], values: [1, 2, 1.5, 1.4] };
+  assert.deepEqual(prepareFrame({ series: { A }, bench: gold, benchKey: 'GOLD_CBR' }).frame.dates, A.dates);
 });

@@ -139,6 +139,14 @@
 .tm-lesson :is(ol, p) { margin: 6px 0 0; }
 .tm-lesson ol { padding-left: 20px; }
 .tm-lesson .is-done { color: var(--pos-text); }
+.tm-review { margin-bottom: 20px; }
+.tm-review .hint { margin: 12px 0 0; }
+#sim-result .kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.tm-review h3 { margin: 0 0 12px; }
+.tm-review ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.tm-review li { display: grid; gap: 4px; align-content: start; padding: 14px 16px; border: 1px solid var(--border-strong); border-left: 4px solid var(--neg); border-radius: 12px; }
+.tm-review li.is-good { border-left-color: var(--pos); }
+.tm-review li > span { font-size: 14px; line-height: 1.45; color: var(--text-muted); }
 .tm-kpis { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin-top: 0; }
 #tm-bt-form { display: grid; gap: 14px; }
 #tm-bt-form > * { margin: 0; }

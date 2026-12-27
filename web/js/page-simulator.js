@@ -15,15 +15,18 @@ import { isDemo } from "./state.js";
 
 const HISTORY_FROM = "2003-01-01";
 const BENCH = "MCFTR";
+/** С чем сравнить: ключ → [название, подпись итога]. */
+const COMPARE = { MCFTR: ["Индекс Мосбиржи", "с дивидендами"], RGBITR: ["Индекс ОФЗ", "с купонами"], CORP_CHAIN: ["Индекс корп. облигаций", "с купонами"], GOLD_CBR: ["Золото", "по учётной цене Банка России"] };
+const DEPOSIT_FROM = "2014-01-01";     // первая ставка в deposit_rate.json
 const LAZY = "Ленивые портфели";
 const MAX_ASSETS = 10;
 const HORIZONS = [1, 3, 5, 10];
 const SOURCES = [["pf", "Готовый портфель"], ["asset", "Один актив"], ["own", "Свои доли"], ["my", "Мой портфель"]];
 const QUICK = [["MCFTR", "Акции"], ["RGBITR", "ОФЗ"], ["CORP_CHAIN", "Корп. облигации"], ["GOLD_CBR", "Золото"], ["RUONIA", "Денежный рынок"]];
 const DEFAULT_P = { pf: "60-40", asset: "SBER", own: "MCFTR:50,RGBITR:30,GOLD_CBR:20", my: "" };
-const DEFAULTS = { src: "pf", p: DEFAULT_P.pf, sum: "100000", add: "0", from: "", till: "", reb: "A", fee: "0", h: "5", drop: "20", wait: "12" };
-const NAMES = { bench: "Индекс Мосбиржи", cash: "Безрисковая ставка", paid: "Вложено" };
-const GREY = "#8C98A1", SAND = "#B08A3C", BLUE = "#427194", ROSE = "#C46A60", GREEN = "#5E9C80";
+const DEFAULTS = { src: "pf", p: DEFAULT_P.pf, sum: "100000", add: "0", from: "", till: "", reb: "A", fee: "0", cmp: BENCH, h: "5", drop: "20", wait: "12" };
+const NAMES = { cash: "Безрисковая ставка", paid: "Вложено", deposit: "Вклад" };
+const GREY = "#8C98A1", SAND = "#B08A3C", BLUE = "#427194", ROSE = "#C46A60", GREEN = "#5E9C80", VIOLET = "#7A5C99";
 
 let lib = null;          // web/lib/simulator.js
 let ready = null;        // готовые портфели {slug: {name, weights, fee}}
@@ -38,7 +41,7 @@ registerFacts("/simulator/portfolio", () => (last ? facts : []));
 // ---------------------------------------------------------------- форма
 
 const years = (n) => `${n} ${n === 1 ? "год" : n < 5 ? "года" : "лет"}`;
-const seriesName = (k) => (k === "~bench" ? BENCH : k);
+const seriesName = (k, bench) => (k === "~bench" ? COMPARE[bench][0] : k);
 const inYears = (n) => (n === 1 ? "за год" : `за ${years(n)}`);
 
 function save(patch) {
@@ -137,6 +140,8 @@ function drawForm() {
   };
   const reb = h("select", { id: "sim-reb" }, entries(requireEngine().backtest.REBAL_LABELS).map(([k, v]) => option(k, v, q.reb)));
   reb.addEventListener("change", () => save({ reb: reb.value }));
+  const cmp = h("select", { id: "sim-cmp" }, entries(COMPARE).map(([k, [name]]) => option(k, name, q.cmp)));
+  cmp.addEventListener("change", () => save({ cmp: cmp.value }));
   put($("#sim-form"),
     h("div", { class: "seg sim-src", role: "group", "aria-label": "Что проверяем" }, SOURCES.map(([k, label]) =>
       h("button", { type: "button", class: "seg-btn", "data-k": k, "aria-pressed": String(k === q.src), onclick: () => setSource(k) }, label))),
@@ -144,7 +149,8 @@ function drawForm() {
     h("div", { class: "form-grid sim-params" },
       textField("sim-sum", "sum", "Вложить сразу, ₽"),
       textField("sim-add", "add", "Добавлять каждый месяц, ₽"),
-      date("sim-from", "from", "Начало"), date("sim-till", "till", "Конец")),
+      date("sim-from", "from", "Начало"), date("sim-till", "till", "Конец"),
+      field("sim-cmp", "Сравнить с", cmp, h("small", { class: "hint" }, "Вклад и безрисковая ставка показываются всегда"))),
     h("details", { class: "sim-more", open: q.reb !== DEFAULTS.reb || q.fee !== DEFAULTS.fee },
       h("summary", {}, "Ребалансировка и расходы"),
       h("div", { class: "form-grid" }, field("sim-reb", "Возврат к исходным долям", reb, h("small", { class: "hint" }, "Продаём выросшее, докупаем отставшее")),
@@ -204,10 +210,10 @@ async function composition(p) {
 }
 
 /** Ряды полной доходности: дивиденды и купоны реинвестируются (web/lib/compare.js). */
-async function loadSeries(keys, status) {
+async function loadSeries(keys, benchKey, status) {
   const E = requireEngine();
   const till = E.data.todayIso();
-  const { series, errors } = await getMany([...new Set([...keys, BENCH])], HISTORY_FROM, till, (d, t) => status(`Загрузка рядов: ${d} из ${t}…`));
+  const { series, errors } = await getMany([...new Set([...keys, benchKey])], HISTORY_FROM, till, (d, t) => status(`Загрузка рядов: ${d} из ${t}…`));
   const failed = keys.filter((k) => !series[k]);
   if (failed.length) throw new UserError(failed.map((k) => errors[k].message).join(" "), { offerDemo: failed.some((k) => errors[k].offerDemo) });
   status("Дивиденды и купоны…");
@@ -221,13 +227,18 @@ async function loadSeries(keys, status) {
     if (row.warning) notes.push(`${k}: ${row.warning}`);
     out[k] = row.series;
   });
-  if (!series[BENCH]) notes.push("Индекс Мосбиржи не загрузился: сравнения с рынком нет.");
+  if (!series[benchKey]) notes.push(`${COMPARE[benchKey][0]}: ряд не загрузился, сравнения с ним нет.`);
   let rate = null;
   try { rate = (await E.data.loadRiskFree({ base: DATA_BASE })).series; } catch (e) {
     console.warn(e);
     notes.push("Безрисковая ставка недоступна: сравнения с ней и блока о поведении нет.");
   }
-  return { series: out, bench: series[BENCH] ?? null, rate, notes };
+  let deposit = null;
+  try { deposit = await E.data.loadDepositRate({ base: DATA_BASE }); } catch (e) {
+    console.warn(e);
+    notes.push("Ставки по вкладам не загрузились: сравнения с вкладом нет.");
+  }
+  return { series: out, bench: series[benchKey] ?? null, benchKey, rate, deposit, notes };
 }
 
 // ---------------------------------------------------------------- расчёт
@@ -244,7 +255,7 @@ async function run() {
       if (p.from && p.till && p.from >= p.till) throw new UserError("Дата начала должна быть раньше даты конца.");
       status("Загрузка…");
       const what = await composition(p);
-      const data = await loadSeries(Object.keys(what.weights), status);
+      const data = await loadSeries(Object.keys(what.weights), p.cmp, status);
       if (my !== seq) return;
       status("Расчёт…");
       await nextFrame();
@@ -258,9 +269,9 @@ async function run() {
       const period = { start: p.from || null, end: p.till || null };
       const notes = [...what.notes, ...data.notes];
       if (isDemo()) notes.push("В демо-режиме ряды месячные: падения внутри месяца не видны, на живых дневных данных просадки глубже.");
-      if (p.from && inside[0] > lib.addMonths(p.from, 1)) notes.push(`История ${seriesName(limitedBy)} начинается позже: расчёт с ${fmtDate(inside[0])}.`);
-      if (endsBy) notes.push(`Ряд ${seriesName(endsBy)} заканчивается ${fmtDate(frame.dates.at(-1))}: расчёт остановлен на этой дате.`);
-      last = { frame, cfg, fee, period, notes, limitedBy, name: what.name, result: lib.simulate(frame, { ...cfg, ...period }) };
+      if (p.from && inside[0] > lib.addMonths(p.from, 1)) notes.push(`История ${seriesName(limitedBy, p.cmp)} начинается позже: расчёт с ${fmtDate(inside[0])}.`);
+      if (endsBy) notes.push(`Ряд ${seriesName(endsBy, p.cmp)} заканчивается ${fmtDate(frame.dates.at(-1))}: расчёт остановлен на этой дате.`);
+      last = { frame, cfg, fee, period, notes, limitedBy, name: what.name, bench: p.cmp, hasDeposit: Boolean(data.deposit), result: lib.simulate(frame, { ...cfg, ...period }, data.deposit) };
       render();
     } catch (e) {
       if (my !== seq) return;
@@ -318,7 +329,8 @@ function render() {
     fact("sim.annual", "Доходность в год", r.annual, "pct", fmtPct(r.annual, 1), SRC),
     fact("sim.drawdown", "Максимальная просадка", r.drawdown.max_drawdown, "pct", fmtPct(r.drawdown.max_drawdown, 1), SRC),
     fact("sim.cash", "Те же деньги под безрисковую ставку", r.cashFinal, "rub", fmtRub(r.cashFinal), SRC),
-    fact("sim.bench", "Те же деньги в индексе Мосбиржи", r.benchFinal, "rub", fmtRub(r.benchFinal), SRC)];
+    fact("sim.deposit", "Те же деньги на годовых вкладах", r.deposit?.values.at(-1) ?? null, "rub", r.deposit ? fmtRub(r.deposit.values.at(-1)) : "нет данных", SRC),
+    fact("sim.bench", `Те же деньги: ${COMPARE[last.bench][0]}`, r.benchFinal, "rub", fmtRub(r.benchFinal), SRC)];
   $("#sim-out").append(...notes.map((t) => notice("warn", t)));
   resultCard();
   stressCard();
@@ -336,11 +348,14 @@ function resultCard() {
   const { result: r, cfg, name } = last;
   const { portfolio, bench, cash } = r.runs;
   const { dates } = portfolio.equity;
-  const isBench = !last.fee && Object.keys(cfg.weights).length === 1 && cfg.weights[BENCH];
+  const isBench = !last.fee && Object.keys(cfg.weights).length === 1 && cfg.weights[last.bench];
+  const [benchName, benchSub] = COMPARE[last.bench];
+  const more = (x) => (r.final >= x ? `портфель дал на ${fmtRub(r.final - x)} больше` : `портфель дал на ${fmtRub(x - r.final)} меньше`);
+  const deposit = r.deposit?.values.at(-1);
   const el = canvas("График стоимости вложений");
   const vsCash = cash ? r.final - r.cashFinal : null;
   const dd = r.drawdown;
-  $("#sim-out").append(card("sim-result", `${name}: что стало бы с деньгами`, `${fmtDate(dates[0])} - ${fmtDate(dates.at(-1))}${!last.period.start && Object.keys(cfg.weights).length > 1 ? `. Начало истории ограничивает ${seriesName(last.limitedBy)}` : ""}. ${last.fee ? `Расходы ${fmtPct(last.fee, 2)} в год учтены` : "Без расходов фондов, комиссий и налогов"}.`,
+  $("#sim-out").append(card("sim-result", `${name}: что стало бы с деньгами`, `${fmtDate(dates[0])} - ${fmtDate(dates.at(-1))}${!last.period.start && Object.keys(cfg.weights).length > 1 ? `. Начало истории ограничивает ${seriesName(last.limitedBy, last.bench)}` : ""}. ${last.fee ? `Расходы ${fmtPct(last.fee, 2)} в год учтены` : "Без расходов фондов, комиссий и налогов"}.`,
     h("div", { class: "kpis" },
       kpi("Стало бы", fmtRub(r.final), [`вложено ${fmtRub(r.invested)}`], BLUE),
       kpi(r.gain < 0 ? "Убыток" : "Прибыль", h("span", { class: r.gain < 0 ? "neg" : "pos" }, signed(r.gain)),
@@ -348,10 +363,14 @@ function resultCard() {
       kpi("Самое глубокое падение", fmtPct(dd.max_drawdown, 1),
         dd.max_drawdown < 0 ? `${fmtDate(dd.peak)} - ${fmtDate(dd.trough)}, ${dd.recovery ? `прежний максимум вернулся ${fmtDate(dd.recovery)}` : "прежний максимум ещё не вернулся"}` : "снижений не было", ROSE),
       cash ? kpi("Под безрисковую ставку", fmtRub(r.cashFinal), vsCash >= 0 ? `портфель дал на ${fmtRub(vsCash)} больше` : `портфель дал на ${fmtRub(-vsCash)} меньше: риск не окупился`, SAND) : null,
-      bench && !isBench ? kpi("В индексе Мосбиржи", fmtRub(r.benchFinal), "с дивидендами, те же даты и суммы", GREY) : null),
-    h("div", { class: "chart-box sim-chart" }, el)));
+      r.deposit ? kpi("На годовых вкладах", fmtRub(deposit), more(deposit), VIOLET)
+        : last.hasDeposit ? kpi("На годовых вкладах", "—", [`ставки Банка России есть с ${fmtDate(DEPOSIT_FROM).slice(3)}. `, h("button", { type: "button", class: "btn-link", id: "sim-dep-from", onclick: () => { save({ from: DEPOSIT_FROM, ...(q.till && q.till <= "2014-02-01" ? { till: "" } : {}) }); drawForm(); run(); } }, "Посчитать с 2014 года")], VIOLET) : null,
+      bench && !isBench ? kpi(benchName, fmtRub(r.benchFinal), `${benchSub}, те же даты и суммы`, GREY) : null),
+    h("div", { class: "chart-box sim-chart" }, el),
+    r.deposit ? h("p", { class: "hint" }, "Вклад: каждый взнос лежит год по средней ставке банков за месяц открытия, потом сумма с процентами кладётся снова. Без налога и без учёта лимита страхования. Источник: ", h("a", { href: "https://www.cbr.ru/statistics/bank_sector/int_rat/", target: "_blank", rel: "noopener" }, "Банк России"), ".") : null));
   moneyChart(el, [{ name, ...portfolio.equity, color: BLUE },
-    bench && !isBench ? { name: NAMES.bench, ...bench.equity, bench: true } : null,
+    bench && !isBench ? { name: benchName, ...bench.equity, bench: true } : null,
+    r.deposit ? { name: NAMES.deposit, ...r.deposit, color: VIOLET } : null,
     cash ? { name: NAMES.cash, ...cash.equity, color: SAND } : null,
     cfg.contribution ? { name: NAMES.paid, ...portfolio.invested, color: GREY } : null].filter(Boolean));
 }
@@ -367,11 +386,11 @@ function stressCard() {
   $("#sim-out").append(card("sim-stress", "Проверка кризисами", `Вложили ${fmtRub(cfg.initial)} накануне падения и ничего не продавали. Пополнения и выбранные вами даты здесь не учитываются. Падение ищем внутри дат кризиса: позже стоимость могла опуститься и ниже.`,
     tableWrap(h("table", { class: "sim-table" },
       h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Кризис"), h("th", { scope: "col", class: "num" }, name), h("th", { scope: "col", class: "num" }, "В рублях"),
-        h("th", { scope: "col", class: "num" }, NAMES.bench), h("th", { scope: "col" }, "Возврат к сумме вложения"), h("th", { scope: "col" }, h("span", { class: "sr-only" }, "Действие")))),
+        h("th", { scope: "col", class: "num" }, COMPARE[last.bench][0]), h("th", { scope: "col" }, "Возврат к сумме вложения"), h("th", { scope: "col" }, h("span", { class: "sr-only" }, "Действие")))),
       h("tbody", {}, rows.map((s) => h("tr", { "data-id": s.id },
         h("th", { scope: "row" }, s.name, h("small", {}, `${fmtDate(s.start)} - ${fmtDate(s.end)}`)),
         s.ok ? [h("td", { class: "num", "data-label": "Портфель" }, pct(s.portfolio.depth)), h("td", { class: "num", "data-label": "В рублях" }, signed(s.portfolio.depth * cfg.initial)),
-          h("td", { class: "num", "data-label": NAMES.bench }, s.bench ? pct(s.bench.depth) : "нет данных"), h("td", { "data-label": "Возврат к сумме вложения" }, back(s.portfolio, s.last)),
+          h("td", { class: "num", "data-label": COMPARE[last.bench][0] }, s.bench ? pct(s.bench.depth) : "нет данных"), h("td", { "data-label": "Возврат к сумме вложения" }, back(s.portfolio, s.last)),
           h("td", {}, h("button", { type: "button", class: "btn btn-sm", "aria-label": `Вложить накануне: ${s.name}`, onclick: () => go(s) }, "Вложить накануне"))]
           : h("td", { colspan: "5", class: "muted" }, "нет истории за эти даты")))))),
     worst && worst.portfolio.depth < 0 ? h("p", { class: "sim-tip" }, `Тяжелее всего: ${worst.name.charAt(0).toLowerCase()}${worst.name.slice(1)}. `,
@@ -456,7 +475,7 @@ export function init(ctx) {
 /** Значения из адреса; незнакомые заменяются на обычные. */
 function fromQuery(query) {
   q = Object.fromEntries(entries(DEFAULTS).map(([k, v]) => [k, query.get(k) ?? v]));
-  const allowed = { src: SOURCES.map(([k]) => k), reb: Object.keys(requireEngine().backtest.REBAL_LABELS) };
+  const allowed = { src: SOURCES.map(([k]) => k), reb: Object.keys(requireEngine().backtest.REBAL_LABELS), cmp: Object.keys(COMPARE) };
   for (const [k, list] of entries(allowed)) if (!list.includes(q[k])) q[k] = DEFAULTS[k];
   for (const k of ["from", "till"]) if (!/^\d{4}-\d{2}-\d{2}$/.test(q[k]) || Number.isNaN(Date.parse(q[k]))) q[k] = "";
   if (!(Number(q.drop) >= 1 && Number(q.drop) <= 90)) q.drop = DEFAULTS.drop;

@@ -1485,6 +1485,7 @@ net_income_parent_continuing, lease_payments, cfo, capex, depreciation, dividend
   `qtyForRisk`, `maxQty`, `step` → `{events, gapDays} | null`, `back`, `stats`, `backtest`. Ошибки правил — `RangeError` с кодом: `seen`, `qty`, `margin`, `stop`, `take`, `trail`, `price-limit`, `price-stop`.
 - **Исполнение:** рыночная — по закрытию текущей свечи; комиссия 0,05 % с каждой стороны; встречная заявка сначала закрывает позиции (по очереди открытия). На новой свече: плата за заём и дивиденды,
   открытие (разрыв: всё задетое исполняется по открытию), затем путь против чистой позиции, в её пользу и к закрытию. Для позиции, открытой внутри свечи, берётся худшее: цель в этой свече не засчитывается, стоп в её размахе засчитывается. Дивиденды и плата за заём входят в результат сделки.
+- **Разбор** `review(s, ctx)` → `[{id, good, …}]` по входам (закрытие частями — одна сделка): `margin, stops, risk, average, holding, one`; по всему счёту: `costs, hold`, тексты — `REVIEW` в `page-terminal.js`; только факты, без советов.
 - **Плечо** 1, 2, 3, 5: залог = стоимость позиций / плечо; средства ниже `STOP_OUT` = 50 % залога — всё закрывается по расчётной цене порога. За заёмное (покупки сверх средств и вся короткая позиция) за каждую
   календарную ночь — безрисковая ставка платформы / 365. Трейлинг-стоп двигается по закрытию свечи.
 - **Индикаторы** (`INDICATORS`, `paramsError`; вид — `STYLE` в `terminal-chart.js`, окно выбора и подписи — `web/js/terminal-indicators.js`): SMA, EMA, WMA, Халла, VWAP (заново каждый день, месяц или год), Боллинджер (генеральное отклонение), Кельтнер, Дончиан, Ишимоку, Parabolic SAR, Supertrend, объём — поверх цены;
@@ -1495,12 +1496,14 @@ net_income_parent_continuing, lease_payments, cfo, capex, depreciation, dividend
 
 ## Портфель на истории `#/simulator/portfolio` (`web/lib/simulator.js`, `web/js/page-simulator.js`, `web/css/simulator.css`)
 - Назначение: как портфель, бумага, свои доли или «Мой портфель» вели бы себя на истории. Без прогнозов и рекомендаций.
-- **Расчёт** (чистые функции поверх `backtest.js`): `prepareFrame({series, bench, rate, fee})` → `{frame, limitedBy, endsBy}` — даты только из дней торгов биржевых
-  рядов (как `_calendar` в `core/analytics/portfolios.py`), служебные колонки `~bench`, `~cash`; `simulate(frame, {weights, initial, contribution, rebalance, start, end})`;
+- **Расчёт** (чистые функции поверх `backtest.js`): `prepareFrame({series, bench, benchKey, rate, fee})` → `{frame, limitedBy, endsBy}` — даты только из дней торгов биржевых
+  рядов (как `_calendar` в `core/analytics/portfolios.py`), служебные колонки `~bench`, `~cash`; `simulate(frame, {weights, initial, contribution, rebalance, start, end}, depositRate)` (поле `deposit` — ряд вклада или `null`);
   `stressTests` (кризисы `SCENARIOS`: даты по MCFTR, пополнения не участвуют); `rollingStarts(frame, cfg, years)` (старт с каждого месяца, `null` при < 12 окон);
   `behaviours(frame, cfg, {drop, months, parts})` (держал / паника / частями / безрисковая ставка, без пополнений); `holdingWeights(rows)` — доли из `holdings()`.
 - **Данные:** ряды полной доходности через `compare.js` (`loadComparisonInstrument` + `buildComparison`), бенчмарк MCFTR, `risk_free.json`, готовые портфели — группа
   «Ленивые портфели» из `portfolios.json`. Предупреждения о выплатах показываются на странице.
-- **Адрес:** `src` (pf | asset | own | my), `p` (slug, тикер, `КЛЮЧ:доля,…`, id портфеля), `sum`, `add`, `from`, `till`, `reb`, `fee`, `h`, `drop`, `wait`; значения по умолчанию
+- **Вклад:** `depositEquity(rate, run)` — каждый взнос на 12 месяцев по ставке месяца открытия (`loadDepositRate`, `deposit_rate.json`, ЦБ, с 01.2014), простые проценты, затем заново; вложили раньше — `null`, страница предлагает старт с 2014 года.
+- **С чем сравнить** (`cmp`): `MCFTR`, `RGBITR`, `CORP_CHAIN`, `GOLD_CBR`; ключ передаётся в `prepareFrame({benchKey})`, чтобы даты золота ЦБ не считались днями торгов.
+- **Адрес:** `src` (pf | asset | own | my), `p` (slug, тикер, `КЛЮЧ:доля,…`, id портфеля), `sum`, `add`, `from`, `till`, `reb`, `fee`, `cmp`, `h`, `drop`, `wait`; значения по умолчанию
   не пишутся. Состав «Моего портфеля» в адрес симулятора не попадает (кнопка «Открыть в бэктесте» передаёт доли в адрес бэктеста, как обычно). В демо «Мой портфель» не считается: нужны текущие цены.
 - Новый кризис — строка в `SCENARIOS`. ponytail: даты заданы вручную, «Снижение рынка 2025-2026 годов» проверить, если индекс обновит минимум.

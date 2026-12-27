@@ -245,7 +245,7 @@ function close(s, { fee }, pos, qty, p, why, out) {
   const risk = pos.risk === null ? null : pos.risk * part;
   const extra = pos.extra * part;
   const pnl = gross - outFee - inFee + extra;
-  const trade = { id: ++s.seq, side: pos.side, qty, open: pos.price, close: p, from: pos.i, to: s.i, pnl, why, risk, r: risk ? pnl / risk : null };
+  const trade = { id: ++s.seq, pos: pos.id, stopped: pos.stopped, worse: pos.worse, share: pos.share, side: pos.side, qty, open: pos.price, close: p, from: pos.i, to: s.i, pnl, why, risk, r: risk ? pnl / risk : null };
   s.trades.push(trade);
   out.push({ kind: 'close', ...trade, gap: why === 'stop' && Math.abs(p / pos.stop - 1) > 1e-9 });
   if (part === 1) { s.positions.splice(s.positions.indexOf(pos), 1); return; }
@@ -266,7 +266,9 @@ function execute(s, ctx, o, p, out, intrabar = false) {
   }
   if (!left) return;
   if (left > maxQty(s, ctx, o.side, p)) { out.push({ kind: 'reject', side: o.side, qty: left }); return; }
-  const fee = left * p * ctx.fee;
+  const fee = left * p * ctx.fee, funds = equityAt(s, p);
+  // докупка в убыток: цена хуже средней цены уже открытой позиции
+  const held = sum(s.positions, (x) => x.qty), worse = held > 0 && o.side * (p - sum(s.positions, (x) => x.qty * x.price) / held) < 0;
   s.balance -= fee;
   s.fees += fee;
   const stop = o.stopPct ? p * (1 - o.side * o.stopPct) : o.stop ?? null;
@@ -274,6 +276,8 @@ function execute(s, ctx, o, p, out, intrabar = false) {
   // риск — только если стоп по нужную сторону от цены входа (при разрыве цены заявка может открыться за ним)
   const loss = stop === null ? 0 : o.side * (p - stop);
   const pos = { id: ++s.seq, side: o.side, qty: left, price: p, stop, take, trail: o.trail ?? null, i: s.i, fee, extra: 0, risk: loss > 0 ? left * loss + fee + left * stop * ctx.fee : null, bar: intrabar ? s.i : null };
+  // для разбора: был ли стоп, докупка ли это и какую долю средств ставили под стоп
+  Object.assign(pos, { stopped: stop !== null, worse, share: pos.risk === null || !(funds > 0) ? null : pos.risk / funds });
   s.positions.push(pos);
   out.push({ kind: 'open', id: pos.id, side: pos.side, qty: pos.qty, price: p, pending: o.type === 'limit' || o.type === 'stop' });
 }
@@ -499,6 +503,38 @@ export function stats(s, ctx) {
     payoff: win.length && loss.length ? mean(win) / -mean(loss) : null, expectancy: or(pnl, mean), avgR: or(r, mean), nR: r.length,
     best: or(pnl, (x) => Math.max(...x)), worst: or(pnl, (x) => Math.min(...x)), winStreak: longest(pnl, (v) => v > 0), lossStreak: longest(pnl, (v) => v < 0),
     bars: or(s.trades, (x) => mean(x.map((t) => t.to - t.from))), dividends: s.dividends, carry: s.carry, fees: s.fees };
+}
+
+/**
+ * Разбор прошлой игры: только факты → [{id, good, …числа}], сначала ошибки. Закрытых сделок нет — [].
+ * По входам (закрытие частями — одна сделка): margin — принудительно закрытые; stops — открытые без стопа; risk — самая большая доля средств под стопом;
+ * average — докупки по цене хуже средней цены позиции; holding — сколько свечей держали убыток и прибыль; one — доля худшей сделки в убытках.
+ * По всему счёту: costs — комиссии и заём и их доля в результате до расходов; hold — итог против «купил и держал».
+ */
+export function review(s, ctx) {
+  const out = [], deals = new Map();
+  if (!s.trades.length) return out;
+  for (const t of s.trades) {
+    const d = deals.get(t.pos) ?? { ...t, pnl: 0, forced: false };
+    deals.set(t.pos, { ...d, pnl: d.pnl + t.pnl, to: t.to, forced: d.forced || t.why === 'margin' });
+  }
+  const all = [...deals.values()], x = stats(s, ctx), win = all.filter((v) => v.pnl > 0), loss = all.filter((v) => v.pnl < 0), lost = -sum(loss, (v) => v.pnl);
+  const forced = all.filter((v) => v.forced), bare = all.filter((v) => !v.stopped), risk = Math.max(0, ...all.map((v) => v.share ?? 0));
+  if (forced.length) out.push({ id: 'margin', good: false, n: forced.length, pnl: sum(forced, (v) => v.pnl) });
+  out.push({ id: 'stops', good: !bare.length, n: bare.length, of: all.length, pnl: sum(bare, (v) => v.pnl) });
+  if (risk > 0.0205) out.push({ id: 'risk', good: false, share: risk });
+  const added = all.filter((v) => v.worse).length + s.positions.filter((v) => v.worse && !deals.has(v.id)).length;
+  if (added) out.push({ id: 'average', good: false, n: added });
+  if (win.length && loss.length) {
+    const bars = (y) => mean(y.map((v) => v.to - v.from)), a = bars(loss), b = bars(win);
+    if (a > 1.5 * b || b > 1.5 * a) out.push({ id: 'holding', good: b > a, loss: a, win: b });
+  }
+  const worst = Math.min(...all.map((v) => v.pnl));
+  if (loss.length >= 3 && -worst > 0.5 * lost) out.push({ id: 'one', good: false, share: -worst / lost, pnl: worst });
+  const costs = s.fees + s.carry, before = x.gain + costs;
+  if (before <= 0 ? costs > 0.01 * s.initial : costs > 0.1 * before) out.push({ id: 'costs', good: false, fees: s.fees, carry: s.carry, share: before > 0 ? costs / before : null });
+  out.push({ id: 'hold', good: x.total >= x.hold, total: x.total, hold: x.hold, drawdown: x.drawdown });
+  return out.sort((a, b) => a.good - b.good);
 }
 
 // ---------------------------------------------------------------- бэктест
