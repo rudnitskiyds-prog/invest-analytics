@@ -133,6 +133,10 @@ jobs:
             s3 sync "$d" "s3://$YC_BUCKET/$d" --delete --size-only --cache-control "$short"
           done
 
+      - uses: actions/setup-node@v4   # таблицы ассистента считает код сайта (scripts/assistant_rows.mjs)
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          node-version: 24
       - name: Cloud Functions
         if: steps.cfg.outputs.enabled == 'true'
         env:

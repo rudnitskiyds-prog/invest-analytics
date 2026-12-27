@@ -640,7 +640,7 @@ def test_kb_builder_makes_db(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "OUT", tmp_path)
     m.main()
     db = json.loads((tmp_path / "db.json").read_text(encoding="utf-8"))
-    assert {"funds", "pif", "stocks", "bonds", "deposits", "npf_years", "dividends", "blog"} <= set(db)
+    assert {"funds", "stocks", "bonds", "deposits", "npf_years", "dividends", "blog"} <= set(db)
     assert all(len(r) == len(t["cols"]) for t in db.values() for r in t["rows"]), "строки совпадают по ширине со столбцами"
 
 
@@ -725,4 +725,20 @@ def test_kb_fund_names_match_screener_chain(tmp_path, monkeypatch):
     ci = t["cols"].index
     row = next(r for r in t["rows"] if r[ci("ticker")] == "AKMM")
     assert "Альфа-Капитал Денежный рынок" in row[ci("name")] and row[ci("name")] != "РЕПО-сделки"
-    assert all(r[ci("trade_status")] not in ("Заблокирован", "Закрыт") for r in t["rows"])
+    assert not any(r[ci("name")].lower().startswith("finex") for r in t["rows"])
+
+
+def test_kb_numbers_equal_site_screener(tmp_path, monkeypatch):
+    """Акции, фонды и облигации — все строки скринеров сайта с теми же числами; у риск-доходности указан срок."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("kbb3", FN.parent.parent / "scripts" / "build_assistant_kb.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    for t, key, col, k in ((m.stocks(), "stocks", "pe", "pe"), (m.funds(), "funds", "commission_pct", "commission"), (m.bonds(), "bonds", "yield_pct", "yield")):
+        rows, i = m.site()[key], t["cols"].index(col)
+        assert len(t["rows"]) == len(rows) and any(x[k] is not None for x in rows)
+        for r, x in zip(t["rows"], rows):
+            assert r[0] == x["secid"] and (r[i] is None) == (x[k] is None)
+            assert r[i] is None or abs(r[i] - x[k] * (1 if k == "pe" else 100)) <= 0.051
+        if "cagr_pct" in t["cols"]:
+            c, h = t["cols"].index("cagr_pct"), t["cols"].index("history_years")
+            assert all(r[h] for r in t["rows"] if r[c] is not None)
