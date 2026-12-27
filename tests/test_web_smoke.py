@@ -102,10 +102,16 @@ class Session:
                      if m.type == "error" and not ("/web/img/promo/" in m.location.get("url", "") and "404" in m.text) else None)
         self.page.on("pageerror", lambda e: self.errors.append(f"pageerror: {e}"))
 
+        # так же fund_news.json (новости фондов в скринере)
+        self.fund_news: list | None = []
+
         def route(r):
             url = r.request.url
             if url.startswith(server):
-                if urlparse(url).path.endswith("/news.json"):
+                if urlparse(url).path.endswith("/fund_news.json"):
+                    r.fulfill(status=404 if self.fund_news is None else 200, content_type="application/json",
+                              body=json.dumps({"items": self.fund_news or []}, ensure_ascii=False))
+                elif urlparse(url).path.endswith("/news.json"):
                     if self.news is None:
                         r.fulfill(status=404, content_type="text/plain", body="not found")
                     else:

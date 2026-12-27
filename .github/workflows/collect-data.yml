@@ -235,6 +235,13 @@ jobs:
           NEWS_LLM_MODEL: ${{ vars.NEWS_LLM_MODEL }}
         run: python -m scripts.collect_news
 
+      - name: Новости фондов
+        # public/data/fund_news.json: Telegram Investfunds — снимок для локального запуска и запасного варианта
+        if: success() || failure()
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m scripts.collect_fund_news
+
       - name: Сохранить изменения
         if: always()          # уже записанные файлы (ЦБ, status.json) коммитим и при сбое/таймауте сбора и рейтингов
         run: |

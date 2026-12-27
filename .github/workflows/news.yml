@@ -1,6 +1,6 @@
-name: Новости (MarketTwits, Банк России)
+name: Новости (MarketTwits, Банк России, Investfunds)
 
-# Раз в 30 минут собирает news.json и кладёт его прямо в бакет (s3://$YC_BUCKET/live/news.json), без коммитов.
+# Раз в 30 минут собирает news.json и fund_news.json и кладёт их прямо в бакет (s3://$YC_BUCKET/live/), без коммитов.
 # Выкладка deploy-yc префикс live/ не трогает. Секреты и переменные — те же, что у выкладки (infra/README.md).
 on:
   schedule:
@@ -100,3 +100,9 @@ jobs:
           GEMINI_API_KEY='${{ secrets.GEMINI_API_KEY }}' ANTHROPIC_API_KEY='${{ secrets.ANTHROPIC_API_KEY }}' python -m scripts.collect_news --out "$out"
           s3 s3 cp "$out" "s3://$YC_BUCKET/live/news.json" --only-show-errors \
             --content-type "application/json; charset=utf-8" --cache-control "private, no-cache"
+          # новости фондов для скринера: без модели и без истории; сбой источника оставляет прежний файл в бакете
+          funds="$RUNNER_TEMP/fund_news.json"
+          if python -m scripts.collect_fund_news --out "$funds"; then
+            s3 s3 cp "$funds" "s3://$YC_BUCKET/live/fund_news.json" --only-show-errors \
+              --content-type "application/json; charset=utf-8" --cache-control "private, no-cache"
+          fi

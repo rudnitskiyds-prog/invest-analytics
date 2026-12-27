@@ -290,8 +290,9 @@ def classify(text: str, dictionary: dict, links: tuple | list = ()) -> dict | No
 class _Feed(HTMLParser):
     """Разбор ленты t.me/s: id, время, текст и ссылки каждого сообщения."""
 
-    def __init__(self):
+    def __init__(self, channel: str = CHANNEL):
         super().__init__(convert_charrefs=True)
+        self.channel = channel
         self.posts: list[dict] = []
         self._depth = 0          # вложенность div внутри текста поста, 0 — вне текста
 
@@ -299,7 +300,7 @@ class _Feed(HTMLParser):
         a = dict(attrs)
         classes = (a.get("class") or "").split()
         post = a.get("data-post") or ""
-        m = re.fullmatch(rf"{CHANNEL}/(\d+)", post, re.I)
+        m = re.fullmatch(rf"{self.channel}/(\d+)", post, re.I)
         if m:
             self.posts.append({"id": int(m.group(1)), "time": None, "text": "", "links": []})
             self._depth = 0
@@ -328,9 +329,9 @@ class _Feed(HTMLParser):
             self.posts[-1]["text"] += data
 
 
-def parse_telegram(page: str) -> list[dict]:
+def parse_telegram(page: str, channel: str = CHANNEL) -> list[dict]:
     """HTML ленты -> [{id: int, time: datetime UTC, text: str, links: [str]}]; без времени — пропуск."""
-    feed = _Feed()
+    feed = _Feed(channel)
     feed.feed(page)
     out = []
     for p in feed.posts:

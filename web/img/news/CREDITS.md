@@ -34,3 +34,25 @@
 | market.jpg | Maxim Hopman | https://unsplash.com/photos/stock-market-candlestick-chart-on-dark-screen-fiXLQXAhCfk |
 | market-2.jpg | Nicholas Cappello | https://unsplash.com/photos/close-up-photo-of-monitor-displaying-graph-Wb63zqJ5gnE |
 | market-3.jpg | Anne Nygård | https://unsplash.com/photos/graphical-user-interface-application-x07ELaNFt34 |
+| tech-2.jpg | Tyler | https://unsplash.com/photos/a-rack-of-electronic-equipment-in-a-dark-room-OnI_TNcIv9U |
+| tech-3.jpg | Scott Rodgerson | https://unsplash.com/photos/a-bunch-of-blue-wires-connected-to-each-other-PSpf_XgOM5w |
+| gas-2.jpg | Mike Benna | https://unsplash.com/photos/gray-pipe-on-green-grass-X-NAMq6uP3Q |
+| gas-3.jpg | Quinten de Graaf | https://unsplash.com/photos/metal-pipe-between-trees-at-daytime-L4gN0aeaPY4 |
+| transport-2.jpg | Haris Illahi | https://unsplash.com/photos/shipping-containers-stacked-at-a-busy-port-at-sunset-fT4SwA83jH4 |
+| transport-3.jpg | David Vives | https://unsplash.com/photos/blue-and-red-cargo-ship-on-sea-during-daytime-zLcV9nXr2y0 |
+| inflation-2.jpg | nrd | https://unsplash.com/photos/bunch-of-vegetables-D6Tu_L3chLE |
+| inflation-3.jpg | Jack Lee | https://unsplash.com/photos/a-grocery-store-aisle-filled-with-lots-of-food-IH65r4HEQWQ |
+| sanctions-3.jpg | Guillaume Périgois | https://unsplash.com/photos/row-of-european-union-flags-0NRkVddA2fw |
+| sanctions-4.jpg | Viktor SOLOMONIK | https://unsplash.com/photos/moscow-kremlin-over-a-river-with-a-boat-on-it-and-a-large-building-in-the-background-iRLZWPATf-w |
+| rate-3.jpg | Sasun Bughdaryan | https://unsplash.com/photos/hand-reaching-towards-floating-percentage-symbols-XbYYazLZrzE |
+| rate-4.jpg | Megan O'Hanlon | https://unsplash.com/photos/a-building-with-columns-and-a-street-45l541v8ENw |
+| bank-3.jpg | Eduardo Soares | https://unsplash.com/photos/person-pressing-metallic-atm-keypad-utWyPB8_FU8 |
+| bank-4.jpg | K Adams | https://unsplash.com/photos/a-tall-building-with-columns-and-a-window-zspCLNUbcDg |
+| market-4.jpg | Austin Distel | https://unsplash.com/photos/turned-on-macbook-pro-DfjJMVhwH_8 |
+| gold-2.jpg | Scottsdale Mint | https://unsplash.com/photos/gold-bars-arranged-in-a-pattern--SqpzkQFOgc |
+| power-2.jpg | American Public Power Association | https://unsplash.com/photos/green-and-grey-transmission-tower-during-nighttime-AA5v6sMcalY |
+| retail-2.jpg | Heidi Fin | https://unsplash.com/photos/person-walking-inside-building-near-glass-2TLREZi7BUg |
+| telecom-2.jpg | Zac Gudakov | https://unsplash.com/photos/a-tall-antenna-tower-24NVYCwg1E0 |
+| realestate-2.jpg | Design Hills | https://unsplash.com/photos/concrete-building-under-construction-hfI0pr6g4yw |
+| chemicals-2.jpg | Red Shuheart | https://unsplash.com/photos/industrial-refinery-with-storage-tanks-Wb4vcBqyGT8 |
+| agro-2.jpg | Darla Hueske | https://unsplash.com/photos/two-green-combines-in-a-large-wheat-field-fqoq39Jj5us |

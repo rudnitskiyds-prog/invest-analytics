@@ -16,7 +16,8 @@ const PHOTOS = new Set(["rate", "inflation", "bank", "oil", "gas", "metals", "go
   "telecom", "realestate", "chemicals", "agro", "bonds", "currency", "dividends", "sanctions", "market"]);
 
 // сколько файлов у ключа: <ключ>.jpg, <ключ>-2.jpg, … (web/img/news)
-const VARIANTS = { rate: 2, bank: 2, oil: 2, metals: 2, bonds: 2, currency: 2, dividends: 2, sanctions: 2, market: 3 };
+const VARIANTS = { rate: 4, bank: 4, sanctions: 4, market: 4, inflation: 3, gas: 3, transport: 3, tech: 3,
+  oil: 2, metals: 2, bonds: 2, currency: 2, dividends: 2, gold: 2, power: 2, retail: 2, telecom: 2, realestate: 2, chemicals: 2, agro: 2 };
 
 /** Файл картинки: вариант выбирается по id, поэтому у новости он всегда один и тот же. */
 export function photoFile({ photo, id }) {
@@ -39,29 +40,31 @@ export function cleanItems(items) {
     .sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
 }
 
-let cache = null;   // {at, promise}
+const cache = new Map();   // файл → {at, promise}
 
-/** [item] из ../live/news.json (только на боевом сайте), иначе из public/data. Повторный запрос — не чаще раза в 5 минут. */
-export function loadNews() {
-  if (cache && Date.now() - cache.at < 300_000) return cache.promise;
+/** [item] из ../live/<file> (только на боевом сайте), иначе из public/data. Повторный запрос — не чаще раза в 5 минут. */
+export function loadNews(file = "news.json") {
+  const hit = cache.get(file);
+  if (hit && Date.now() - hit.at < 300_000) return hit.promise;
   const local = /^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(location.hostname);
   const get = async (url) => {
     const r = await fetch(url, { cache: "no-cache" });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const j = await r.json();
-    if (!Array.isArray(j?.items)) throw new Error("неверный формат news.json");
+    if (!Array.isArray(j?.items)) throw new Error("неверный формат файла новостей");
     return { at: Date.parse(j.updated) || 0, items: cleanItems(j.items) };
   };
-  const fallback = () => get(`${DATA_BASE}news.json`);
+  const fallback = () => get(`${DATA_BASE}${file}`);
   // live не обновлялся 3 ч (расписание стоит) — берём тот из двух файлов, что свежее
-  const live = () => get("../live/news.json").then(async (a) => {
+  const live = () => get(`../live/${file}`).then(async (a) => {
     if (Date.now() - a.at < 3 * 3600_000) return a;
     const b = await fallback().catch(() => a);
     return b.at > a.at ? b : a;
   }, fallback);
   const promise = (isDemo() || local ? fallback() : live()).then((r) => r.items);
-  const mine = (cache = { at: Date.now(), promise });
-  promise.catch(() => { if (cache === mine) cache = null; });
+  const mine = { at: Date.now(), promise };
+  cache.set(file, mine);
+  promise.catch(() => { if (cache.get(file) === mine) cache.delete(file); });
   return promise;
 }
 
