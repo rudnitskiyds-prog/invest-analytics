@@ -1,6 +1,6 @@
 // Японские свечи для графика цены: агрегация дневных OHLC, изменения за свечу и часовые свечи ISS (web/CONTRACT.md).
 
-import { ISS_BASE, block, candleBoardRanges, fetchBoards, fixCandles, getCached, qs, todayIso } from './data.js';
+import { ISS_BASE, ISS_PARALLEL, block, candleBoardRanges, fetchBoards, fetchDailyCandleRows, fixCandles, getCached, mapLimit, qs, todayIso } from './data.js';
 
 const PERIOD_KEY = { D: (d) => d, W: (d) => Math.floor((Date.parse(d) / 864e5 + 3) / 7), M: (d) => d.slice(0, 7) };
 
@@ -131,4 +131,39 @@ export function hourlyLoader(secid, { fetchImpl, till = todayIso() } = {}) {
     return result();
   }
   return { more: () => (pending ??= step().finally(() => { pending = null; })) };
+}
+
+// в куске меньше 500 строк даже при торгах с утра до ночи и в выходные: одна страница на запрос
+const CHUNK_DAYS = { 10: 4, 60: 24 };
+
+/** Свечи внутри дня за период (interval 10 или 60 минут), старые режимы подклеены. Формат — как у hourlyLoader. */
+export async function fetchIntraday(secid, interval, from, till, { fetchImpl } = {}) {
+  const { boards, prim } = await securityBoards(secid, fetchImpl);
+  const next = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+  const parts = [];
+  for (const r of candleBoardRanges(boards, prim, from, till)) {
+    for (let a = r.from; a <= r.till; a = next(a, CHUNK_DAYS[interval])) {
+      const b = next(a, CHUNK_DAYS[interval] - 1);
+      parts.push([`${marketPath(prim, r.board, secid)}/candles.json`.slice(ISS_BASE.length), a, b < r.till ? b : r.till]);
+    }
+  }
+  const rows = new Map();
+  for (const page of await mapLimit(parts, ISS_PARALLEL, ([path, a, b]) => fetchDailyCandleRows(path, a, b, fetchImpl, interval))) {
+    for (const r of page) {
+      const v = [r.open, r.high, r.low, r.close].map(Number);
+      if (v.every((x) => x > 0)) rows.set(String(r.begin).slice(0, 16), [...v, r.volume == null ? NaN : Number(r.volume)]);
+    }
+  }
+  const dates = [...rows.keys()].sort();
+  const col = (j) => dates.map((d) => rows.get(d)[j]);
+  return { from: dates, dates, open: col(0), high: col(1), low: col(2), close: col(3), volume: col(4) };
+}
+
+/** Лот, валюта и название бумаги в основном режиме; нет данных (бумага снята с торгов) — лот 1. */
+export async function fetchLot(secid, { fetchImpl } = {}) {
+  const { prim } = await securityBoards(secid, fetchImpl);
+  const data = await getCached(`${ISS_BASE}/engines/${prim.engine}/markets/${prim.market}/boards/${prim.boardid}/securities/${encodeURIComponent(secid)}.json?` +
+    qs({ 'iss.meta': 'off', 'iss.only': 'securities' }), fetchImpl);
+  const row = block(data, 'securities')[0] ?? {};
+  return { market: prim.market, lot: Number(row.LOTSIZE) > 0 ? Number(row.LOTSIZE) : 1, currency: row.CURRENCYID ?? 'SUR', name: row.SHORTNAME ?? secid };
 }

@@ -361,8 +361,8 @@ def test_journey_stays_off_after_leaving_home(demo):
 def test_simulator_card_leads_to_page_from_home(demo):
     page = _open(demo)
     page.locator("#home-covers a.cv[href='#/simulator']").click()
-    page.wait_for_selector("#sim-result", timeout=TIMEOUT)
-    assert demo.visible_panel() == ["panel-simulator"] and page.title().startswith("Симулятор инвестиций")
+    page.wait_for_selector("#tm-note .notice", timeout=TIMEOUT)
+    assert demo.visible_panel() == ["panel-terminal"] and page.title().startswith("Симулятор инвестиций")
     page.go_back()
     page.wait_for_function("() => location.hash === '#/' && !document.querySelector('#panel-home').hidden", timeout=TIMEOUT)
     demo.check_clean()

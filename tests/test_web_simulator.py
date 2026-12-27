@@ -11,7 +11,7 @@ def _wait(page):
 
 def test_simulator_default_portfolio(demo):  # noqa: F811
     """Открылась сразу с расчётом: 60/40, итог, кризисы, момент входа, поведение; выбор срока не ломает страницу."""
-    demo.goto("?demo=1", "#/simulator")
+    demo.goto("?demo=1", "#/simulator/portfolio")
     page = demo.page
     text = _wait(page)
     assert demo.visible_panel() == ["panel-simulator"]
@@ -28,7 +28,7 @@ def test_simulator_default_portfolio(demo):  # noqa: F811
 
 
 def test_simulator_crisis_start_and_backtest(demo):  # noqa: F811
-    demo.goto("?demo=1", "#/simulator")
+    demo.goto("?demo=1", "#/simulator/portfolio")
     page = demo.page
     _wait(page)
     page.click("#sim-stress tr[data-id='2020'] button")
@@ -46,7 +46,7 @@ def test_simulator_own_weights_375(browser, server):  # noqa: F811
     """Телефон: свои доли из ссылки, пополнения, правка состава, понятная ошибка; ничего не уезжает вбок."""
     s = Session(browser, server, live=False, width=375)
     try:
-        s.goto("?demo=1", "#/simulator?src=own&p=MCFTR%3A50%2CGOLD_CBR%3A20&add=5000")
+        s.goto("?demo=1", "#/simulator/portfolio?src=own&p=MCFTR%3A50%2CGOLD_CBR%3A20&add=5000")
         page = s.page
         assert "Вложено" in _wait(page) or page.locator("#sim-result").count() == 1
         assert "Итого 70 %" in page.inner_text(".sim-own-sum").replace("\xa0", " ").replace(",0", "")
@@ -62,7 +62,7 @@ def test_simulator_own_weights_375(browser, server):  # noqa: F811
 
 
 def test_simulator_my_portfolio_empty(demo):  # noqa: F811
-    demo.goto("?demo=1", "#/simulator?src=my")
+    demo.goto("?demo=1", "#/simulator/portfolio?src=my")
     page = demo.page
     page.wait_for_selector("#sim-out .notice", timeout=TIMEOUT)
     assert "пока нет портфелей" in page.inner_text("#sim-out")
@@ -72,10 +72,10 @@ def test_simulator_my_portfolio_empty(demo):  # noqa: F811
 
 def test_simulator_bad_link_and_leave(demo):  # noqa: F811
     """Ссылка с мусором открывается с обычными значениями; правка суммы во время расчёта в него не попадает; уход чистит страницу."""
-    demo.goto("?demo=1", "#/simulator?p=constructor&till=2015-99-99")
+    demo.goto("?demo=1", "#/simulator/portfolio?p=constructor&till=2015-99-99")
     page = demo.page
     assert "Портфель 60/40" in _wait(page) and "31.12.2025" in page.inner_text("#sim-result .card-sub")
-    demo.goto("?demo=1", "#/simulator?src=own")
+    demo.goto("?demo=1", "#/simulator/portfolio?src=own")
     assert "Свои доли" in _wait(page)
     page.evaluate("""() => { document.querySelector('#sim-run').click();
         const i = document.querySelector('#sim-sum'); i.value = '500000'; i.dispatchEvent(new Event('change'));

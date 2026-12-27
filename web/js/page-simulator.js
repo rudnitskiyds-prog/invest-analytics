@@ -1,4 +1,4 @@
-// Симулятор инвестиций #/simulator: портфель, бумага или «Мой портфель» на истории в разных сценариях.
+// Портфель на истории #/simulator/portfolio: портфель, бумага или «Мой портфель» на истории в разных сценариях.
 // Все расчёты — web/lib/simulator.js; состояние формы — в адресе страницы (состав «Моего портфеля» в адрес не попадает).
 
 import { fact, registerFacts } from "./assistant.js";
@@ -33,7 +33,7 @@ let facts = [];
 let seq = 0;
 let toBacktest = () => {};
 
-registerFacts("/simulator", () => (last ? facts : []));
+registerFacts("/simulator/portfolio", () => (last ? facts : []));
 
 // ---------------------------------------------------------------- форма
 

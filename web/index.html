@@ -190,7 +190,7 @@
         <li><a class="cv" href="#/simulator">
           <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-simulator.jpg" srcset="img/promo/nx-simulator-800.jpg 800w, img/promo/nx-simulator.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
           <span class="cv-t"><b>Симулятор инвестиций</b><i class="cv-arr" aria-hidden="true">↗</i></span>
-          <span class="cv-d">Портфель или бумага на истории: кризисы, момент входа и цена паники. Без риска для денег.</span>
+          <span class="cv-d">Торговля на настоящих свечах прошлого: ковид, 2022 год и другие. Стопы, индикаторы и бэктест без риска для денег.</span>
         </a></li>
         <li><a class="cv" href="#/tools/backtest">
           <span class="cv-cover" aria-hidden="true"><img src="img/promo/nx-portfolios.jpg" srcset="img/promo/nx-portfolios-800.jpg 800w, img/promo/nx-portfolios.jpg 1400w" sizes="(min-width:1100px) 33vw, (min-width:640px) 50vw, 100vw" alt="" width="1400" height="875" loading="lazy" decoding="async" data-optional></span>
@@ -332,13 +332,23 @@
 
 <section class="panel blog" id="panel-blog" aria-label="Блог" hidden><div id="blog-root"></div></section>
 <section class="panel" id="panel-news" aria-label="Новости" hidden><div id="news-root"></div></section>
-<section class="panel" id="panel-simulator" aria-labelledby="h-sim" hidden>
+<section class="panel" id="panel-terminal" aria-labelledby="h-terminal" hidden>
   <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/tools">Инструменты</a> <span aria-hidden="true">›</span> <span aria-current="page">Симулятор</span></nav>
   <div class="panel-head">
-    <h2 id="h-sim">Симулятор инвестиций</h2>
+    <h2 id="h-terminal">Симулятор трейдинга</h2>
+    <p class="lead">Торгуйте на настоящих свечах Мосбиржи из прошлого. Учебный счёт 1 000 000 ₽, будущее скрыто, рисковать нечем.</p>
+  </div>
+  <nav class="seg sim-tabs" aria-label="Раздел симулятора"><a class="seg-btn" href="#/simulator" aria-current="page">Торговля на истории</a><a class="seg-btn" href="#/simulator/portfolio">Портфель на истории</a></nav>
+  <div id="tm-root"></div>
+</section>
+<section class="panel" id="panel-simulator" aria-labelledby="h-sim" hidden>
+  <nav class="crumbs" aria-label="Навигационная цепочка"><a href="#/">Главная</a> <span aria-hidden="true">›</span> <a href="#/simulator">Симулятор</a> <span aria-hidden="true">›</span> <span aria-current="page">Портфель на истории</span></nav>
+  <div class="panel-head">
+    <h2 id="h-sim">Портфель на истории</h2>
     <p class="lead">Выберите портфель, бумагу или свои вложения и посмотрите, что было бы с деньгами на реальной истории рынка:
       в кризис, при удачном и неудачном старте, при продаже в панике.</p>
   </div>
+  <nav class="seg sim-tabs" aria-label="Раздел симулятора"><a class="seg-btn" href="#/simulator">Торговля на истории</a><a class="seg-btn" href="#/simulator/portfolio" aria-current="page">Портфель на истории</a></nav>
   <form id="sim-form" class="card form-card" novalidate></form>
   <div id="sim-out" class="out"></div>
 </section>
@@ -801,7 +811,23 @@
     </ul>
   </div>
 
-  <h3 class="section-title">Симулятор инвестиций</h3>
+  <h3 class="section-title">Симулятор трейдинга</h3>
+  <div class="card prose">
+    <ul>
+      <li>Свечи Мосбиржи с выбранной даты, дальше текущей свечи данных не видно. Рыночная сделка проходит по закрытию текущей свечи, комиссия 0,05&nbsp;% с каждой стороны.
+        Стакана, проскальзывания и налога нет.</li>
+      <li>При разрыве цены всё задетое исполняется по открытию. Внутри свечи порядок цен неизвестен, поэтому сначала берётся путь против позиции:
+        если задеты и стоп, и цель, сработал стоп.</li>
+      <li>Залог равен стоимости позиций, делённой на плечо. Если средства упали ниже 50&nbsp;% залога, позиции закрываются принудительно.
+        За заёмные деньги и короткие позиции за каждую ночь списывается безрисковая ставка платформы, делённая на 365; у брокеров она обычно выше.</li>
+      <li>Результат сделки учитывает комиссии, дивиденды до налога и плату за заём. R — результат, делённый на первоначальный риск по стопу.
+        Фактор прибыли — сумма прибылей, делённая на сумму убытков. Просадка считается по закрытиям свечей.</li>
+      <li>Бэктест: сигнал по закрытию свечи, сделка по открытию следующей, без плеча. Индикаторы: средние 20, 50 и 200, RSI и ATR 14 (сглаживание Уайлдера),
+        MACD 12/26/9, стохастик 14/3/3, полосы Боллинджера 20 и 2 отклонения, канал Дончиана 20.</li>
+    </ul>
+  </div>
+
+  <h3 class="section-title">Портфель на истории</h3>
   <div class="card prose">
     <ul>
       <li>Стоимость считает тот же движок, что и бэктест: доли на дату старта, пополнение в последний торговый день месяца,

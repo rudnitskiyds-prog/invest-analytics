@@ -257,13 +257,13 @@ export function fixCandles(secid, rows) {
   });
 }
 
-/** Дневные свечи на заданном диапазоне: страницы по 500 строк без cursor. path — …/securities/{SECID}/candles.json */
-export async function fetchDailyCandleRows(path, from, till, fetchImpl) {
+/** Свечи (по умолчанию дневные) на диапазоне: страницы по 500 строк без cursor. path — …/securities/{SECID}/candles.json */
+export async function fetchDailyCandleRows(path, from, till, fetchImpl, interval = 24) {
   const out = [];
   let start = 0;
   const base = `${ISS_BASE}${path}?`;
   for (let guard = 0; guard < 10000; guard++) {
-    const page = block(await getCached(base + qs({ 'iss.meta': 'off', interval: 24, from, till, start }), fetchImpl), 'candles');
+    const page = block(await getCached(base + qs({ 'iss.meta': 'off', interval, from, till, start }), fetchImpl), 'candles');
     out.push(...page);
     if (page.length < 500) break;
     start += page.length;

@@ -33,3 +33,94 @@
   .sim-table td[data-label]::before { content: attr(data-label); color: var(--text-muted); font-weight: 400; text-align: left; }
   .sim-table .btn { width: 100%; min-height: 40px; margin-top: 6px; }
 }
+
+/* Симулятор трейдинга: график, заявка, счёт */
+.sim-tabs { margin: 0 0 16px; }
+.sim-tabs .seg-btn { flex: 0 1 auto; width: auto; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.sim-tabs a[aria-current="page"] { background: var(--brand-fill); color: var(--on-brand); }
+#tm-root { display: grid; gap: 12px; }
+#tm-root > *, #tm-sim > * { min-width: 0; }
+#tm-sim { display: grid; gap: 12px; }
+#tm-status:empty, #tm-note:empty, #tm-lesson:empty, #tm-error:empty { display: none; }
+.tm-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.tm-ticker { flex: 0 1 240px; min-width: 0; }
+.tm-ticker input { width: 100%; }
+#tm-tabs { margin-left: auto; }
+#tm-root .chip { min-height: 36px; font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+#tm-root .chip:is([aria-pressed="true"], [aria-expanded="true"]) { background: var(--brand-fill); border-color: var(--brand); color: var(--on-brand); }
+#tm-root .chip[style]::before { content: ""; width: 12px; height: 3px; border-radius: 2px; background: var(--line); }
+.tm-drawer { display: grid; gap: 10px; }
+.tm-drawer > * { margin: 0; }
+.tm-drawer > .btn { justify-self: start; }
+.tm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.tm-tile { display: grid; gap: 2px; align-content: start; padding: 10px 12px; text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; cursor: pointer; }
+.tm-tile span { font-size: 13px; color: var(--brand-strong); }
+.tm-tile small { font-size: 13px; line-height: 1.35; color: var(--text-muted); }
+.tm-tile:hover { border-color: var(--brand-strong); }
+.tm-tile[aria-pressed="true"] { background: var(--brand-soft); border-color: var(--brand-strong); }
+.tm-date { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.tm-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.tm-game { display: grid; gap: 12px; }
+#tm-root .card { margin: 0; }
+.tm-left { display: flex; flex-direction: column; min-width: 0; }
+.tm-title { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.tm-title h3 { margin: 0; }
+.tm-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; min-height: 42px; align-content: end; margin: 4px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.chart-box.tm-chart { flex: 1 0 auto; height: 500px; }
+.tm-chart.tm-drawing { cursor: crosshair; outline: 2px solid var(--brand); outline-offset: 2px; }
+.tm-keys { display: flex; gap: 8px; align-items: center; margin: 6px 0 0; }
+.tm-side { display: grid; gap: 14px; align-content: start; }
+.tm-box { display: grid; gap: 10px; min-width: 0; }
+.tm-box > * { margin: 0; }
+.tm-box .field { min-width: 0; justify-content: flex-start; }
+.tm-box .field > :is(input, select) { width: 100%; min-width: 0; }
+.tm-player { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 6px; }
+.tm-player .btn { padding-inline: 0; font-variant-numeric: tabular-nums; }
+.tm-speed { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.tm-speed input { flex: 1; min-width: 0; accent-color: var(--brand-strong); }
+.tm-speed span { min-width: 26px; text-align: right; }
+#tm-progress { width: 100%; height: 6px; accent-color: var(--brand-strong); }
+#tm-type { display: flex; }
+#tm-type .seg-btn { flex: 1; }
+.tm-lots { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; }
+.tm-lots input { width: 100%; min-width: 0; text-align: center; }
+.tm-lots .btn { padding-inline: 0; }
+.tm-quick { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.tm-quick .btn { flex: 1; padding-inline: 4px; white-space: nowrap; }
+.tm-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+#tm-est { min-height: 5.4em; font-variant-numeric: tabular-nums; }
+.tm-deal .btn { display: grid; justify-items: center; line-height: 1.25; padding-block: 8px; font-variant-numeric: tabular-nums; }
+.tm-deal small { font-weight: 500; font-size: 12px; }
+.tm-buy { background: var(--pos-text); border-color: var(--pos-text); color: #fff; }
+.tm-sell { background: var(--neg-text); border-color: var(--neg-text); color: #fff; }
+.tm-buy:hover, .tm-sell:hover { filter: brightness(.92); }
+.tm-account { display: grid; gap: 12px; }
+.tm-state { display: flex; flex-wrap: wrap; gap: 8px 26px; }
+.tm-state span { display: block; font-size: 12px; color: var(--text-muted); }
+.tm-state b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tm-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.tm-empty { margin: 0; padding: 14px 0; color: var(--text-muted); }
+.tm-list input { width: 92px; min-height: 36px; text-align: right; }
+.sim-table.tm-list th[scope="row"] { min-width: 90px; }
+.tm-lesson { padding: 12px 16px; border-radius: 12px; background: var(--brand-soft); }
+.tm-lesson :is(ol, p) { margin: 6px 0 0; }
+.tm-lesson ol { padding-left: 20px; }
+.tm-lesson .is-done { color: var(--pos-text); }
+.tm-kpis { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin-top: 0; }
+#tm-bt-form { display: grid; gap: 14px; }
+#tm-bt-form > * { margin: 0; }
+#tm-bt-out:not(:empty) { margin-top: 12px; }
+.tm-rules ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+
+@media (min-width: 1000px) { .tm-game { grid-template-columns: minmax(0, 1fr) 300px; } }
+@media (max-width: 600px) {
+  .tm-ticker { flex-basis: 100%; }
+  #tm-tabs { margin-left: 0; }
+  #tm-tf, #tm-tabs { width: 100%; }
+  .chart-box.tm-chart { height: 340px; }
+  .tm-keys { display: none; }
+  .tm-tiles { grid-template-columns: 1fr 1fr; }
+  .tm-acts { margin-left: 0; }
+  .tm-acts .btn { flex: 1 1 30%; }
+  .tm-state > div { flex: 1 1 40%; }
+}
