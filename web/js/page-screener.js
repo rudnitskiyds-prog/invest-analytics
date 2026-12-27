@@ -4,6 +4,7 @@
 
 import { DATA_BASE } from "./config.js";
 import { downloadCsv, h, notice, put, tableWrap } from "./dom.js";
+import { fundNews } from "./fund-news.js";
 import { csvNum, fmtDate, fmtDateTime, fmtNum, fmtPct, parseNum } from "./format.js";
 import { hint, TERMS } from "./glossary.js";
 import { assetBadge, loadLogos, registerFundUk } from "./logo.js";
@@ -219,7 +220,7 @@ function setQ(obj, { keepPage = false } = {}) {
 }
 
 function controls() {
-  return h("form", { class: "scr-controls card", onsubmit: (e) => e.preventDefault() },
+  const form = h("form", { class: "scr-controls card", onsubmit: (e) => e.preventDefault() },
     h("div", { class: "scr-fields" },
       st.kind === "issuers" ? periodPicker(st.data) : null,
       h("label", { class: "field scr-search" }, h("span", {}, "Поиск"),
@@ -231,6 +232,9 @@ function controls() {
       columnPicker(),
       h("button", { type: "button", class: "btn btn-ghost btn-sm", onclick: resetAll }, "Сбросить фильтры"),
       h("button", { type: "button", class: "btn btn-sm", onclick: exportCsv }, "Скачать CSV")));
+  if (st.kind !== "funds") return form;
+  // справа от поиска и кнопок — новости фондов (не внутри формы фильтров)
+  return h("div", { class: "scr-top" }, form, fundNews());
 }
 
 function resetAll() {

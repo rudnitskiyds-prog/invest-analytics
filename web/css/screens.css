@@ -16,6 +16,23 @@
 .scr-range { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
 .scr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 
+/* Фонды: фильтры слева, новости справа; высоту ряда задаёт форма, лента прокручивается внутри */
+.scr-top { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); gap: 12px; }
+.fund-news { display: flex; flex-direction: column; height: 0; min-height: 100%; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.fund-news[hidden] { display: none; }
+.fund-news h3 { margin: 0 0 4px; font-size: 14px; }
+.fund-news ul { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.fund-news li + li { border-top: 1px solid var(--border); }
+.fund-news summary { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; cursor: pointer; list-style: none; }
+.fund-news summary::-webkit-details-marker { display: none; }
+.fund-news summary > :first-child, .fund-news-icon { flex: none; border-radius: 50%; }
+.fund-news-body { padding: 0 0 8px 38px; font-size: 13px; white-space: pre-line; }
+.fund-news-body p { margin: 0 0 6px; }
+@media (max-width: 800px) {
+  .scr-top { grid-template-columns: minmax(0, 1fr); }
+  .fund-news { height: auto; min-height: 0; max-height: 320px; }
+}
+
 .scr-cols { position: relative; }
 .scr-cols > summary { list-style: none; cursor: pointer; }
 .scr-cols > summary::-webkit-details-marker { display: none; }

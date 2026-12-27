@@ -385,3 +385,35 @@ def test_home_plate_shows_outline_on_focus_within(demo):
     page.locator("#home-news a.news-open").first.focus()
     assert plate.evaluate("(e) => [getComputedStyle(e).outlineStyle, getComputedStyle(e).outlineWidth]") == ["solid", "2px"]
     demo.check_clean()
+
+
+def test_funds_screener_news(demo):
+    def fund(i, title, logo, hours):
+        return news_item(i, title, hours, logo=logo, text="Полный текст новости")
+    demo.fund_news = [fund("a", XSS, "cbr", 1), fund("b", "УК «Первая» открыла фонд", "uk:Первая", 2),
+                      fund("c", "Мосбиржа", "moex", 3), fund("d", "Чужой ключ", "../../x", 4)]
+    demo.goto("?demo=1", "#/screener/funds")
+    page = demo.page
+    page.wait_for_selector(".fund-news li", timeout=TIMEOUT)
+    assert page.locator(".fund-news summary").all_inner_texts() == [XSS, "УК «Первая» открыла фонд", "Мосбиржа", "Чужой ключ"]
+    assert page.locator(".fund-news summary img[src='img/news-src/cbr.svg']").count() == 1
+    assert page.locator(".fund-news summary img[src='img/news-src/fund.svg']").count() == 1
+    assert page.locator(".fund-news summary .asset-badge").count() == 2
+    assert not page.locator(".fund-news-body").first.is_visible(), "в ленте только заголовок"
+    page.locator(".fund-news summary").nth(1).click()
+    assert page.locator(".fund-news-body").nth(1).is_visible()
+    assert page.evaluate("() => window.__xss") is None
+    page.locator(".scr-tab", has_text="Акции").click()
+    page.wait_for_selector(".scr-tab[aria-current=page]:has-text('Акции')", timeout=TIMEOUT)
+    page.wait_for_function("() => !document.querySelector('.fund-news')", timeout=TIMEOUT)
+    demo.check_clean()
+
+
+def test_funds_screener_without_news_file(demo):
+    demo.fund_news = None
+    demo.goto("?demo=1", "#/screener/funds")
+    page = demo.page
+    page.wait_for_selector(".scr-table", timeout=TIMEOUT)
+    page.wait_for_load_state("networkidle")
+    assert page.locator(".fund-news").is_hidden()
+    demo.check_clean(allow=[r"fund_news\.json"])
