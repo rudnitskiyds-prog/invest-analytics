@@ -243,6 +243,8 @@ test('индикаторы второй очереди: значения, пос
   const tp = [10, 35 / 3, 41 / 3, 35 / 3];
   near(run('vwap', k)[0], (tp[2] * 300 + tp[3] * 400) / 700);              // февраль — отсчёт заново
   near(run('obv', k)[0], 200 + 300 - 400);
+  near(run('ad', k)[0], 0 + 200 / 3 + 100 - 200);
+  near(run('cho', k, [1, 2])[0], -100 / 3 - 500 / 27);     // EMA 2 от A/D: 100/3 → 1100/9 → 500/27
   near(run('momentum', k, [2])[0], -1); near(run('roc', k, [2])[0], 100 * (11 / 12 - 1));
   near(run('williams', k, [3])[0], (100 * (11 - 15)) / 5);
   near(run('mfi', k, [2])[0], (100 * tp[2] * 300) / (tp[2] * 300 + tp[3] * 400));
@@ -300,10 +302,28 @@ test('разбор сделок: стопы, риск, докупка в убы�
   const gap = make([...flat(1), [80, 80, 80, 80], [80, 80, 80, 80]]);
   T.place(gap.s, gap.ctx, { type: 'limit', side: 1, qty: 1, price: 95, stop: 90 });
   T.step(gap.s, gap.ctx); T.step(gap.s, gap.ctx); T.closeNow(gap.s, gap.ctx); assert.ok(ids(gap.s, gap.ctx).stops.good);
+  // стоп, поставленный на свече входа, считается; позже — нет
+  for (const [wait, good] of [[0, true], [1, false]]) {
+    const x = make(flat(3)); T.market(x.s, x.ctx, { side: 1, qty: 1 }); if (wait) T.step(x.s, x.ctx);
+    T.setExits(x.s, x.ctx, x.s.positions[0].id, { stop: 90, take: null }); T.closeNow(x.s, x.ctx); assert.equal(ids(x.s, x.ctx).stops.good, good);
+  }
   // закрытие частями — один вход, а не докупка
   const b = make(flat(3)); T.market(b.s, b.ctx, { side: 1, qty: 10, stop: 99.5 }); T.step(b.s, b.ctx);
   T.closeNow(b.s, b.ctx, 0.5); T.step(b.s, b.ctx); T.closeNow(b.s, b.ctx);
   const c = ids(b.s, b.ctx); assert.equal(c.average, undefined); assert.ok(c.stops.good);
+});
+
+test('стохастик с RSI: сигнал на выходе из зоны и только если RSI дошёл до своей, пока стохастик в ней', () => {
+  const c = [...Array.from({ length: 30 }, (_, i) => 100 + (i % 2)), ...Array.from({ length: 12 }, (_, i) => 98 - 2 * i), ...Array.from({ length: 14 }, (_, i) => 78 + 3 * i), ...Array.from({ length: 8 }, (_, i) => 114 - 3 * i)];
+  const k = make(c.map((v) => [v, v + 1, v - 1, v])).ctx.data;
+  const p = { n: 14, r: 14, low: 30, high: 70 }, sig = T.strategySignals('stochrsi', k, p), s = T.stochastic(k, 14).k, r = T.rsi(k.close, 14);
+  const at = sig.flatMap((v, i) => (v ? [[v, i]] : []));
+  assert.deepEqual(at.map(([v]) => v), [1, -1]);
+  const [[, buy], [, sell]] = at;
+  assert.ok(s[buy - 1] < 20 && s[buy] >= 20 && Math.min(...r.slice(buy - 8, buy)) <= 30);
+  assert.ok(s[sell - 1] > 80 && s[sell] <= 80 && Math.max(...r.slice(sell - 8, sell)) >= 70);
+  assert.deepEqual(T.strategySignals('stochrsi', k, { ...p, low: 5, high: 95 }).filter((v) => v), [], 'RSI не дошёл — сигнала нет');
+  assert.deepEqual(T.strategySignals('stochrsi', Object.fromEntries(Object.entries(k).map(([q, v]) => [q, v.slice(0, buy + 1)])), p), sig.slice(0, buy + 1), 'будущее не влияет');
 });
 
 test('бэктест: вход по открытию следующей свечи, выход по обратному сигналу, короткие — по выбору', () => {

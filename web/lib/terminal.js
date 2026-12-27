@@ -152,6 +152,12 @@ export function williams(k, n = 14) {
   return k.close.map((c, i) => (upper[i] === lower[i] ? -50 : (100 * (c - upper[i])) / (upper[i] - lower[i])));
 }
 
+/** Накопление и распределение: объём прибавляется с весом от −1 (закрытие на минимуме свечи) до 1 (на максимуме). */
+export function accumulation(k) {
+  let s = 0;
+  return k.close.map((c, i) => { const w = k.high[i] - k.low[i]; return (s += w > 0 ? ((2 * c - k.low[i] - k.high[i]) / w) * k.volume[i] : 0); });
+}
+
 /** Балансовый объём: с нуля от начала загруженной истории. */
 export function obv(k) {
   let v = 0;
@@ -192,6 +198,8 @@ export const INDICATORS = {
   williams: { params: [['Период', 14]], rows: (k, [n]) => [williams(k, n)] },
   mfi: { params: [['Период', 14]], rows: (k, [n]) => [mfi(k, n)] },
   obv: { params: [], rows: (k) => [obv(k)] },
+  ad: { params: [], rows: (k) => [accumulation(k)] },
+  cho: { params: [['Быстрая', 3], ['Медленная', 10]], rows: (k, [f, s]) => { const a = accumulation(k), b = ema(a, s); return [ema(a, f).map((v, i) => v - b[i])]; } },
   momentum: { params: [['Период', 10]], rows: (k, [n]) => [before(k.close, n, (v, w) => v - w)] },
   roc: { params: [['Период', 9]], rows: (k, [n]) => [before(k.close, n, (v, w) => 100 * (v / w - 1))] },
   ao: { params: [['Быстрая', 5], ['Медленная', 34]], rows: (k, [f, s]) => { const m = middle(k), b = sma(m, s); return [sma(m, f).map((v, i) => v - b[i])]; } },
@@ -206,7 +214,7 @@ export function paramsError(type, v) {
     const real = min < 1;
     if (!(v[i] >= (min ?? 1) && v[i] <= (max ?? 500) && (real || Number.isInteger(v[i])))) return `${name}: ${real ? 'число' : 'целое число'} от ${String(min ?? 1).replace('.', ',')} до ${max ?? 500}.`;
   }
-  if (['macd', 'ao'].includes(type) && v[0] >= v[1]) return 'Быстрая должна быть короче медленной.';
+  if (['macd', 'ao', 'cho'].includes(type) && v[0] >= v[1]) return 'Быстрая должна быть короче медленной.';
   return null;
 }
 
@@ -336,6 +344,7 @@ export function setExits(s, ctx, id, { stop, take }) {
   const pos = s.positions.find((x) => x.id === id);
   checkExits(pos.side, priceNow(s, ctx), { stop, take });
   if (stop === null) pos.trail = null;
+  if (stop !== null && pos.i === s.i) pos.stopped = true;      // стоп поставлен на той же свече, что и вход
   Object.assign(pos, { stop, take });
 }
 
@@ -547,6 +556,8 @@ export const STRATEGIES = {
   macd: { name: 'MACD и сигнальная линия', about: 'Покупка, когда MACD пересекает сигнальную линию снизу вверх. Продажа, когда сверху вниз.', params: [['fast', 'Быстрая EMA', 12, 2, 100], ['slow', 'Медленная EMA', 26, 3, 200], ['n', 'Сигнальная EMA', 9, 2, 100]] },
   bands: { name: 'Возврат в полосы Боллинджера', about: 'Покупка, когда цена вернулась внутрь снизу. Продажа, когда вернулась внутрь сверху.', params: [['n', 'Период', 20, 5, 200], ['m', 'Отклонений', 2, 1, 4]] },
   stoch: { name: 'Стохастик', about: 'Покупка, когда %K пересекает %D вверх ниже 20. Продажа, когда вниз выше 80.', params: [['n', 'Период', 14, 3, 100]] },
+  stochrsi: { name: 'Стохастик с подтверждением RSI', about: 'Стохастик ушёл ниже 20, и, пока он там, RSI тоже дошёл до перепроданности. Покупка, когда стохастик вернулся выше 20. Продажа зеркально: выше 80 и перекупленность.',
+    params: [['n', 'Период стохастика', 14, 3, 100], ['r', 'Период RSI', 17, 2, 100], ['low', 'Перепроданность RSI', 30, 5, 50], ['high', 'Перекупленность RSI', 70, 50, 95]] },
 };
 
 /** Сигнал на закрытии каждой свечи: 1 покупать, −1 продавать, 0 ничего. */
@@ -560,6 +571,16 @@ export function strategySignals(id, k, p) {
   if (id === 'ma') return crossing(sma(c, p.fast), sma(c, p.slow));
   if (id === 'macd') { const m = macd(c, p.fast, p.slow, p.n); return crossing(m.line, m.signal); }
   if (id === 'stoch') { const s = stochastic(k, p.n); return crossing(s.k, s.d, (i) => s.d[i] < 20, (i) => s.d[i] > 80); }
+  if (id === 'stochrsi') {
+    const s = stochastic(k, p.n).k, r = rsi(c, p.r);
+    let low = false, high = false;      // RSI дошёл до своей зоны, пока стохастик в своей
+    return s.map((v, i) => {
+      const out = v >= 20 && low ? 1 : v <= 80 && high ? -1 : 0;
+      low = v < 20 && (low || r[i] <= p.low);
+      high = v > 80 && (high || r[i] >= p.high);
+      return out;
+    });
+  }
   if (id === 'rsi') { const r = rsi(c, p.n); return r.map((v, i) => (r[i - 1] < p.low && v >= p.low ? 1 : r[i - 1] > p.high && v <= p.high ? -1 : 0)); }
   if (id === 'bands') { const b = bands(c, p.n, p.m); return c.map((v, i) => (c[i - 1] < b.lower[i - 1] && v >= b.lower[i] ? 1 : c[i - 1] > b.upper[i - 1] && v <= b.upper[i] ? -1 : 0)); }
   if (id === 'donchian') { const d = donchian(k, p.n); return c.map((v, i) => (v > d.upper[i - 1] ? 1 : v < d.lower[i - 1] ? -1 : 0)); }

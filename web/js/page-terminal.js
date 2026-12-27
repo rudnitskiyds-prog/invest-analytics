@@ -36,7 +36,23 @@ const LESSONS = [
   { title: "Пережить обвал", about: "Ковид на дневных свечах. Задача не заработать, а сохранить счёт.",
     steps: [["Совершите хотя бы одну сделку", (s) => T.touched(s)], ["Доживите до 1 апреля 2020 года", () => now() >= "2020-04-01"],
       ["Счёт ни разу не падал больше чем на 5 %", (s) => now() >= "2020-04-01" && T.drawdown(s.equity) > -0.05]] },
+  // место остановки at — последняя видимая свеча; after показывается, когда человек дошёл до until
+  { title: "Пробой или ловушка", about: "Мосбиржа, февраль 2025 года, недельные свечи. Цена закрылась выше обеих средних. Входить?",
+    s: "MOEX", tf: "W", at: "2025-02-14", until: "2025-03-30", ind: [["sma", [26]], ["sma", [52]], ["volume"], ["adx"]],
+    after: "Пробой оказался ложным: за шесть недель цена ушла с 229,95 до 195,75 ₽. Что настораживало: ADX был ниже 20, то есть сильного тренда не было, а максимум 244,46 ₽ остался ниже июньского 252,68 ₽. Объём был почти втрое выше обычного, но и это не помогло. Пробой при ADX ниже 20 требует подтверждения." },
+  { title: "Полосы сузились", about: "Мосбиржа, июнь 2026 года, дневные свечи. Полосы Боллинджера сблизились. Что делать?",
+    s: "MOEX", tf: "D", at: "2026-06-16", until: "2026-07-17", ind: [["bands"], ["volume"]],
+    after: "За месяц цена упала со 174,74 до 134,40 ₽. Сужение полос предупредило о сильном движении, но не о его стороне. Разрыв 9 июля дивидендный: выплата была 19,57 ₽ на акцию. Для индикаторов это падение, хотя владелец акции эти деньги получил." },
+  { title: "Цена ниже, RSI выше", about: "Мосбиржа, ноябрь 2026 года, часовые свечи. Цена обновила минимум, а RSI нет. Разворот?",
+    s: "MOEX", tf: "60", at: "2026-11-10 13:00", until: "2026-11-11 15:00", ind: [["rsi", [17]], ["adx"]],
+    after: "Расхождение намекало на рост, но ADX был около 50 и рос: падение ещё набирало силу. Через четыре часа цена дошла до 157,37 ₽. На следующий день она вернулась к 163,47 ₽, но близкий стоп к тому времени уже сработал бы." },
+  { title: "Объём не согласен с ценой", about: "Мосбиржа, июль 2026 года, дневные свечи. Цена намного ниже апрельской, а A/D нет. Входить?",
+    s: "MOEX", tf: "D", at: "2026-07-17", until: "2026-07-31", ind: [["ad"], ["cho"]], zoom: 1.3,
+    after: "Осциллятор Чайкина вышел выше нуля 22 июля при цене 146,05 ₽, а 31 июля закрытие было 157,71 ₽. Расхождение говорит, что разворот возможен, а момент для входа даёт подтверждение. Часть расхождения создал дивидендный гэп 9 июля: A/D разрывов не видит. И один сигнал ничего не гарантирует: в феврале 2025 года высокий осциллятор сопровождал ложный пробой." },
 ];
+for (const x of LESSONS) if (x.at) x.steps = [
+  ["Решите сами: войти или подождать. Если входите, сразу ставьте стоп-лосс", (s) => reached(x.until) && !bare(s, x.until)],
+  [`Откройте свечи до ${fmtDate(x.until.slice(0, 10))}${x.until.slice(10)} и сверьте с разбором`, () => reached(x.until)]];
 const BT_PERIODS = { D: [["1", "1 год"], ["3", "3 года"], ["5", "5 лет"], ["10", "10 лет"]], 60: [["0.5", "6 месяцев"], ["1", "1 год"], ["2", "2 года"]], 10: [["0.1", "1 месяц"], ["0.25", "3 месяца"]] };
 const SRC = "Симулятор FinServ по данным ISS Мосбиржи";
 
@@ -63,6 +79,9 @@ const tone = (x) => (x < 0 ? "neg" : x > 0 ? "pos" : "");
 const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 const price = (v) => fmtNum(v, priceDigits(v));
 const plain = (v) => (v === null ? "" : String(Number(v.toPrecision(6))).replace(".", ","));
+/** Были ли до свечи d входы без стоп-лосса. */
+const bare = (s, d) => [...s.positions, ...s.trades].some((v) => !v.stopped && g.ctx.data.dates[v.i ?? v.from] < d);
+const reached = (d) => g.ctx.data.dates[g.s.i] >= d;
 const now = () => g.ctx.data.dates[g.s.i].slice(0, 10);
 const stamp = (d) => (g?.blind && !g.over ? `свеча ${g.ctx.data.dates.indexOf(d) - g.s.start}` : `${fmtDate(d.slice(0, 10))}${d.length > 10 ? ` ${d.slice(11)}` : ""}`);
 const lots = (qty) => fmtNum(qty / g.ctx.lot);
@@ -127,7 +146,7 @@ function readSaved() {
 function save() {
   if (!g || g.blind) return;
   const { s, ctx: { data } } = g;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ q: g.q, s, at: [data.dates[s.i], data.close[s.i], data.dates[s.start]], drawings: g.drawings })); } catch (e) { console.warn(e); }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ q: g.q, lesson: g.lesson, s, at: [data.dates[s.i], data.close[s.i], data.dates[s.start]], drawings: g.drawings })); } catch (e) { console.warn(e); }
 }
 
 /** Начать с q; saved — продолжить сохранённый счёт; blind — челлендж; lesson — номер урока. */
@@ -151,7 +170,8 @@ async function start({ saved = null, blind = null, lesson = null } = {}) {
       const [x, rate] = await Promise.all([loadCandles(pick.s, pick.tf, addDays(from, -before), till < today ? till : today), loadRate()]);
       if (my !== seq) return;
       const { data } = x;
-      const first = data.dates.findLastIndex((d) => d < from), end = blind ? Math.min(first + BLIND_BARS, data.dates.length - 1) : data.dates.length - 1;
+      const at = LESSONS[lesson]?.at;
+      const first = data.dates.findLastIndex((d) => (at ? d <= at : d < from)), end = blind ? Math.min(first + BLIND_BARS, data.dates.length - 1) : data.dates.length - 1;
       if (first < 1 || end - first < 5) {
         if (blind) throw new UserError(BLIND_FAIL);
         throw new UserError(`Для ${pick.s} на ${fmtDate(from)} мало свечей (${tfName}). ${from < "2012-01-01" && ["10", "60"].includes(pick.tf) ? "Свечи внутри дня биржа хранит с конца 2011 года: возьмите дневные." : "Выберите другую бумагу или дату."}`);
@@ -166,8 +186,10 @@ async function start({ saved = null, blind = null, lesson = null } = {}) {
       }
       closeGame();
       g = { q: { ...q }, ctx, s, drawings, name: x.name, ticker: pick.s, tf: pick.tf, blind: Boolean(blind), lesson, flags: new Set(), over: false, timer: null };
+      ind.use(LESSONS[lesson]?.ind ?? null);
       await drawGame(my);
       if (my !== seq) return;
+      if (LESSONS[lesson]?.zoom) g.chart.zoom(LESSONS[lesson].zoom);
       if (lost) say("warn", "Биржа пересчитала старые цены этой бумаги, поэтому прежний счёт продолжить нельзя. Начат новый.");
       else if (!rate) say("warn", "Ставка для платы за заёмные деньги не загрузилась: с плечом и короткими позициями результат будет завышен.");
       if (!saved || lost) save();
@@ -175,6 +197,7 @@ async function start({ saved = null, blind = null, lesson = null } = {}) {
     } catch (e) {
       if (my !== seq) return;
       closeGame();
+      ind.use(null);
       drawBar();
       if (blind) console.warn(e);
       put($("#tm-note"), errorNotice(blind ? new UserError(BLIND_FAIL) : e));
@@ -275,13 +298,13 @@ const DRAWER = {
   },
   challenge: () => [h("p", {}, `Случайная акция и случайное время. Название, даты и настоящий уровень цен скрыты. У вас ${BLIND_BARS} дневных свечей, чтобы обогнать того, кто купил в начале и просто держал.`),
     btn("tm-blind", "Начать челлендж", challenge, "btn-primary")],
-  lessons: () => h("div", { class: "tm-tiles" }, LESSONS.map((x, i) => tile({ "data-lesson": String(i) }, x.title, null, x.about, () => leave(() => {
-    Object.assign(q, { s: "SBER", tf: "D", sc: "covid", d: "" });
-    setQuery({ s: q.s, tf: "D", sc: "covid", d: null });
+  lessons: () => [h("div", { class: "tm-tiles" }, LESSONS.map((x, i) => tile({ "data-lesson": String(i) }, x.title, null, x.about, () => leave(() => {
+    Object.assign(q, x.at ? { s: x.s, tf: x.tf, sc: "", d: x.at.slice(0, 10) } : { s: "SBER", tf: "D", sc: "covid", d: "" });
+    setQuery({ s: q.s, tf: q.tf, sc: q.sc, d: q.d || null });
     view.drawer = null;
     showTab("sim");
     start({ lesson: i });
-  })))),
+  })))), h("p", { class: "hint" }, "Уроки по Мосбирже взяты из учебного разбора одной акции. Места выбраны за наглядность, на других бумагах тот же сигнал может не сработать.")],
   draw() {
     const tools = group("chip-list", "Инструмент", TOOLS, (k) => g?.tool === k, (k) => {
       if (!g) return;
@@ -424,13 +447,18 @@ function goBack() {
 }
 
 function go() {
-  const { s, ctx } = g;
+  const { s, ctx } = g, until = LESSONS[g.lesson]?.until, before = until && !reached(until);
   const r = T.step(s, ctx);
   if (!r) return finish();
   const text = report(r.events, r.gapDays);
   if (s.i >= s.end) finish(text);
   paint();
   save();
+  if (before && reached(until)) {
+    pause();
+    say("info", `${text}Урок дошёл до конца: разбор открыт над графиком.`);
+    $("#tm-lesson-after").scrollIntoView({ block: "center" });
+  }
 }
 
 /** Рассказать, что произошло на свече; сделка закрылась или торгов не было — пауза, чтобы успеть прочитать. */
@@ -606,7 +634,9 @@ function lesson() {
   const x = LESSONS[g.lesson];
   if (!x) return;
   const done = x.steps.map(([, test]) => test(g.s));
-  put($("#tm-lesson"), h("div", { class: "tm-lesson" }, h("b", {}, `Урок: ${x.title}`), h("ol", {}, x.steps.map(([text], i) => h("li", { class: done[i] ? "is-done" : null }, `${text}${done[i] ? " ✓" : ""}`))),
+  put($("#tm-lesson"), h("div", { class: "tm-lesson" }, h("b", {}, `Урок: ${x.title}`), x.at ? h("p", {}, x.about) : null, h("ol", {}, x.steps.map(([text], i) => h("li", { class: done[i] ? "is-done" : null }, `${text}${done[i] ? " ✓" : ""}`))),
+    x.after && done.at(-1) ? h("p", { id: "tm-lesson-after" }, x.after) : null,
+    x.after && done.at(-1) && !done[0] ? h("p", {}, "Была сделка без стоп-лосса, поэтому урок не засчитан. Чтобы пройти его заново, нажмите «Сброс».") : null,
     done.every(Boolean) ? h("p", {}, g.lesson + 1 < LESSONS.length ? "Урок пройден. Следующий — в меню «Уроки»." : "Урок пройден. Теперь попробуйте челлендж.") : null));
 }
 
@@ -785,7 +815,7 @@ export async function onShow({ query }) {
     const same = saved && entries(q).every(([k, v]) => saved.q[k] === v);
     drawBar();
     showTab("sim");
-    await start({ saved: same ? saved : null });
+    await start(same ? { saved, lesson: LESSONS[saved.lesson] ? saved.lesson : null } : {});
   } catch (e) {
     if (my === seq) put($("#tm-note"), errorNotice(e));
   }

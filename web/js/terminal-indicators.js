@@ -26,10 +26,41 @@ const NAMES = {
   williams: ["%R", "Процентный диапазон Уильямса", "Williams %R. Где закрытие внутри размаха цен, от −100 до 0."],
   mfi: ["MFI", "Индекс денежного потока", "Money Flow. Похож на RSI, но учитывает объём."],
   obv: ["OBV", "Балансовый объём", "On Balance Volume. Объём прибавляется в дни роста и вычитается в дни падения. Важно направление, а не само число."],
+  ad: ["A/D", "Накопление и распределение", "Accumulation/Distribution. Объём прибавляется, если свеча закрылась ближе к максимуму, и вычитается, если ближе к минимуму."],
+  cho: ["CHO", "Осциллятор Чайкина", "Chaikin Oscillator. Разница быстрой и медленной средней от A/D. Выше нуля сильнее покупатели."],
   momentum: ["Momentum", "Моментум", "На сколько рублей цена изменилась за период."],
   roc: ["ROC", "Скорость изменения цены", "Rate of Change. На сколько процентов цена изменилась за период."],
   ao: ["AO", "Чудесный осциллятор", "Awesome Oscillator Билла Уильямса. Разница двух средних от середины свечи."],
   atr: ["ATR", "Средний истинный диапазон", "На сколько рублей цена обычно ходит за свечу. Помогает выбрать расстояние до стопа."],
+};
+/** Когда индикатору верить, а когда он ошибается. */
+const TIPS = {
+  sma: "Запаздывает: разворот показывает, когда часть движения уже прошла. В боковике даёт много ложных пересечений. На недельных свечах удобны периоды 26 и 52: полгода и год. На дневных год теперь длиннее 252 свечей: с 2025 года торгуют и в выходные.",
+  ema: "Реагирует быстрее SMA, поэтому чаще ошибается на случайных скачках. Подходит для коротких периодов.",
+  wma: "Быстрее SMA, но в боковике тоже даёт ложные пересечения. Смотрите ещё и на наклон линии.",
+  hma: "Поворачивает почти без задержки, зато может развернуться на обычном откате. Сверяйте с длинной средней.",
+  vwap: "Полезнее всего внутри дня. В начале нового отсчёта данных мало, линия прыгает.",
+  bands: "Сужение полос предупреждает о сильном движении, но не говорит, в какую сторону. В сильном тренде цена может долго идти вдоль полосы, касание само по себе не разворот.",
+  keltner: "Выход за канал в тренде часто означает продолжение, а в боковике возврат к средней. Сначала определите, что сейчас на рынке, например по ADX.",
+  donchian: "Ловит начало больших движений, но в боковике много ложных пробоев. Пробой на большом объёме надёжнее, но и он бывает ложным.",
+  ichimoku: "Рассчитан на тренд. Когда цена внутри облака, ясного сигнала нет.",
+  sar: "Работает в тренде. В боковике точки постоянно меняют сторону и дают убыточные сигналы.",
+  supertrend: "Работает в тренде. В боковике часто переключается, а при развороте отдаёт часть прибыли.",
+  volume: "Большой объём делает пробой и разворот надёжнее, но не гарантирует их. В выходные сделок мало, такие сигналы проверяйте в будний день.",
+  rsi: "Лучше работает в боковике. В сильном тренде может долго стоять выше 70 или ниже 30. Расхождению с ценой верьте меньше, если ADX высокий и растёт.",
+  macd: "На дневных и недельных свечах надёжнее, чем внутри дня. Границ у него нет: высокий столбик говорит о силе движения, а не о том, что цена слишком высока.",
+  stoch: "Лучше работает в боковике, в тренде много ложных сигналов. Ждите выхода из зоны выше 80 или ниже 20, а не входа в неё, и сверяйте с RSI.",
+  adx: "Выше 25 обычно говорят о тренде, ниже 20 о боковике. Пересечение +DI и −DI без роста ADX часто ложное. Сторону движения сам ADX не показывает.",
+  cci: "В тренде может долго оставаться за границами 100 и −100. Выход за границу не означает разворот.",
+  williams: "Это стохастик без сглаживания, поэтому шума больше. В тренде часто застревает у края.",
+  mfi: "Учитывает объём, поэтому полезен рядом с RSI. На бумагах с редкими сделками и в выходные ненадёжен.",
+  obv: "Смотрите, подтверждает ли он движение цены. Цена на новом минимуме, а OBV нет: падение не поддержано объёмом. Один день с огромным объёмом надолго сдвигает линию.",
+  ad: "Расхождение с ценой намекает на разворот, но не говорит когда. Смотрит только внутрь свечи и не видит разрывов между днями, например дивидендного гэпа.",
+  cho: "Пересечение нуля подтверждает расхождение A/D с ценой. Сам по себе даёт много ложных сигналов: высокий пик бывает и при ложном пробое.",
+  momentum: "Сильно зависит от выбранного периода. Дивидендный гэп выглядит для него как падение.",
+  roc: "Удобен, чтобы сравнивать бумаги с разной ценой. Дивидендный гэп выглядит для него как падение.",
+  ao: "Это разница двух средних, поэтому запаздывает. В боковике часто пересекает ноль без толку.",
+  atr: "Направления не показывает, только размах. После резкого дня остаётся высоким ещё много свечей.",
 };
 const CYCLE = ["#E65100", "#7E57C2", "#089981", "#C2185B", "#5D4037", "#2962FF"];     // цвета следующих средних
 const MAX = 12, MAX_PANES = 5;
@@ -51,8 +82,15 @@ export function createIndicators({ T, onChange }) {
         && v.colors.every((q, i) => (STYLE[v.type].lines[i] ? /^#[0-9a-f]{6}$/i.test(q) : q === ""))).slice(0, MAX).map((v) => make(v.type, v.params, v.colors, Boolean(v.hidden)));
     } catch { return null; }
   }
+  let own = null;      // набор человека, пока на графике набор урока
+  /** Набор урока [[type, params]] или null — вернуть свой. */
+  function use(set) {
+    if (set) own ??= items;
+    if (set) items = set.map(([type, params], i) => make(type, params, STYLE[type].cycle ? [CYCLE[i % CYCLE.length]] : undefined));
+    else if (own) [items, own] = [own, null];
+  }
   function changed() {
-    try { localStorage.setItem(KEY, JSON.stringify(items.map(({ type, params, colors, hidden }) => ({ type, params, colors, hidden })))); } catch (e) { console.warn(e); }
+    if (!own) try { localStorage.setItem(KEY, JSON.stringify(items.map(({ type, params, colors, hidden }) => ({ type, params, colors, hidden })))); } catch (e) { console.warn(e); }
     onChange();
   }
   const title = (x) => [NAMES[x.type][0], ...x.params.map((v) => String(v).replace(".", ","))].join(" ");
@@ -85,18 +123,20 @@ export function createIndicators({ T, onChange }) {
     const note = h("p", { class: "hint", id: "tm-ind-note", role: "status" });
     const list = h("ul", { class: "tm-ind-list" });
     const search = h("input", { type: "search", id: "tm-ind-search", placeholder: "Поиск", "aria-label": "Поиск индикатора", autocomplete: "off" });
+    const opened = new Set();
     const fill = () => {
       const s = search.value.trim().toLowerCase();
       const found = Object.entries(NAMES).filter(([, x]) => x.join(" ").toLowerCase().includes(s));
       put(list, found.length ? found.map(([type, [short, name, about]]) => {
         const n = items.filter((x) => x.type === type).length;
         return h("li", {}, h("button", { type: "button", "data-add": type, onclick: () => { note.textContent = add(type); fill(); list.querySelector(`[data-add="${type}"]`)?.focus(); } },
-          h("b", {}, short === name ? name : `${name} (${short})`), h("small", {}, about), n ? h("span", {}, `на графике: ${n}`) : null));
+          h("b", {}, short === name ? name : `${name} (${short})`), h("small", {}, about), n ? h("span", {}, `на графике: ${n}`) : null),
+          h("details", { open: opened.has(type), ontoggle: (e) => (e.target.open ? opened.add(type) : opened.delete(type)) }, h("summary", { "aria-label": `${name}: когда верить, а когда нет` }, "Когда верить, а когда нет"), h("p", {}, TIPS[type])));
       }) : h("li", { class: "hint" }, "Такого индикатора нет."));
     };
     search.addEventListener("input", fill);
     fill();
-    open("Индикаторы", search, list, note);
+    open("Индикаторы", own ? h("p", { class: "hint" }, "Сейчас на графике набор урока. Ваш набор вернётся, когда вы начнёте другую игру.") : null, search, list, note);
     search.focus();
   }
   function settings(x) {
@@ -105,7 +145,7 @@ export function createIndicators({ T, onChange }) {
     const colors = st.lines.map((name, i) => (name ? h("input", { type: "color", id: `tm-color-${i}`, value: x.colors[i] }) : null));
     const err = h("p", { class: "tm-set-error", role: "alert" });
     const row = (id, label, el) => h("div", { class: "tm-set" }, h("label", { for: id }, label), el);
-    open(title(x), h("form", { novalidate: true, onsubmit: (e) => {
+    open(title(x), h("p", { class: "hint", id: "tm-ind-tip" }, TIPS[x.type]), h("form", { novalidate: true, onsubmit: (e) => {
       e.preventDefault();
       const next = nums.map((el) => parseNum(el.value));
       err.textContent = T.paramsError(x.type, next) ?? "";
@@ -153,5 +193,5 @@ export function createIndicators({ T, onChange }) {
       });
     }
   }
-  return { rows, choose, legend, values };
+  return { rows, choose, legend, values, use };
 }
