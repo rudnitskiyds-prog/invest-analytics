@@ -33,13 +33,32 @@
 `YC_FOLDER_ID` при выкладке (`.github/workflows/deploy-yc.yml`). Использование модели платное по тарифам
 Yandex Cloud (расход — в биллинге).
 
+### GigaChat как основная модель (бесплатный пакет)
+
+GigaChat отвечает первым, YandexGPT подключается, если GigaChat недоступен или бесплатные токены закончились
+(ответы Yandex платные). Кто ответил, видно в подписи ответа и в поле `provider`.
+
+1. Ключ: <https://developers.sber.ru/studio> → проект GigaChat API → «Настройки API» → «Получить ключ». Authorization key
+   положите в Lockbox, в секрет проекта, под именем `GIGACHAT_AUTH_KEY` (рядом с `SITE_USERS`). В GitHub его не вносить.
+2. Repository variable `ASSISTANT_PROVIDER` = `gigachat`, затем Actions → «Выкладка в Yandex Cloud» → Run workflow.
+   Без ключа в Lockbox выкладка с `gigachat` упадёт на шаге «Cloud Functions».
+3. Откат: `ASSISTANT_PROVIDER` = `yandex` и снова Run workflow.
+
+* **Модели:** `GigaChat-3-Ultra`, при исчерпании её пакета (402) — `GigaChat-2-Max`, `GigaChat-2-Pro`, `GigaChat-2`.
+  Первую можно задать переменной `GIGACHAT_MODEL`. Остаток токенов — в кабинете developers.sber.ru.
+* **Один поток:** бесплатный режим обрабатывает один запрос одновременно; второй вопрос в ту же секунду уйдёт в YandexGPT.
+* **Условия:** соглашение Сбера для физлиц разрешает бесплатный режим для тестирования и личных некоммерческих целей;
+  публичный сайт работает на основании отдельной договорённости владельца проекта со Сбером.
+* **Время:** GigaChat — не более 15 с от старта, YandexGPT — остаток до 27 с. После сбоя соединения экземпляр функции
+  10 минут не обращается к GigaChat (после ReadTimeout — 90 с).
+
 ### Gemini как основная модель (необязательно)
 
 По умолчанию ассистент работает на YandexGPT. Можно включить Gemini (Google) с откатом на YandexGPT:
 
 | Где | Что |
 |---|---|
-| Repository variable `ASSISTANT_PROVIDER` | `yandex` (по умолчанию) или `gemini` |
+| Repository variable `ASSISTANT_PROVIDER` | `yandex` (по умолчанию), `gigachat` или `gemini` |
 | Secret `ASSISTANT_GEMINI_API_KEY` (запасное имя `GEMINI_API_KEY`) | ключ Google AI Studio; в функцию передаётся только если непуст, в журнале маскируется |
 | Repository variable `GEMINI_MODEL` | необязательно; по умолчанию `gemini-3.8-flash`, при 503/429/404 пробуются `gemini-3.6-flash`, `gemini-3.5-flash-lite` |
 
@@ -55,8 +74,8 @@ Yandex Cloud (расход — в биллинге).
 * **`ALLOW_PROVIDER_OVERRIDE=1` открывает расход квоты:** любой вошедший пользователь может выбирать провайдера и тратить
   квоту; включать только на время eval и сразу выключать.
 * **Регион:** Gemini API недоступен с российских IP («User location is not supported», обычно 400/403), а функция Yandex Cloud
-  ходит из РФ. Если из Yandex Cloud Gemini недоступен по региону, ответы идут через YandexGPT; тогда нужен прокси вне РФ
-  или оставить `yandex`. Предохранитель: после 403, 400 с текстом про location/region/not supported или сбоя соединения экземпляр функции 10 минут (после ReadTimeout — 90 с) не обращается к Gemini
+  ходит из РФ. Если из Yandex Cloud Gemini недоступен по региону, ответы идут через YandexGPT; тогда
+  оставьте `yandex` или `gigachat`. Предохранитель: после 403, 400 с текстом про location/region/not supported или сбоя соединения экземпляр функции 10 минут (после ReadTimeout — 90 с) не обращается к Gemini
   (в журнале `provider=yandex`, `gemini_skipped=true`), затем делает одну пробную попытку.
 * **Приватность:** при `gemini` на бесплатном тарифе Google вопрос и «факты экрана» уходят в Google и могут
   использоваться для улучшения продуктов Google. Работает ли Gemini из региона Yandex Cloud, проверяется на живом вызове.
@@ -211,14 +230,9 @@ GitHub → Actions → «Выкладка в Yandex Cloud» → Run workflow. Ч
   выкладку. Смена пароля вступает в силу до 5 минут (кэш авторизатора).
 * **Ассистент отвечает «Ассистент временно недоступен» / «Нет доступа» / «Лимит запросов»** — в логах функции `assistant`
   поле `upstream`: `auth: …` — нет IAM-токена (у функции не привязан `ia-runtime`) или не задан `YC_FOLDER_ID`;
-  `chat[yandex]: 403` — нет роли `ai.languageModels.user` у `ia-runtime`; `chat[yandex]: 429` — лимит запросов; `chat[gemini]: …` — ошибка Gemini (в журнале), ответ идёт от YandexGPT;
+  `chat[yandex]: 403` — нет роли `ai.languageModels.user` у `ia-runtime`; `chat[yandex]: 429` — лимит запросов; `chat[gemini]: …` и `chat[gigachat]: …` — ошибка основной модели (в журнале), ответ идёт от YandexGPT;
   `chat[yandex]: ReadTimeout` — модель не ответила за отведённый бюджет (≤ 14 с; Gemini ≤ 12 с, общий дедлайн 27 с).
 * **Ошибка «permission denied» в выкладке** — у сервисного аккаунта не хватает роли из шага 3.
-
-## Если вы раньше использовали GigaChat
-
-Секрет Lockbox теперь содержит только `SITE_USERS`. Ключ `GIGACHAT_AUTH_KEY` в уже созданном секрете остаётся
-неиспользованным — его можно удалить в консоли (новой версией секрета без этого ключа).
 
 ## Прокси биржи и ЦБ (функция `iss-proxy`)
 

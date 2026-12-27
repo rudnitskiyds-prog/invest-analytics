@@ -226,13 +226,15 @@ def test_setup_sh_site_users_accepted_by_auth(monkeypatch):
     assert auth.check_basic(hdr) == "ivan"
 
 
-def test_deploy_assistant_uses_yandexgpt_env_no_gigachat():
+def test_deploy_assistant_env_and_gigachat_key_from_lockbox():
     wf = WORKFLOW.read_text(encoding="utf-8")
-    assert not re.search(r"(?i)gigachat|минцифр|russian_trusted|ca_bundle", wf)
-    m = re.search(r"^\s*deploy assistant \\\n(.*)$", wf, re.M)
+    m = re.search(r'^\s*deploy assistant "\$\{giga\[@\]\}" \\\n(.*)$', wf, re.M)
     assert m, "нет вызова deploy assistant"
     assert "YC_FOLDER_ID=${YC_FOLDER_ID}" in m.group(1) and "YANDEX_MODEL=" in m.group(1)
-    assert "--secret" not in m.group(1), "у assistant больше нет секретов Lockbox"
+    assert "GIGACHAT_AUTH_KEY" not in m.group(1), "ключ GigaChat — только ссылкой на Lockbox"
+    assert re.search(r'= gigachat \]; then\n\s*giga=\(--secret "environment-variable=GIGACHAT_AUTH_KEY,id=\$YC_LOCKBOX_SECRET_ID', wf)
+    assert "cp functions/iss-proxy/russian_trusted_ca.pem functions/assistant/" in wf
+    assert "secrets.GIGACHAT" not in wf
     assert "--execution-timeout 30s" in wf
 
 

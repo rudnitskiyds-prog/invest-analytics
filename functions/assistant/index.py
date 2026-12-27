@@ -1,9 +1,10 @@
-"""Cloud Function `assistant`: POST /api/assistant через API Gateway -> Gemini (ASSISTANT_PROVIDER=gemini) или YandexGPT. Контракт — web/CONTRACT.md."""
+"""Cloud Function `assistant`: POST /api/assistant через API Gateway -> GigaChat или Gemini (ASSISTANT_PROVIDER), запасной — YandexGPT. Контракт — web/CONTRACT.md."""
 import base64
 import json
 import os
 import re
 import time
+import uuid
 from collections import defaultdict, deque
 from pathlib import Path
 
@@ -23,6 +24,12 @@ YANDEX_MAX = 14.0      # потолок на YandexGPT; фактически —
 TOTAL_BUDGET = 27.0    # общий дедлайн от старта (запас на запуск и разбор)
 # Арифметика: таймаут запроса = (connect<=3, read=left-3), то есть connect+read<=left. Gemini <=12 с, затем Yandex
 # <=min(14, 27-прошло) => худший путь 12+14=26 <= 27 < 30 (таймаут функции) < ~35 (шлюз).
+GIGA_OAUTH_URL = "https://ngw.devices.sberbank.ru:9443/api/v2/oauth"
+GIGA_CHAT_URL = "https://api.giga.chat/v1/chat/completions"  # прежний gigachat.devices.sberbank.ru отключён 25.12.2026
+GIGA_CA = Path(__file__).with_name("russian_trusted_ca.pem")  # УЦ Минцифры; кладёт выкладка из functions/iss-proxy
+# У каждой модели свой бесплатный пакет: кончился (402) — берём следующую
+GIGA_MODELS = ("GigaChat-3-Ultra", "GigaChat-2-Max", "GigaChat-2-Pro", "GigaChat-2")
+GIGA_BUDGET = 15.0     # с от старта на все обращения к GigaChat; YandexGPT остаётся не меньше 12 с
 GEMINI_SHORT_COOLDOWN = 90.0  # с: после ReadTimeout
 GEMINI_BLOCK = {"SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT"}
 MAX_TOKENS = 800
@@ -54,6 +61,8 @@ SYSTEM_PROMPT = _load_prompt()
 _hits = defaultdict(deque)
 GEMINI_COOLDOWN = 600.0  # с: после 400/403 (регион не поддерживается) или сбоя соединения Gemini не зовём
 _gemini_down_until = 0.0
+_giga_down_until = 0.0
+_giga_token = {"value": None, "expires_at": 0.0}  # expires_at — секунды
 
 
 class Upstream(Exception):
@@ -145,6 +154,86 @@ def _chat_gemini(messages: list, budget: float = GEMINI_BUDGET):
     raise last from None
 
 
+def _giga_post(url: str, deadline: float, headers: dict, **kw):
+    left = deadline - time.time()
+    if left < 2:
+        raise Upstream("chat", "timeout")
+    return requests.post(url, timeout=(min(3, left / 2), max(left - 3, left / 2)), headers={"Accept": "application/json", **headers},
+                         verify=str(GIGA_CA) if GIGA_CA.is_file() else True, **kw)
+
+
+def _giga_auth(deadline: float) -> str:
+    """Токен доступа (живёт 30 минут), кэшируется в экземпляре функции."""
+    if not _giga_token["value"] or time.time() > _giga_token["expires_at"] - 60:
+        r = _giga_post(GIGA_OAUTH_URL, deadline, {"Authorization": f"Basic {os.environ['GIGACHAT_AUTH_KEY']}", "RqUID": str(uuid.uuid4())},
+                       data={"scope": os.environ.get("GIGACHAT_SCOPE") or "GIGACHAT_API_PERS"})
+        r.raise_for_status()
+        data = r.json()
+        exp = data["expires_at"]
+        _giga_token.update(value=data["access_token"], expires_at=exp / 1000 if exp > 1e11 else exp)  # бывает в мс и в с
+    return _giga_token["value"]
+
+
+def _giga_messages(messages: list, states: list) -> list:
+    """Сообщения в формате Yandex -> формат GigaChat. states — functions_state_id вызовов по порядку."""
+    out, ids = [], iter(states)
+    for m in messages:
+        if "toolCallList" in m:
+            call = m["toolCallList"]["toolCalls"][0]["functionCall"]  # GigaChat v1 вызывает по одной функции за ответ
+            out.append({"role": "assistant", "content": "", "function_call": call, "functions_state_id": next(ids)})
+        elif "toolResultList" in m:
+            res = m["toolResultList"]["toolResults"][0]["functionResult"]
+            out.append({"role": "function", "name": res["name"], "content": json.dumps({"result": res["content"]}, ensure_ascii=False)})
+        else:
+            out.append({"role": m["role"], "content": m["text"]})
+    return out
+
+
+def _chat_giga(messages: list, deadline: float, tool_specs, states: list):
+    """-> ((текст | None при тематическом фильтре | [(name, arguments)]), модель)."""
+    global _giga_down_until
+    payload = {"messages": _giga_messages(messages, states), "max_tokens": MAX_TOKENS, "temperature": 0.2, "function_call": "none"}
+    if tool_specs:
+        payload.update(functions=[t["function"] for t in tool_specs], function_call="auto")
+    first = os.environ.get("GIGACHAT_MODEL") or GIGA_MODELS[0]
+    models = [first] + [m for m in GIGA_MODELS if m != first]
+    try:
+        for model in models:
+            for attempt in range(2):
+                r = _giga_post(GIGA_CHAT_URL, deadline, {"Authorization": f"Bearer {_giga_auth(deadline)}"}, json={"model": model, **payload})
+                if r.status_code != 401 or attempt:
+                    break
+                _giga_token["value"] = None  # токен отозван раньше срока — берём новый
+            if r.status_code in (402, 404) and model != models[-1]:
+                print(f"chat[gigachat:{model}]: {r.status_code} -> следующая модель")
+                continue
+            break
+        r.raise_for_status()
+        choice = r.json()["choices"][0]
+        msg, finish = choice["message"], choice.get("finish_reason")
+        if finish == "blacklist":
+            return None, model
+        if finish in ("length", "error"):  # обрезанный ответ или негодные аргументы функции
+            raise Upstream("chat", "truncated" if finish == "length" else "toolcall")
+        call = msg.get("function_call")
+        if call:
+            args = call.get("arguments")
+            if isinstance(args, str):
+                args = json.loads(args)
+            states.append(msg.get("functions_state_id"))
+            return [(call["name"], args if isinstance(args, dict) else {})], model
+        text = (msg.get("content") or "").strip()
+        if not text:
+            raise Upstream("chat", "empty")
+        return text, model
+    except (requests.RequestException, ValueError, KeyError, IndexError, AttributeError, TypeError) as e:
+        if isinstance(e, requests.ConnectionError):  # сюда входят ConnectTimeout и ошибка сертификата
+            _giga_down_until = time.time() + GEMINI_COOLDOWN
+        elif isinstance(e, requests.ReadTimeout):
+            _giga_down_until = time.time() + GEMINI_SHORT_COOLDOWN
+        raise Upstream("chat", *_reason(e)) from None
+
+
 def _timeout(deadline: float):
     """Таймаут запроса к модели (connect, read) из остатка общего бюджета; connect+read <= left."""
     left = min(YANDEX_MAX, deadline - time.time())
@@ -204,7 +293,8 @@ def _chat_model(messages: list, context, timeout, model: str, tool_specs=None):
         payload["reasoningOptions"] = {"mode": "DISABLED"}
     try:
         r = requests.post(CHAT_URL, json=payload, timeout=timeout,
-                          headers={"Authorization": f"Bearer {token}", "x-folder-id": folder})
+                          headers={"Authorization": f"Bearer {token}", "x-folder-id": folder,
+                                   "x-data-logging-enabled": "false"})  # не сохранять вопросы для улучшения сервиса
         r.raise_for_status()
         alt = r.json()["result"]["alternatives"][0]
         if "CONTENT_FILTER" in str(alt.get("status", "")):
@@ -233,16 +323,16 @@ def _chat_model(messages: list, context, timeout, model: str, tool_specs=None):
         raise Upstream("chat", *_reason(e)) from None
 
 
-def _yandex_answer(messages: list, context, started: float):
-    """Цикл «модель -> запрос данных -> результат -> модель». -> (текст | None, фактическая модель, текст результатов инструментов)."""
+def _tool_loop(chat, messages: list):
+    """Цикл «модель -> запрос данных -> результат -> модель»; chat(messages, tool_specs) -> (ответ, модель).
+    -> (текст | None, фактическая модель, текст результатов инструментов)."""
     specs = tools.tool_specs(DB) if DB else None
-    deadline = started + TOTAL_BUDGET
     msgs, tool_text = list(messages), ""
     for rnd in range(MAX_TOOL_ROUNDS + 1):
         # в последнем раунде инструменты не передаём: модель обязана ответить текстом
-        res, ymodel = _chat(msgs, context, deadline, specs if rnd < MAX_TOOL_ROUNDS else None)
+        res, model = chat(msgs, specs if rnd < MAX_TOOL_ROUNDS else None)
         if not isinstance(res, list):
-            return res, ymodel, tool_text
+            return res, model, tool_text
         if rnd == MAX_TOOL_ROUNDS:
             raise Upstream("chat", "tool loop")
         results = []
@@ -252,6 +342,15 @@ def _yandex_answer(messages: list, context, started: float):
             results.append({"functionResult": {"name": name, "content": content}})
         msgs.append({"role": "assistant", "toolCallList": {"toolCalls": [{"functionCall": {"name": n, "arguments": a}} for n, a in res]}})
         msgs.append({"role": "user", "toolResultList": {"toolResults": results}})
+
+
+def _yandex_answer(messages: list, context, started: float):
+    return _tool_loop(lambda m, specs: _chat(m, context, started + TOTAL_BUDGET, specs), messages)
+
+
+def _giga_answer(messages: list, started: float):
+    states = []
+    return _tool_loop(lambda m, specs: _chat_giga(m, started + GIGA_BUDGET, specs, states), messages)
 
 
 def _log(**fields):
@@ -301,7 +400,13 @@ def handler(event, context):
         provider = "yandex"
     elif provider == "gemini" and time.time() < _gemini_down_until:
         skipped, provider = True, "yandex"  # Gemini недоступен (регион/соединение) — без траты бюджета
-    elif provider != "gemini":
+    elif provider == "gigachat" and not os.environ.get("GIGACHAT_AUTH_KEY"):
+        print("provider: yandex (нет ключа GigaChat)")
+        provider = "yandex"
+    elif provider == "gigachat" and time.time() < _giga_down_until:
+        print("provider: yandex (GigaChat недавно не отвечал)")
+        provider = "yandex"
+    elif provider not in ("gemini", "gigachat"):
         if provider != "yandex":
             print(json.dumps({"provider_invalid": provider[:32]}, ensure_ascii=False))
         provider = "yandex"
@@ -310,14 +415,17 @@ def handler(event, context):
     messages = build_messages(SYSTEM_PROMPT, question, screen, kb)
     tool_text = ""
     used, fallback, answer, err, ymodel = provider, False, None, None, ""
-    if provider == "gemini":
+    if provider in ("gemini", "gigachat"):
         try:
-            answer = _chat_gemini(messages, min(GEMINI_BUDGET, TOTAL_BUDGET - (time.time() - started)))
+            if provider == "gemini":
+                answer = _chat_gemini(messages, min(GEMINI_BUDGET, TOTAL_BUDGET - (time.time() - started)))
+            else:
+                answer, ymodel, tool_text = _giga_answer(messages, started)
             if answer is None:  # блокировка по безопасности: сначала пробуем Yandex, отказ — только если он тоже откажет
                 used, fallback = "yandex", True
         except Upstream as e:
             err, used, fallback = e, "yandex", True
-            print(_tag(e, "gemini"))
+            print(_tag(e, provider))
     if used == "yandex":
         try:
             answer, ymodel, tool_text = _yandex_answer(messages, context, started)
@@ -327,7 +435,7 @@ def handler(event, context):
                     else "Лимит запросов ассистента, попробуйте позже." if e.status == 429
                     else "Ассистент временно недоступен. Попробуйте позже.")
             # detail — провайдер, шаг и код/имя ошибки («chat[yandex]: 429»), без секретов
-            detail = _tag(e, "yandex") + (f" (после {_tag(err, 'gemini')})" if err else "")
+            detail = _tag(e, "yandex") + (f" (после {_tag(err, provider)})" if err else "")
             return done(502, {"error": text, "detail": detail}, upstream=detail, provider="yandex", fallback=fallback)
     if answer is None:  # блокировка по безопасности / CONTENT_FILTER
         return done(200, refusal(used), refused=True, content_filter=True, provider=used, fallback=fallback)
@@ -335,4 +443,4 @@ def handler(event, context):
     facts_used, unverified = verify_numbers(answer, screen["facts"] + ([kb_fact(OVERVIEW + tool_text)] if tool_text or OVERVIEW else []), question)
     return done(200, {"answer": answer, "facts_used": facts_used, "unverified_numbers": unverified,
                       "label": label(used, ymodel), "provider": used},
-                answer_len=len(answer), unverified=len(unverified), provider=used, fallback=fallback)
+                answer_len=len(answer), unverified=len(unverified), provider=used, model=ymodel, fallback=fallback)

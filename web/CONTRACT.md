@@ -653,7 +653,13 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 * Заголовок `X-Assistant-Provider: gemini|yandex` учитывается только при `ALLOW_PROVIDER_OVERRIDE=1` (на время сравнения моделей).
 * Бюджет времени: Gemini ≤ 12 с, YandexGPT ≤ 14 с, общий дедлайн 27 с от старта.
 * Неизвестное значение `ASSISTANT_PROVIDER` — запись `provider_invalid` в журнал и YandexGPT.
-* Удалить: OAuth, кэш токена Сбера, `GIGACHAT_*`, `verify=` с CA-пакетом, режим `X-Diag` (диагностика больше не нужна).
+
+### Провайдеры: GigaChat с откатом на YandexGPT (ветка `feature/daniil-gigachat`)
+* `ASSISTANT_PROVIDER=gigachat`, ключ `GIGACHAT_AUTH_KEY` (Lockbox); нет ключа — сразу YandexGPT. OAuth: `https://ngw.devices.sberbank.ru:9443/api/v2/oauth`,
+  чат: `https://api.giga.chat/v1/chat/completions` (прежний адрес отключён 25.12.2026). TLS — `russian_trusted_ca.pem` (УЦ Минцифры), проверка не отключается.
+* Инструменты те же (`tools.py`), передаются полем `functions`; результат — сообщение с ролью `function` и JSON-строкой.
+* 402/404 — следующая модель из `GIGA_MODELS`; остальные ошибки, пустой или обрезанный ответ и тематический фильтр — YandexGPT.
+* `provider: "gigachat"`, метка «Ответ ИИ (GigaChat). …». Бюджет — 15 с от старта, общий дедлайн прежний.
 
 ### Выкладка (зона `api`) и `infra/` (зона `backend`)
 * Из `deploy-yc.yml` убрать шаг сертификата Минцифры и `--environment GIGACHAT_CA_BUNDLE`, `--secret GIGACHAT_AUTH_KEY`; добавить `--environment YC_FOLDER_ID=$YC_FOLDER_ID,YANDEX_MODEL=yandexgpt` для `assistant`. Таймаут функции остаётся 30 с.
