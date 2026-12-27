@@ -46,6 +46,10 @@ def test_ads_and_empty_skipped(text, links):
     assert fund_news.item(post(text, links)) is None
 
 
+def test_ranking_gets_investfunds_logo():
+    assert fund_news.item(post("#рэнкингПИФ\nТоп фондов УК «Первая» на Мосбирже"))["logo"] == "fund"
+
+
 def test_cbonds_mention_in_body_is_not_ad():
     assert fund_news.item(post("Фонды выросли\nПо данным Cbonds, на 5%.", ["https://cbonds.ru/etf/1/"]))
 

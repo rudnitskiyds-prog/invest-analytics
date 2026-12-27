@@ -95,7 +95,9 @@ def item(post: dict) -> dict | None:
         return None
     title = title[0].upper() + title[1:]
     return {"id": f"if-{post['id']}", "time": post["time"].isoformat(timespec="seconds"), "title": title,
-            "text": text, "url": f"https://t.me/{CHANNEL}/{post['id']}", "logo": logo(title, text)}
+            "text": text, "url": f"https://t.me/{CHANNEL}/{post['id']}",
+            # рэнкинги — собственный материал Investfunds: их значок, даже если в тексте названа УК или биржа
+            "logo": "fund" if re.search(r"#рэнкинг", post["text"], re.I) else logo(title, text)}
 
 
 def fetch(keep: int = KEEP, max_pages: int = 5, pause: float = 1.0) -> list[dict]:
