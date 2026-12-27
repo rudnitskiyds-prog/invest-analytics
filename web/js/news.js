@@ -16,7 +16,8 @@ const PHOTOS = new Set(["rate", "inflation", "bank", "oil", "gas", "metals", "go
   "telecom", "realestate", "chemicals", "agro", "bonds", "currency", "dividends", "sanctions", "market"]);
 
 // сколько файлов у ключа: <ключ>.jpg, <ключ>-2.jpg, … (web/img/news)
-const VARIANTS = { rate: 2, bank: 2, oil: 2, metals: 2, bonds: 2, currency: 2, dividends: 2, sanctions: 2, market: 3 };
+const VARIANTS = { rate: 4, bank: 4, sanctions: 4, market: 4, inflation: 3, gas: 3, transport: 3, tech: 3,
+  oil: 2, metals: 2, bonds: 2, currency: 2, dividends: 2, gold: 2, power: 2, retail: 2, telecom: 2, realestate: 2, chemicals: 2, agro: 2 };
 
 /** Файл картинки: вариант выбирается по id, поэтому у новости он всегда один и тот же. */
 export function photoFile({ photo, id }) {
