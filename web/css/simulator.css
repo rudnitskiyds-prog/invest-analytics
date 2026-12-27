@@ -99,6 +99,7 @@
 .tm-set-error { color: var(--neg-text); }
 .tm-set-error:empty { display: none; }
 .tm-chart.tm-drawing { cursor: crosshair; outline: 2px solid var(--brand); outline-offset: 2px; }
+#tm-game[inert], #tm-account[inert] { opacity: .5; }
 .tm-keys { display: flex; gap: 8px; align-items: center; margin: 6px 0 0; }
 .tm-side { display: grid; gap: 14px; align-content: start; }
 .tm-box { display: grid; gap: 10px; min-width: 0; }

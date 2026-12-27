@@ -247,6 +247,11 @@ def test_terminal_errors_and_sections(live):  # noqa: F811
         live.goto("", f"#/simulator?s={ticker}&sc=covid")
         live.page.wait_for_selector("#tm-note .notice-error", timeout=TIMEOUT)
         assert words in live.page.inner_text("#tm-note") and live.page.locator("#tm-game").is_hidden()
+    live.goto("", "#/simulator?s=IMOEX&sc=covid")
+    live.page.wait_for_selector("#tm-note .notice-error", timeout=TIMEOUT)
+    live.goto("", "#/simulator?s=SBER&sc=covid")
+    live.page.wait_for_function(READY, timeout=TIMEOUT)
+    assert live.page.inner_text("#tm-note") == ""      # прежняя ошибка не висит под новой игрой
     live.page.click("#panel-terminal .sim-tabs a >> nth=1")
     live.page.wait_for_function("() => !document.querySelector('#panel-simulator').hidden", timeout=TIMEOUT)
     live.check_clean()
