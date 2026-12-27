@@ -73,11 +73,24 @@ export function atr(k, n = 14) {
   return ema(k.close.map((_, i) => (i ? Math.max(k.high[i], k.close[i - 1]) - Math.min(k.low[i], k.close[i - 1]) : k.high[i] - k.low[i])), n, 1 / n);
 }
 
-/** Все ряды графика. */
-export function indicators(k) {
-  const b = bands(k.close), m = macd(k.close), d = donchian(k), s = stochastic(k);
-  return { sma20: sma(k.close, 20), sma50: sma(k.close, 50), sma200: sma(k.close, 200), ema20: ema(k.close, 20), upper: b.upper, lower: b.lower,
-    dhigh: d.upper, dlow: d.lower, rsi: rsi(k.close), macd: m.line, signal: m.signal, stochK: s.k, stochD: s.d, atr: atr(k) };
+/** Индикаторы графика: params — [подпись, значение по умолчанию], rows(свечи, значения) — ряды для линий. */
+export const INDICATORS = {
+  volume: { params: [], rows: (k) => [k.volume] },
+  sma: { params: [['Период', 20]], rows: (k, [n]) => [sma(k.close, n)] },
+  ema: { params: [['Период', 20]], rows: (k, [n]) => [ema(k.close, n)] },
+  bands: { params: [['Период', 20], ['Отклонений', 2]], rows: (k, [n, m]) => { const b = bands(k.close, n, m); return [b.mid, b.upper, b.lower]; } },
+  donchian: { params: [['Период', 20]], rows: (k, [n]) => { const d = donchian(k, n); return [d.upper.map((v, i) => (v + d.lower[i]) / 2), d.upper, d.lower]; } },
+  rsi: { params: [['Период', 14]], rows: (k, [n]) => [rsi(k.close, n)] },
+  macd: { params: [['Быстрая', 12], ['Медленная', 26], ['Сигнальная', 9]], rows: (k, [f, s, n]) => { const m = macd(k.close, f, s, n); return [m.line.map((v, i) => v - m.signal[i]), m.line, m.signal]; } },
+  stoch: { params: [['Период', 14], ['Сглаживание %K', 3], ['Период %D', 3]], rows: (k, [n, a, b]) => { const s = stochastic(k, n, a, b); return [s.k, s.d]; } },
+  atr: { params: [['Период', 14]], rows: (k, [n]) => [atr(k, n)] },
+};
+
+/** Годятся ли настройки: периоды — целые 1-500, отклонения 0,1-10, быстрая MACD короче медленной. */
+export function validParams(type, v) {
+  const p = INDICATORS[type]?.params;
+  return Boolean(p) && Array.isArray(v) && v.length === p.length && v.every((x, i) => (p[i][0] === 'Отклонений' ? x >= 0.1 && x <= 10 : Number.isInteger(x) && x >= 1 && x <= 500))
+    && (type !== 'macd' || v[0] < v[1]);
 }
 
 // ---------------------------------------------------------------- счёт

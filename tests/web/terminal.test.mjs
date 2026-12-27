@@ -220,10 +220,14 @@ test('индикаторы: известные значения и отсутс�
   near(T.donchian(k, 2).upper[2], 6);
   near(T.atr(k, 2)[2], (2.5 + 3) / 2);
   const wave = Array.from({ length: 300 }, (_, i) => 100 + 10 * Math.sin(i / 7) + i / 20);
-  const all = { open: wave, high: wave.map((v) => v + 1), low: wave.map((v) => v - 1), close: wave };
+  const all = { open: wave, high: wave.map((v) => v + 1), low: wave.map((v) => v - 1), close: wave, volume: wave };
   const cut = Object.fromEntries(Object.entries(all).map(([key, v]) => [key, v.slice(0, 250)]));
-  const a = T.indicators(all), b = T.indicators(cut);
-  for (const key of Object.keys(b)) assert.deepEqual(a[key].slice(0, 250), b[key], key);
+  for (const [id, x] of Object.entries(T.INDICATORS)) {
+    const p = x.params.map(([, v]) => v);
+    assert.ok(T.validParams(id, p), id);
+    assert.deepEqual(x.rows(all, p).map((r) => r.slice(0, 250)), x.rows(cut, p), id);
+  }
+  for (const [id, p] of [['sma', [0]], ['sma', [2.5]], ['sma', []], ['macd', [26, 12, 9]], ['bands', [20, 0]], ['nope', [1]]]) assert.equal(T.validParams(id, p), false, id);
   for (const id of Object.keys(T.STRATEGIES)) {
     const p = Object.fromEntries(T.STRATEGIES[id].params.map(([key, , v]) => [key, v]));
     assert.deepEqual(T.strategySignals(id, all, p).slice(0, 250), T.strategySignals(id, cut, p), id);

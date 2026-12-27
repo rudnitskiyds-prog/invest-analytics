@@ -124,15 +124,56 @@ def test_terminal_draw_by_mouse_and_indicators(live):  # noqa: F811
     assert _data(page, "drawings") == "1" and page.get_attribute("#tm-tools [data-k='fib']", "aria-pressed") == "false"
     page.click("#tm-clear")
     assert _data(page, "drawings") == "0"
-    page.click("#tm-menu [data-k='indicators']")
-    for key in ("sma200", "ema20", "bands", "donchian"):
-        page.click(f"#tm-lines [data-k='{key}']")
-    for key in ("rsi", "macd", "stoch", "atr", "none"):
-        page.click(f"#tm-panes [data-k='{key}']")
-        assert _data(page, "pane") == key
-    assert "Боллинджер" in page.inner_text("#tm-legend")
     live.check_clean()
 
+
+def test_terminal_indicators_like_tradingview(live):  # noqa: F811
+    page = _open(live)
+    assert _data(page, "items") == "volume sma sma" and _data(page, "panes") == "0"
+    page.click("#tm-menu [data-k='indicators']")
+    page.fill("#tm-ind-search", "боллин")
+    assert page.locator("#tm-dialog [data-add]").count() == 1
+    page.click("[data-add='bands']")
+    page.fill("#tm-ind-search", "")
+    for key in ("donchian", "rsi", "rsi", "macd", "stoch", "atr"):
+        page.click(f"[data-add='{key}']")
+    assert _data(page, "panes") == "5" and page.locator(".tm-pane").count() == 6
+    page.click("[data-add='rsi']")
+    assert "Больше не поместится" in page.inner_text("#tm-ind-note") and _data(page, "panes") == "5"
+    page.keyboard.press("Escape")
+    # у каждого осциллятора своё окно и подпись в нём, значения — числа
+    assert page.locator(".tm-pane .tm-legend [data-type='rsi']").count() == 2
+    text = page.inner_text(CHART)
+    assert "Боллинджер 20 2" in text and "MACD 12 26 9" in text and not BAD_TEXT.search(text), text
+    # настройки: неверный период не принимается, верный меняет подпись
+    rsi = page.locator("[data-type='rsi']").first
+    rsi.hover()
+    rsi.locator("[data-act='set']").click()
+    page.fill("#tm-set-0", "0")
+    page.click("#tm-dialog [type='submit']")
+    assert "от 1 до 500" in page.inner_text("#tm-dialog")
+    page.fill("#tm-set-0", "7")
+    page.click("#tm-dialog [type='submit']")
+    assert "RSI 7" in rsi.inner_text()
+    macd = page.locator("[data-type='macd']")
+    macd.hover()
+    macd.locator("[data-act='hide']").click()
+    assert "is-off" in macd.get_attribute("class")
+    for key in ("stoch", "atr"):
+        row = page.locator(f"[data-type='{key}']")
+        row.hover()
+        row.locator("[data-act='drop']").click()
+    assert _data(page, "panes") == "3" and page.locator(".tm-pane").count() == 4
+    # значения следуют за курсором в любом окне
+    last = rsi.inner_text()
+    page.locator(".tm-pane").nth(1).hover(position={"x": 300, "y": 90})
+    page.wait_for_function("(t) => document.querySelector(\"[data-type='rsi']\").innerText !== t", arg=last, timeout=TIMEOUT)
+    items = _data(page, "items")
+    page.click("#tm-next")
+    live.goto("", "#/")
+    page = _open(live, "#/simulator")
+    assert _data(page, "items") == items and "RSI 7" in page.inner_text(CHART)
+    live.check_clean()
 
 def test_terminal_challenge_hides_and_reveals(live):  # noqa: F811
     page = _open(live)
@@ -225,9 +266,14 @@ def test_terminal_phone_and_demo(browser, server, demo):  # noqa: F811
     try:
         page = _open(s)
         page.click("#tm-buy")
-        for key in ("scenarios", "challenge", "lessons", "indicators", "draw"):
+        for key in ("scenarios", "challenge", "lessons", "draw"):
             page.click(f"#tm-menu [data-k='{key}']")
             assert page.evaluate("() => document.documentElement.scrollWidth") <= 375, key
+        page.click("#tm-menu [data-k='indicators']")
+        for key in ("rsi", "macd"):
+            page.click(f"[data-add='{key}']")
+        page.keyboard.press("Escape")
+        assert page.evaluate("() => document.documentElement.scrollWidth") <= 375 and _data(page, "panes") == "2"
         for key in ("stats", "backtest"):
             page.click(f"#tm-tabs [data-k='{key}']")
             assert page.evaluate("() => document.documentElement.scrollWidth") <= 375, key

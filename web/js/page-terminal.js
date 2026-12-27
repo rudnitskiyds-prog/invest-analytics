@@ -10,13 +10,12 @@ import { fmtDate, fmtNum, fmtPct, fmtRub, parseNum } from "./format.js";
 import { setQuery } from "./router.js";
 import { attachSearch } from "./search.js";
 import { isDemo } from "./state.js";
-import { COLORS, terminalChart } from "./terminal-chart.js";
+import { terminalChart } from "./terminal-chart.js";
+import { createIndicators } from "./terminal-indicators.js";
 
 const SAVE_KEY = "finserv.terminal.v1";
 /** Таймфрейм → [подпись, полное имя, дней истории до начала, дней вперёд]. */
 const TFS = { 10: ["10м", "10 минут", 12, 50], 60: ["1ч", "1 час", 60, 200], D: ["1д", "1 день", 420, 900], W: ["1н", "1 неделя", 1800, 1800], M: ["1мес", "1 месяц", 4400, 3650] };
-const LINES = [["sma20", "SMA 20"], ["sma50", "SMA 50"], ["sma200", "SMA 200"], ["ema20", "EMA 20"], ["bands", "Боллинджер 20/2"], ["donchian", "Дончиан 20"]];
-const PANES = [["volume", "Объём"], ["rsi", "RSI 14"], ["macd", "MACD 12/26/9"], ["stoch", "Стохастик 14/3/3"], ["atr", "ATR 14"], ["none", "Ничего"]];
 const TOOLS = [["level", "Уровень"], ["trend", "Линия тренда"], ["fib", "Фибоначчи"]];
 const TYPES = [["market", "Рынок"], ["limit", "Лимит"], ["stop", "Стоп"]];
 const WHY = { manual: "вручную", net: "встречной заявкой", stop: "по стоп-лоссу", trail: "по трейлинг-стопу", take: "по тейк-профиту", margin: "принудительно: не хватило залога", signal: "по сигналу" };
@@ -43,12 +42,13 @@ const SRC = "Симулятор FinServ по данным ISS Мосбиржи";
 
 let T = null;             // web/lib/terminal.js
 let q = { s: "SBER", tf: "D", sc: "covid", d: "" };
-let g = null;             // текущая игра: {ctx, s, ind, name, blind, chart, timer, lesson, flags, drawings, over}
+let ind = null;           // индикаторы: web/js/terminal-indicators.js
+let g = null;             // текущая игра: {ctx, s, name, blind, chart, timer, lesson, flags, drawings, over}
 let seq = 0;
 let tab = "sim";
 let list = "positions";
 let bt = null;            // последний бэктест
-const view = { show: new Set(["sma20", "sma50"]), pane: "volume", keys: true, speed: 3, type: "market", drawer: null };   // живёт до закрытия вкладки
+const view = { keys: true, speed: 3, type: "market", drawer: null };   // живёт до закрытия вкладки
 
 registerFacts("/simulator", () => {
   if (!g || g.blind) return [];
@@ -75,7 +75,7 @@ const textInput = (id, value = "", more = {}) => h("input", { id, type: "text", 
 function group(cls, label, items, isOn, onPick, id = null) {
   const box = h("div", { class: cls, role: "group", "aria-label": label, id });
   const sync = () => { for (const b of box.children) b.setAttribute("aria-pressed", String(isOn(b.dataset.k))); };
-  box.append(...items.map(([k, name]) => h("button", { type: "button", class: cls === "seg" ? "seg-btn" : "chip", "data-k": k, style: COLORS[k] ? { "--line": COLORS[k] } : null, onclick: () => { onPick(k); sync(); } }, name)));
+  box.append(...items.map(([k, name]) => h("button", { type: "button", class: cls === "seg" ? "seg-btn" : "chip", "data-k": k, onclick: () => { onPick(k); sync(); } }, name)));
   box.sync = sync;
   sync();
   return box;
@@ -162,7 +162,7 @@ async function start({ saved = null, blind = null, lesson = null } = {}) {
         if (data.dates[saved.s.i] === d && data.dates[saved.s.start] === d0 && Math.abs(data.close[saved.s.i] / c - 1) < 1e-6) { s = { ...saved.s, end }; drawings = saved.drawings ?? []; } else lost = true;
       }
       closeGame();
-      g = { q: { ...q }, ctx, s, drawings, ind: T.indicators(data), name: x.name, ticker: pick.s, tf: pick.tf, blind: Boolean(blind), lesson, flags: new Set(), over: false, timer: null };
+      g = { q: { ...q }, ctx, s, drawings, name: x.name, ticker: pick.s, tf: pick.tf, blind: Boolean(blind), lesson, flags: new Set(), over: false, timer: null };
       await drawGame(my);
       if (my !== seq) return;
       if (lost) say("warn", "Биржа пересчитала старые цены этой бумаги, поэтому прежний счёт продолжить нельзя. Начат новый.");
@@ -253,7 +253,7 @@ function drawBar() {
 const DRAWERS = [["scenarios", "Сценарии"], ["challenge", "Челлендж"], ["lessons", "Уроки"], ["indicators", "Индикаторы"], ["draw", "Рисование"]];
 
 function drawMenu() {
-  put($("#tm-menu"), DRAWERS.map(([k, name]) => h("button", { type: "button", class: "chip", "data-k": k, "aria-expanded": String(view.drawer === k), "aria-controls": "tm-drawer", onclick: () => { view.drawer = view.drawer === k ? null : k; drawMenu(); $(`#tm-menu [data-k="${k}"]`).focus(); } }, name)));
+  put($("#tm-menu"), DRAWERS.map(([k, name]) => k === "indicators" ? h("button", { type: "button", class: "chip", "data-k": k, "aria-haspopup": "dialog", onclick: () => ind.choose() }, name) : h("button", { type: "button", class: "chip", "data-k": k, "aria-expanded": String(view.drawer === k), "aria-controls": "tm-drawer", onclick: () => { view.drawer = view.drawer === k ? null : k; drawMenu(); $(`#tm-menu [data-k="${k}"]`).focus(); } }, name)));
   const box = $("#tm-drawer");
   box.hidden = !view.drawer;
   if (view.drawer) put(box, DRAWER[view.drawer]());
@@ -276,9 +276,6 @@ const DRAWER = {
     showTab("sim");
     start({ lesson: i });
   })))),
-  indicators: () => [h("b", {}, "На графике"), group("chip-list", "На графике", LINES, (k) => view.show.has(k), (k) => { view.show.has(k) ? view.show.delete(k) : view.show.add(k); paint(); }, "tm-lines"),
-    h("b", {}, "Под графиком"), group("chip-list", "Под графиком", PANES, (k) => view.pane === k, (k) => { view.pane = k; paint(); }, "tm-panes"),
-    h("p", { class: "hint" }, "Хватает двух или трёх: лишние линии повторяют друг друга.")],
   draw() {
     const tools = group("chip-list", "Инструмент", TOOLS, (k) => g?.tool === k, (k) => {
       if (!g) return;
@@ -320,11 +317,11 @@ function showTab(k) {
 
 async function drawGame(my) {
   const { s, ctx } = g;
-  const box = h("div", { class: "chart-box tm-chart", role: "img", "aria-label": "Свечной график до текущего момента" });
+  const box = h("div", { class: "chart-box tm-chart", role: "group", "aria-label": "Свечной график до текущего момента" });
   const keys = h("input", { type: "checkbox", id: "tm-hotkeys", checked: view.keys, onchange: (e) => { view.keys = e.target.checked; } });
   put($("#tm-left"), h("div", { class: "tm-title" }, h("h3", { id: "tm-name", tabindex: "-1" }), h("div", { class: "seg", role: "group", "aria-label": "Масштаб" },
     [["−", "Отдалить", 1.5], ["+", "Приблизить", 1 / 1.5]].map(([t, name, f]) => h("button", { type: "button", class: "seg-btn", "aria-label": name, onclick: () => g.chart.zoom(f) }, t)))),
-  h("p", { class: "tm-legend", id: "tm-legend" }), box, h("label", { class: "hint tm-keys" }, keys, "Клавиши: пробел — пуск и пауза, → вперёд, ← назад, B купить, S продать"));
+  box, h("label", { class: "hint tm-keys" }, keys, "Клавиши: пробел — пуск и пауза, → вперёд, ← назад, B купить, S продать"));
   const speed = h("input", { id: "tm-speed", type: "range", min: "1", max: "10", step: "1", value: String(view.speed) });
   speed.addEventListener("input", () => { view.speed = Number(speed.value); $("#tm-speed-v").textContent = `×${view.speed}`; if (g.timer) { pause(); play(); } });
   const leverage = h("select", { id: "tm-leverage" }, T.LEVERAGES.map((x) => h("option", { value: x, selected: x === s.leverage }, x === 1 ? "Без плеча" : `1:${x}`)));
@@ -365,7 +362,7 @@ async function drawGame(my) {
 
 function paint() {
   if (!g?.chart) return;
-  const { s, ctx, ind } = g, { data } = ctx;
+  const { s, ctx } = g, { data } = ctx;
   const n = s.i + 1, c = { buy: "#2E7658", sell: "#A5473D" };
   const mark = (i, side, text) => ({ date: data.dates[i], position: side > 0 ? "belowBar" : "aboveBar", shape: side > 0 ? "arrowUp" : "arrowDown", color: side > 0 ? c.buy : c.sell, text });
   const seen = new Set();
@@ -373,8 +370,10 @@ function paint() {
   const markers = [...s.trades.flatMap((t) => [...open(t, t.from), mark(t.to, -t.side, signed(t.pnl))]), ...s.positions.flatMap((x) => open(x, x.i))];
   const levels = [...s.positions.flatMap((x) => [{ price: x.price, title: x.side > 0 ? "Покупка" : "Продажа", color: "#427194" }, x.stop && { price: x.stop, title: "Стоп", color: c.sell }, x.take && { price: x.take, title: "Цель", color: c.buy }]),
     ...s.orders.map((o) => ({ price: o.price, title: `${o.side > 0 ? "Купить" : "Продать"} ${lots(o.qty)}`, color: "#8C98A1" }))].filter(Boolean);
-  g.shown = { k: cut(data, n), ind: cut(ind, n) };
-  g.chart.draw(g.shown.k, g.shown.ind, { show: view.show, pane: view.pane, tf: g.tf, markers, levels });
+  g.shown = { k: cut(data, n), items: ind.rows(data, n) };
+  g.chart.draw(g.shown.k, { items: g.shown.items, tf: g.tf, markers, levels });
+  g.head ??= h("div", { id: "tm-legend", class: "tm-ohlc" });
+  ind.legend(g.chart, g.head, g.shown.items);
   legend(null);
   account();
   estimate();
@@ -388,16 +387,12 @@ function paint() {
 }
 
 function legend(at) {
-  if (!g?.shown) return;
-  const { k, ind } = g.shown, i = at ?? k.dates.length - 1;
+  if (!g?.head) return;
+  const { k, items } = g.shown, i = at ?? k.dates.length - 1;
   const move = i ? k.close[i] / k.close[i - 1] - 1 : NaN;
-  const val = (keys, name, f = price, color = null) => (keys.every((x) => Number.isFinite(ind[x][i])) ? h("span", { style: color ? { color } : null }, `${name} ${keys.map((x) => f(ind[x][i])).join(" / ")}`) : null);
-  const n0 = (v) => fmtNum(v, 0);
-  const over = { bands: ["upper", "lower"], donchian: ["dhigh", "dlow"] };
-  const pane = { rsi: [["rsi"], "RSI", n0], macd: [["macd", "signal"], "MACD", (v) => fmtNum(v, 2)], stoch: [["stochK", "stochD"], "Стохастик", n0], atr: [["atr"], "ATR", price] }[view.pane];
-  put($("#tm-legend"), h("b", {}, stamp(k.dates[i])), h("span", {}, `откр. ${price(k.open[i])}`), h("span", {}, `макс. ${price(k.high[i])}`), h("span", {}, `мин. ${price(k.low[i])}`), h("span", {}, "закр. ", h("b", { id: "tm-close" }, price(k.close[i]))),
-    Number.isFinite(move) ? h("span", { class: tone(move) }, pct(move, 2)) : null,
-    ...LINES.filter(([key]) => view.show.has(key)).map(([key, name]) => val(over[key] ?? [key], name, price, COLORS[key])), pane ? val(...pane) : null);
+  const val = (name, v, id = null) => h("span", {}, `${name} `, h("b", { id, class: tone(k.close[i] - k.open[i]) }, price(v)));
+  put(g.head, h("b", {}, stamp(k.dates[i])), val("Откр.", k.open[i]), val("Макс.", k.high[i]), val("Мин.", k.low[i]), val("Закр.", k.close[i], "tm-close"), Number.isFinite(move) ? h("span", { class: tone(move) }, pct(move, 2)) : null);
+  ind.values(items, i, priceDigits(k.close.at(-1)));
 }
 
 // ---------------------------------------------------------------- время
@@ -490,7 +485,7 @@ function submit(side) {
   const { s, ctx } = g, o = { ...ticket(), side };
   const ok = attempt(() => {
     if (LESSONS[g.lesson]?.auto && !T.touched(s)) {
-      const p = T.priceNow(s, ctx), gap = 2 * g.ind.atr[s.i];
+      const p = T.priceNow(s, ctx), gap = 2 * T.atr(ctx.data)[s.i];
       Object.assign(o, { type: "market", stop: p - side * gap, take: p + side * 2 * gap, trail: null });
       o.qty = Math.max(ctx.lot, T.qtyForRisk(s, ctx, side, p, o.stop, 0.01).qty);
     }
@@ -748,6 +743,7 @@ export async function onShow({ query }) {
   try {
     requireEngine();
     T ??= await import("../lib/terminal.js");
+    ind ??= createIndicators({ T, onChange: paint });
     if (my !== seq) return;
     const saved = readSaved();
     const asked = ["s", "tf", "sc", "d"].some((k) => query.has(k));
