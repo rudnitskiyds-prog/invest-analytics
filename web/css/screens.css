@@ -28,8 +28,12 @@
 .fund-news summary { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; cursor: pointer; list-style: none; }
 .fund-news summary::-webkit-details-marker { display: none; }
 .fund-news summary > :first-child, .fund-news-icon { flex: none; border-radius: 50%; }
-.fund-news-body { padding: 0 0 8px 38px; font-size: 13px; white-space: pre-line; }
-.fund-news-body p { margin: 0 0 6px; }
+.fund-news-body { padding: 0 0 8px 38px; font-size: 13px; line-height: 1.55; }
+.fund-news-body p { margin: 0 0 3px; }
+.fund-news-body .fn-gap { margin-top: 10px; }
+.fund-news-body .fn-head { font-weight: 600; }
+.fund-news-body .fn-li { position: relative; padding-left: 16px; }
+.fund-news-body .fn-li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; border-radius: 2px; background: var(--brand); }
 @media (max-width: 800px) {
   .scr-top { grid-template-columns: minmax(0, 1fr); }
   .fund-news, .fund-news:has(details[open]) { height: auto; min-height: 0; max-height: 320px; }

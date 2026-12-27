@@ -18,11 +18,28 @@ function badge(key = "") {
   return h("img", { class: "fund-news-icon", src: `img/news-src/${file}`, alt: "", width: 28, height: 28 });
 }
 
+// Эмодзи-маркер канала (сборщик отделяет его \u2002) не показываем: вместо него метка в стиле сайта.
+const MARK = /^\S{1,3}\u2002/;
+
+/** Строки текста → абзацы; короткая помеченная строка перед пустой — подзаголовок, остальные помеченные — пункты. */
+function paragraphs(text) {
+  const lines = text.split("\n");
+  let gap = false;
+  return lines.map((line, i) => {
+    if (!line) { gap = true; return null; }
+    const body = line.replace(MARK, "");
+    const head = body !== line && body.length <= 90 && !/[.;:,]$/.test(body) && lines[i + 1] === "";
+    const cls = [head ? "fn-head" : body !== line ? "fn-li" : "", gap ? "fn-gap" : ""].filter(Boolean).join(" ");
+    gap = false;
+    return h("p", { class: cls || null }, body);
+  });
+}
+
 const row = (x) => h("li", {}, h("details", {},
   h("summary", {}, badge(x.logo), h("span", {}, x.title)),
   h("div", { class: "fund-news-body" },
-    x.text ? h("p", {}, x.text) : null,
-    h("p", { class: "muted" }, `${MSK.format(new Date(x.time))} · `,
+    x.text ? paragraphs(x.text) : null,
+    h("p", { class: "muted fn-gap" }, `${MSK.format(new Date(x.time))} · `,
       x.url ? h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, "Investfunds в Telegram") : "Investfunds"))));
 
 /** Блок сразу, список — когда придёт файл; нет файла или новостей — блок скрыт. */

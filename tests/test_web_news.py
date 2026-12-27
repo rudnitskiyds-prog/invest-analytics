@@ -389,7 +389,7 @@ def test_home_plate_shows_outline_on_focus_within(demo):
 
 def test_funds_screener_news(demo):
     def fund(i, title, logo, hours):
-        return news_item(i, title, hours, logo=logo, text="Полный текст новости")
+        return news_item(i, title, hours, logo=logo, text="Полный текст новости\n\n✅\u2002Фонд А\n\n🟦\u2002TER = 2%.")
     demo.fund_news = [fund("a", XSS, "cbr", 1), fund("b", "УК «Первая» открыла фонд", "uk:Первая", 2),
                       fund("c", "Мосбиржа", "moex", 3), fund("d", "Чужой ключ", "../../x", 4)]
     demo.goto("?demo=1", "#/screener/funds")
@@ -401,7 +401,10 @@ def test_funds_screener_news(demo):
     assert page.locator(".fund-news summary .asset-badge").count() == 2
     assert not page.locator(".fund-news-body").first.is_visible(), "в ленте только заголовок"
     page.locator(".fund-news summary").nth(1).click()
-    assert page.locator(".fund-news-body").nth(1).is_visible()
+    body = page.locator(".fund-news-body").nth(1)
+    assert body.is_visible()
+    assert body.locator(".fn-head").inner_text() == "Фонд А" and body.locator(".fn-li").inner_text() == "TER = 2%."
+    assert not any(e in body.inner_text() for e in "✅🟦"), "эмодзи-маркеры заменены своими"
     assert page.evaluate("() => window.__xss") is None
     page.locator(".scr-tab", has_text="Акции").click()
     page.wait_for_selector(".scr-tab[aria-current=page]:has-text('Акции')", timeout=TIMEOUT)
