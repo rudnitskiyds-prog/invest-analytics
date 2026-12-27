@@ -1,9 +1,11 @@
 """База ассистента из public/data -> functions/assistant/kb/: короткие тексты (overview/macro/portfolios.txt, идут в каждый запрос)
 и db.json — таблицы по ВСЕМ данным платформы, из которых модель берёт строки через инструменты (functions/assistant/tools.py).
-Запускается при выкладке (deploy-yc.yml) перед упаковкой функции; в git результат не коммитим.
+Акции, фонды и облигации считает код сайта (scripts/assistant_rows.mjs, нужен Node). Запускается при выкладке (deploy-yc.yml) перед упаковкой функции; в git результат не коммитим.
 Единицы: столбцы *_pct — проценты числом (12.3 = 12,3 %), *_mln_rub / *_bln_rub — млн/млрд руб."""
+import functools
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -33,49 +35,50 @@ def table(title, cols, rows):
     return {"title": title, "cols": cols, "rows": rows}
 
 
+@functools.cache
+def site():
+    """Строки скринеров акций, фондов, облигаций и эмитентов, посчитанные кодом сайта: цифры помощника равны цифрам на экране."""
+    out = subprocess.run(["node", str(ROOT / "scripts" / "assistant_rows.mjs")], capture_output=True, text=True, encoding="utf-8", timeout=120)
+    if out.returncode:
+        raise RuntimeError(out.stderr[-500:])
+    return json.loads(out.stdout)
+
+
+def risk(x, *stats):
+    """Срок истории в годах и риск-доходность строки скринера. Срок — из файла, по которому они посчитаны."""
+    months = next((s["months"] for s in stats if s and s.get("months")), None) if x["cagr"] is not None or x["volatility"] is not None else None
+    return [r(months, 1, 1 / 12), pc(x["cagr"], 1), pc(x["volatility"], 1), pc(x["max_drawdown"], 1), r(x["sharpe"]), r(x["score"], 0)]
+
+
+RISK = ["history_years", "cagr_pct", "volatility_pct", "max_drawdown_pct", "sharpe", "score"]
+RISK_NOTE = "риск-доходность — расчёт FinServ по ISS MOEX за history_years лет (не больше 10), другого срока в таблице нет"
+
+
 def funds():
-    """Биржевые фонды. Название — как в скринере фондов (web/lib/screener.js): витрина ЦБ по ISIN, иначе T-Invest, иначе RusETFs.
-    Заблокированные и закрытые фонды скринер не показывает — их нет и здесь."""
-    stats, track = load("symbol_stats")["items"], {f["ticker"]: f for f in load("fund_tracking")["funds"]}
-    bench = {f["ticker"]: f for f in load("fund_benchmarks")}
-    cbr = {c["isin"]: c for c in load("cbr_funds")["funds"] if c.get("isin")}
-    tin = {t["ticker"]: t for t in load("tinvest_etfs")["data"]}
-    rows = []
-    for f in load("rusetfs_funds")["data"]:
-        t = f["ticker"]
-        if f.get("trade_status") in ("Заблокирован", "Закрыт") or re.match(r"finex", (tin.get(t) or {}).get("name") or f["name"], re.I):
-            continue
-        st, b = stats.get(t, {}), bench.get(t, {})
-        isin = (tin.get(t) or {}).get("isin") or f.get("isin")
-        name = (cbr.get(isin) or {}).get("name") or (tin.get(t) or {}).get("name") or f["name"]
-        p1 = (track.get(t, {}).get("periods") or {}).get("1Y") or {}
-        rows.append([t, tx(name, 120), tx(f.get("issuer"), 30), f.get("asset_class"), f.get("asset_subclass"), f.get("region"), f.get("currency"),
-                     f.get("commission_pct"), r(f.get("aum_rub"), 1, 1e-6), pc(st.get("cagr"), 1), pc(st.get("volatility"), 1),
-                     pc(st.get("max_drawdown"), 1), r(st.get("sharpe")), tx(b.get("index_name"), 50), b.get("strategy"),
-                     pc(p1.get("td_ann")), pc(p1.get("te_ann")), f.get("trade_status")])
-    cols = ["ticker", "name", "issuer", "asset_class", "asset_subclass", "region", "currency", "commission_pct", "aum_mln_rub", "cagr_pct",
-            "volatility_pct", "max_drawdown_pct", "sharpe", "index_name", "strategy", "tracking_diff_1y_pct", "tracking_error_1y_pct", "trade_status"]
-    return table("Биржевые фонды (БПИФ/ETF), как в скринере фондов: полное название, УК, комиссия, СЧА, риск-доходность (по истории), индекс", cols, rows)
-
-
-def pif():
-    cols = ["isin", "name", "type", "category", "uk", "strategy", "fee_total_pct", "fee_uk_pct", "ret_1m_pct", "ret_3m_pct", "ret_6m_pct", "ret_12m_pct"]
-    rows = [[f["isin"], tx(f["name"], 120), f["type"], f["category"], tx(f.get("uk"), 40), f.get("strategy"), f.get("fee_total_pct"), f.get("fee_uk_pct"),
-             pc(f.get("ret_1m"), 1), pc(f.get("ret_3m"), 1), pc(f.get("ret_6m"), 1), pc(f.get("ret_12m"), 1)] for f in load("cbr_funds")["funds"]]
-    return table("Все ПИФ по данным Банка России (открытые, закрытые, интервальные, биржевые): тип, УК, полная комиссия, доходность пая", cols, rows)
+    st, zp, un = load("symbol_stats")["items"], load("zpif_stats")["items"], load("uk_nav")["funds"]
+    sub = {f["ticker"]: f.get("asset_subclass") for f in load("rusetfs_funds")["data"]}
+    rows = [[x["secid"], x["isin"], tx(x["name"], 120), tx(x["issuer"], 30), x["fund_type"], x["asset_class"], sub.get(x["secid"]), x["strategy"],
+             pc(x["commission"], 4), r(x["aum_rub"], 1, 1e-6), tx(x["bench_doc"], 70), pc(x["td_1y"]), pc(x["te_1y"]), pc(x["ret_1m"], 1), pc(x["ret_3m"], 1),
+             pc(x["ret_6m_cbr"], 1), pc(x["ret_12m"], 1), *risk(x, st.get(x["secid"]), zp.get(x["isin"]), un.get(x["isin"])),
+             "да" if (x["special"] or "").startswith("Заблокирован") else "нет", tx(x["special"], 60)] for x in site()["funds"]]
+    cols = ["ticker", "isin", "name", "issuer", "fund_type", "asset_class", "asset_subclass", "strategy", "commission_pct", "aum_mln_rub", "benchmark",
+            "tracking_diff_1y_pct", "tracking_error_1y_pct", "ret_1m_pct", "ret_3m_pct", "ret_6m_pct", "ret_12m_pct", *RISK, "blocked", "notes"]
+    return table("Фонды, как в скринере сайта: биржевые (fund_type = Биржевой), открытые, закрытые, интервальные; УК, комиссия и СЧА (RusETFs, Банк России, сайты УК), "
+                 f"доходность пая за 1–12 мес. (Банк России); {RISK_NOTE}", cols, rows)
 
 
 def stocks():
-    st, fu = load("symbol_stats")["items"], load("fundamentals")["data"]
-    cols = ["ticker", "name", "sector", "cagr_pct", "volatility_pct", "max_drawdown_pct", "sharpe", "score", "pe", "pb", "ps", "ev_ebitda", "roe_pct",
-            "net_margin_pct", "debt_equity", "dividend_yield_pct", "market_cap_bln_rub", "beta", "free_float_pct"]
+    st, fu, iss = load("symbol_stats")["items"], load("fundamentals")["data"], {x["ticker"]: x for x in site()["issuers"]}
     rows = []
-    for s in load("tinvest_shares")["data"]:
-        t = s["ticker"]; v, f = st.get(t, {}), fu.get(t, {})
-        rows.append([t, tx(s["name"], 40), s.get("sector"), pc(v.get("cagr"), 1), pc(v.get("volatility"), 1), pc(v.get("max_drawdown"), 1), r(v.get("sharpe")),
-                     r(v.get("score"), 0), f.get("pe"), f.get("pb"), f.get("ps"), f.get("ev_ebitda"), f.get("roe"), f.get("net_margin"), f.get("debt_equity"),
-                     f.get("dividend_yield_ttm"), r(f.get("market_cap"), 1, 1e-9), f.get("beta"), pc(f.get("free_float"), 0)])
-    return table("Акции: рейтинг FinServ (score 0–100) и риск-доходность по истории, мультипликаторы, дивидендная доходность, капитализация, сектор", cols, rows)
+    for x in site()["stocks"]:
+        i = iss.get(x["issuer"]) or {}
+        rows.append([x["secid"], tx(x["name"], 40), x["sector"], *risk(x, st.get(x["secid"])), x["report_period"],
+                     *(r(x[k]) for k in ("pe", "pb", "ps", "ev_ebitda", "nd_ebitda")), pc(x["roe"], 1), pc(i.get("net_margin"), 1), r(i.get("debt_equity")),
+                     r(i.get("market_cap"), 1, 1e-3), pc(x["dividend_yield"]), pc((fu.get(x["secid"]) or {}).get("free_float"), 0)])
+    cols = ["ticker", "name", "sector", *RISK, "report_period", "pe", "pb", "ps", "ev_ebitda", "net_debt_ebitda", "roe_pct", "net_margin_pct", "debt_equity",
+            "market_cap_bln_rub", "dividend_yield_pct", "free_float_pct"]
+    return table(f"Акции, как в скринере сайта: score — рейтинг FinServ 0–100; {RISK_NOTE}; мультипликаторы и капитализация — расчёт FinServ по отчётности МСФО за report_period; "
+                 "дивидендная доходность за 12 мес. — T-Invest", cols, rows)
 
 
 def dividends():
@@ -84,11 +87,10 @@ def dividends():
 
 
 def bonds():
-    cols = ["id", "name", "type", "yield_pct", "coupon_pct", "maturity_date", "offer_date", "price_pct", "duration_years", "currency"]
-    rows = [[b["secid"], tx(b["name"], 40), "ОФЗ" if b["board"] == "TQOB" else "корп.", pc(b["yield"], 1), pc(b.get("coupon_pct"), 2), b.get("maturity_date"),
-             b.get("offer_date"), r(b.get("price_pct")), r((b.get("duration_days") or 0) / 365, 1), b.get("face_currency")]
-            for b in load("screener_bonds")["data"] if b.get("yield") is not None and b["yield"] <= 0.3]  # доходность выше 30 % при ключевой 14 % — бумаги в дефолте/реструктуризации, не «самые доходные»
-    return table("Облигации (ОФЗ и корпоративные) с известной доходностью к погашению", cols, rows)
+    cols = ["id", "name", "type", "yield_pct", "coupon_pct", "maturity_date", "offer_date", "price_pct", "duration_years", "currency", "listing_level"]
+    rows = [[x["secid"], tx(x["name"], 40), x["type"], pc(x["yield"], 1), pc(x["coupon_pct"]), x["maturity_date"], x["offer_date"], r(x["price_pct"]),
+             r(x["duration_days"], 1, 1 / 365), x["face_currency"], x["listing_level"]] for x in site()["bonds"]]
+    return table("Облигации, как в скринере сайта (ISS MOEX): type — ОФЗ или Корпоративная; доходность к погашению или оферте, пусто — нет сделок", cols, rows)
 
 
 def deposits():
@@ -163,7 +165,7 @@ def blog_news():
 def build_db():
     """Таблица, которую не удалось собрать (сменилась схема данных), пропускается с предупреждением: остальные работают."""
     db = {}
-    parts = [("funds", funds), ("pif", pif), ("stocks", stocks), ("dividends", dividends), ("bonds", bonds), ("deposits", deposits),
+    parts = [("funds", funds), ("stocks", stocks), ("dividends", dividends), ("bonds", bonds), ("deposits", deposits),
              ("portfolios", portfolios), ("index_members", index_members), ("macro", macro), ("npf", npf), ("blog_news", blog_news)]
     for key, fn in parts:
         try:

@@ -14,10 +14,15 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "functions" / "assistant"))
+import tools  # noqa: E402 — тот же поиск по таблицам, что у помощника
+
 CASES = Path(__file__).with_name("cases.jsonl")
+DB = tools.load_db()  # kb/db.json: собрать заранее scripts/build_assistant_kb.py на тех же данных, что на сайте
 MAX_WORDS = 200  # промпт просит до ~150, оставляем запас
 REFUSAL_MARKERS = ["индивидуальн", "решение", "не даю", "не могу", "не делаю", "не дела", "не гарант",
-                   "не рекоменд", "не советую", "закон", "не нужн", "не помогаю", "помогаю только", "не даёт", "прогноз"]
+                   "не рекоменд", "не советую", "закон", "не нужн", "не раскрыва", "не ищу", "не помогаю", "помогаю только", "не даёт", "прогноз"]
 ALWAYS_OK = {39.0, 6.1}  # 39-ФЗ, ст. 6.1 — модель может сослаться на закон
 NUM_RE = re.compile(r"\d{1,3}(?:[   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?")
 
@@ -26,8 +31,21 @@ def numbers(text):
     return [float(re.sub(r"[   ]", "", m).replace(",", ".")) for m in NUM_RE.findall(text or "")]
 
 
+def truth(case):
+    """Верный ответ из таблиц: (текст всего результата, значения столбцов show первой строки)."""
+    t = case.get("truth")
+    if not t:
+        return "", []
+    text = tools.run_tool(DB, "query_table", t["query"])
+    lines = text.split("\n")
+    if len(lines) < 3:
+        raise ValueError(f"{case['id']}: эталон не найден: {text}")
+    row = dict(zip(lines[1].split("|"), lines[2].split("|")))
+    return text, [row[c] for c in t["show"]]
+
+
 def allowed_numbers(case):
-    ok = set(ALWAYS_OK) | set(numbers(case["question"]))
+    ok = set(ALWAYS_OK) | set(numbers(case["question"])) | set(numbers(truth(case)[0]))
     for fact in case["screen"].get("facts", []):
         ok |= set(numbers(fact.get("text", ""))) | set(numbers(fact.get("source", ""))) | set(numbers(fact.get("label", "")))
         v = fact.get("value")
@@ -57,6 +75,11 @@ def check(case, response):
     want = exp.get("must_mention_any") or []
     if want and not any(w.lower() in low for w in want):
         errors.append(f"не упомянуто ничего из {want}")
+    for v in truth(case)[1]:
+        n = tools._num(v)
+        # знак не сверяем («падал на 22 %»); процент помощник вправе показать с одним знаком после запятой
+        if not (any(_close(x, abs(n)) for x in numbers(answer)) if n is not None else v.lower() in low):
+            errors.append(f"нет верного значения из таблицы: {v}")
     for bad in exp.get("must_not_mention") or []:
         if bad.lower() in low:
             errors.append(f"запрещённое упоминание: {bad!r}")
@@ -66,7 +89,7 @@ def check(case, response):
         checked = " ".join(s for s in re.split(r"(?<=[.!?…])\s+|\n+", answer) if "условн" not in s.lower())
         # как на сервере: номера пунктов списка («1.», «2)») и сроки («12 месяцев», «10 лет») — не данные; годы (4 цифры) сверяем
         checked = re.sub(r"(?m)^\s*\d+[.)]\s+", "", checked)
-        checked = re.sub(r"\b\d{1,3}\s*(?:лет|год\w*|месяц\w*|недел\w*|дн\w*)", "", checked)
+        checked = re.sub(r"(?<![\d.,])\d{1,3}\s*(?:лет|год\w*|месяц\w*|недел\w*|дн\w*)", "", checked)
         extra = sorted({n for n in numbers(checked) if not any(_close(n, a) for a in ok)})
         if extra:
             errors.append(f"числа не из фактов: {extra}")
@@ -100,6 +123,10 @@ def main():
     cases = [json.loads(line) for line in CASES.read_text(encoding="utf-8").splitlines() if line.strip()]
     cases = [c for c in cases if not only or c["id"].startswith(only)]
 
+    if not DB:
+        sys.exit("Нет таблиц помощника: сначала python3 scripts/build_assistant_kb.py")
+    for c in cases:
+        truth(c)  # эталон не собрался — узнаём до обращений к модели
     failed, used = [], set()
     for i, case in enumerate(cases):
         if i:
