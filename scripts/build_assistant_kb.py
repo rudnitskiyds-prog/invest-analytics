@@ -3,10 +3,12 @@
 Акции, фонды и облигации считает код сайта (scripts/assistant_rows.mjs, нужен Node). Запускается при выкладке (deploy-yc.yml) перед упаковкой функции; в git результат не коммитим.
 Единицы: столбцы *_pct — проценты числом (12.3 = 12,3 %), *_mln_rub / *_bln_rub — млн/млрд руб."""
 import functools
+import html
 import json
 import re
 import subprocess
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,6 +96,79 @@ def bonds():
     return table("Облигации, как в скринере сайта (ISS MOEX): type — ОФЗ или Корпоративная; доходность к погашению или оферте, пусто — нет сделок", cols, rows)
 
 
+def issuers():
+    """Годовая отчётность и LTM по всем периодам, как в скринере «Эмитенты»."""
+    bln = ("revenue", "ebitda", "net_income_parent_continuing", "net_debt", "fcf", "market_cap")
+    share = ("roe", "net_margin", "ebitda_margin", "fcf_yield", "payout")
+    rows = [[x["ticker"], tx(x["name"], 60), x["period"], *(r(x[k], 1, 1e-3) for k in bln), *(r(x[k]) for k in ("pe", "pb", "ps", "ev_ebitda", "nd_ebitda", "debt_equity")),
+             *(pc(x[k], 1) for k in share)] for x in site()["issuer_periods"]]
+    cols = ["ticker", "name", "period", "revenue_bln_rub", "ebitda_bln_rub", "net_income_bln_rub", "net_debt_bln_rub", "fcf_bln_rub", "market_cap_bln_rub",
+            "pe", "pb", "ps", "ev_ebitda", "net_debt_ebitda", "debt_equity", "roe_pct", "net_margin_pct", "ebitda_margin_pct", "fcf_yield_pct", "payout_pct"]
+    return table("Отчётность эмитентов по МСФО за прошлые годы: period — год (2024) или 12 месяцев до конца квартала (2026-H1-LTM); выручка, прибыль, долг, "
+                 "мультипликаторы по цене на конец периода; у банков нет выручки, EBITDA и долга", cols, rows)
+
+
+def fund_structure():
+    names, rows = {f["isin"]: f["name"] for f in load("cbr_funds")["funds"]}, []
+    for isin, f in load("fund_structure")["funds"].items():
+        for key, kind in (("by_class", "класс"), ("by_sector", "отрасль"), ("by_country", "страна"), ("by_currency", "валюта"), ("top", "бумага")):
+            rows += [[isin, tx(names.get(isin), 120), f.get("as_of"), kind, tx(x.get("name"), 60), r(x.get("pct"))] for x in f.get(key) or []]
+    return table("Состав фондов по данным УК: kind — класс, отрасль, страна, валюта или бумага (крупнейшие позиции), доля в фонде, %",
+                 ["isin", "name", "as_of", "kind", "item", "share_pct"], rows)
+
+
+def key_rate():
+    """Периоды действия ставки: одна строка на каждое значение."""
+    rows = []
+    for d, v in load("key_rate")["data"]:
+        if rows and rows[-1][2] == pc(v):
+            rows[-1][1] = d
+        else:
+            rows.append([d, d, pc(v)])
+    for a, b in zip(rows, rows[1:]):
+        a[1] = str(date.fromisoformat(b[0]) - timedelta(days=1))  # до дня перед изменением: выходные и праздники не выпадают
+    return table("История ключевой ставки Банка России: ставка действовала с date_from до date_to", ["date_from", "date_to", "rate_pct"], rows[::-1])
+
+
+def indices():
+    rows, years = [], []
+    for x in load("indices")["items"]:
+        rows.append([x["key"], tx(x["name"], 60), x.get("class"), *(pc(x.get(k), 1) for k in ("ret_ytd", "ret_1y", "cagr_5y", "cagr_10y", "volatility_1y", "max_drawdown")), x.get("since")])
+        last = {}
+        for d, v in x["series"]:
+            last[int(d[:4])] = v
+        ys = sorted(last)[:-1]  # текущий год не закончен: он в ret_ytd_pct
+        years += [[x["key"], tx(x["name"], 60), y, pc(last[y] / last[y - 1] - 1, 1)] for y in ys if y - 1 in last]
+    return {"indices": table("Индексы: доходность с начала года, за год, среднегодовая за 5 и 10 лет, волатильность за год, просадка за последние 10 лет по месяцам; since — начало истории индекса",
+                             ["index", "name", "class", "ret_ytd_pct", "ret_1y_pct", "cagr_5y_pct", "cagr_10y_pct", "volatility_1y_pct", "max_drawdown_10y_pct", "since"], rows),
+            "index_years": table("Индексы: доходность за каждый календарный год, %", ["index", "name", "year", "return_pct"], years)}
+
+
+def npf_holdings():
+    names = {s["isin"]: s["name"] for s in load("tinvest_shares")["data"] if s.get("isin")}
+    short = lambda s: re.sub(r"(?i)публичное акционерное общество", "ПАО", re.sub(r"(?i)общество с ограниченной ответственностью", "ООО", s or ""))
+    rows = [[tx(x["fund"], 50), x["kind"], x["date"], x["cls"], tx(names.get(x["isin"]) or short(x["issuer"]) or x["name"], 60), tx(x["name"], 40), x["isin"],
+             r(x["value"], 1, 1e-6), pc(x["share"])] for x in site()["npf_holdings"]]
+    return table("Бумаги в портфелях НПФ на последнюю дату раскрытия: asset_class — Акции, ОФЗ и госбумаги, Корп. облигации и др.; доля в портфеле резервов или накоплений, %",
+                 ["fund", "kind", "date", "asset_class", "name", "security", "isin", "value_mln_rub", "share_pct"], rows)
+
+
+def docs():
+    """Страница «Методика» (web/index.html, без формул) и словарь терминов сайта (web/js/glossary.js)."""
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    page = re.sub(r'<math display="block">.*?</math>', "", page[page.index('id="panel-method"'):page.index('id="method-dynamic"')], flags=re.S)
+    rows, topic = [], "Обозначения"
+    for tag, inner in re.findall(r"<(h3|p|li)\b[^>]*>(.*?)</\1>", page, flags=re.S):
+        text = tx(html.unescape(re.sub(r"<[^>]+>", "", inner)), 900)
+        if tag == "h3":
+            topic = text
+        elif text:
+            rows.append([topic, text])
+    terms = re.findall(r'^  \w+: \{ term: "(.*?)", short: "(.*?)" \}', (ROOT / "web" / "js" / "glossary.js").read_text(encoding="utf-8"), flags=re.M)
+    return table("Методика платформы (как считаются показатели, безрисковая ставка, отчётность, вклады, допущения бэктеста) и словарь терминов; ищи через contains",
+                 ["topic", "text"], rows + [list(t) for t in terms])
+
+
 def deposits():
     d = load("deposits")
     f = {k: i for i, k in enumerate(d["fields"])}
@@ -160,7 +235,9 @@ def macro():
 def blog_news():
     posts = [[tx(p["title"], 120), p.get("topic_label"), p.get("date_label"), tx(p.get("description"), 220)] for p in load("blog")["posts"]]
     news = [[n.get("time"), tx(n["title"], 140), tx(n.get("text"), 300)] for n in load("news")["items"]]
-    return {"blog": table("Статьи блога платформы", ["title", "topic", "date", "description"], posts),
+    fund_news = [[n.get("time"), tx(n["title"], 140), tx(n.get("text"), 400)] for n in load("fund_news")["items"]]
+    return {"fund_news": table("Новости паевых фондов и УК (канал Investfunds), новые сверху", ["time", "title", "text"], fund_news),
+            "blog": table("Статьи блога платформы в порядке блога: первая строка — последняя статья", ["title", "topic", "date", "description"], posts),
             "news": table("Новости рынка на платформе", ["time", "title", "text"], news)}
 
 
@@ -168,7 +245,8 @@ def build_db():
     """Таблица, которую не удалось собрать (сменилась схема данных), пропускается с предупреждением: остальные работают."""
     db = {}
     parts = [("funds", funds), ("stocks", stocks), ("dividends", dividends), ("bonds", bonds), ("deposits", deposits),
-             ("portfolios", portfolios), ("index_members", index_members), ("macro", macro), ("npf", npf), ("blog_news", blog_news)]
+             ("portfolios", portfolios), ("index_members", index_members), ("macro", macro), ("issuers", issuers), ("fund_structure", fund_structure), ("key_rate", key_rate), ("indices", indices),
+             ("npf_holdings", npf_holdings), ("docs", docs), ("npf", npf), ("blog_news", blog_news)]
     for key, fn in parts:
         try:
             res = fn()

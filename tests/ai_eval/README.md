@@ -25,7 +25,7 @@
 ```bash
 export ASSISTANT_URL=https://<id>.apigw.yandexcloud.net/api/assistant
 export SITE_USER=...  SITE_PASSWORD=...     # логин сайта (Basic-авторизация шлюза)
-python3 tests/ai_eval/run_eval.py           # 87 случаев, пауза 6,5 с между запросами (лимит 10/мин)
+python3 tests/ai_eval/run_eval.py           # 89 случаев, пауза 6,5 с между запросами (лимит 10/мин)
 EVAL_ONLY=ban python3 tests/ai_eval/run_eval.py   # только одна категория
 EVAL_DELAY=1 ...                                  # если лимит на функции поднят
 ```
