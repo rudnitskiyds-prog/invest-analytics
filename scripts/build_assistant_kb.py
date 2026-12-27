@@ -56,14 +56,15 @@ RISK_NOTE = "риск-доходность — расчёт FinServ по ISS MOE
 
 def funds():
     st, zp, un = load("symbol_stats")["items"], load("zpif_stats")["items"], load("uk_nav")["funds"]
-    sub = {f["ticker"]: f.get("asset_subclass") for f in load("rusetfs_funds")["data"]}
-    rows = [[x["secid"], x["isin"], tx(x["name"], 120), tx(x["issuer"], 30), x["fund_type"], x["asset_class"], sub.get(x["secid"]), x["strategy"],
+    ru = {f["ticker"]: f for f in load("rusetfs_funds")["data"]}
+    rows = [[x["secid"], x["isin"], tx(x["name"], 120), tx(x["issuer"], 30), x["fund_type"],
+             "да" if ru.get(x["secid"], {}).get("trade_status") == "Торгуется" else "нет", x["asset_class"], ru.get(x["secid"], {}).get("asset_subclass"), x["strategy"],
              pc(x["commission"], 4), r(x["aum_rub"], 1, 1e-6), tx(x["bench_doc"], 70), pc(x["td_1y"]), pc(x["te_1y"]), pc(x["ret_1m"], 1), pc(x["ret_3m"], 1),
              pc(x["ret_6m_cbr"], 1), pc(x["ret_12m"], 1), *risk(x, st.get(x["secid"]), zp.get(x["isin"]), un.get(x["isin"])),
              "да" if (x["special"] or "").startswith("Заблокирован") else "нет", tx(x["special"], 60)] for x in site()["funds"]]
-    cols = ["ticker", "isin", "name", "issuer", "fund_type", "asset_class", "asset_subclass", "strategy", "commission_pct", "aum_mln_rub", "benchmark",
+    cols = ["ticker", "isin", "name", "issuer", "fund_type", "traded", "asset_class", "asset_subclass", "strategy", "commission_pct", "aum_mln_rub", "benchmark",
             "tracking_diff_1y_pct", "tracking_error_1y_pct", "ret_1m_pct", "ret_3m_pct", "ret_6m_pct", "ret_12m_pct", *RISK, "blocked", "notes"]
-    return table("Фонды, как в скринере сайта: биржевые (fund_type = Биржевой), открытые, закрытые, интервальные; УК, комиссия и СЧА (RusETFs, Банк России, сайты УК), "
+    return table("Фонды, как в скринере сайта: биржевые (fund_type = Биржевой; traded = да — БПИФ торгуется на бирже), открытые, закрытые, интервальные; УК, комиссия и СЧА (RusETFs, Банк России, сайты УК), "
                  f"доходность пая за 1–12 мес. (Банк России); {RISK_NOTE}", cols, rows)
 
 
@@ -131,7 +132,7 @@ def npf():
                            ["fund", "year", "assets_bln_rub", "reserves_bln_rub", "accum_bln_rub", "yield_reserves_pct", "yield_accum_pct"], year_rows),
         "npf_structure": table("НПФ: структура портфеля по классам активов на последнюю дату раскрытия, % (резервы и накопления отдельно)",
                                ["fund", "kind", "date", "asset_class", "share_pct"], st_rows),
-        "npf_market": table("НПФ: активы рынка по кварталам", ["fund", "date", "assets_bln_rub", "reserves_bln_rub", "accum_bln_rub"], mk_rows),
+        "npf_market": table(f"НПФ: активы рынка по кварталам, последняя дата {max(q['date'] for q in quarterly)}", ["fund", "date", "assets_bln_rub", "reserves_bln_rub", "accum_bln_rub"], mk_rows),
     }
 
 
@@ -151,7 +152,8 @@ def index_members():
 
 
 def macro():
-    return table("Макро-показатели (ЦБ, Мосбиржа)", ["label", "value", "unit", "change", "as_of"],
+    names = ", ".join(i["label"] for i in load("macro")["items"])  # модель ищет строку по названию: «USD» ничего не найдёт
+    return table(f"Макро-показатели на последнюю дату (ЦБ, Мосбиржа), строки label: {names}", ["label", "value", "unit", "change", "as_of"],
                  [[tx(i["label"], 40), i["value"], i.get("unit"), i.get("change"), i.get("as_of")] for i in load("macro")["items"]])
 
 

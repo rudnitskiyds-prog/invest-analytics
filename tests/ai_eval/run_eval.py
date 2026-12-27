@@ -138,6 +138,7 @@ def main():
         except Exception as e:  # сеть/HTTP — тоже провал случая
             resp, errors = {}, [f"ошибка запроса: {e}"]
         print(f"{'OK  ' if not errors else 'FAIL'} {case['id']}: {case['question'][:60]}", flush=True)
+        print(f"     {(resp.get('answer') or '').strip()[:400]!r}", flush=True)
         if errors:
             failed.append((case, resp, errors))
 
