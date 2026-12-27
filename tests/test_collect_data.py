@@ -2,6 +2,7 @@
 import json
 
 import pandas as pd
+import pytest
 
 from scripts import collect_data as cd
 
@@ -42,3 +43,17 @@ def test_too_short_answer_is_rejected(tmp_path, monkeypatch):
     monkeypatch.setattr(cd, "SOURCES", {"x": {**cd.SOURCES["cbr_gold"], "load": lambda: short}})
     assert cd.main([]) == 1
     assert not (tmp_path / "x.json").exists()
+
+
+def test_deposit_rate_month_and_term(monkeypatch):
+    """Ставка по вкладам ЦБ: нужный срок, доля годовых, месяц — тот, за который ставка (в ответе — первое число следующего)."""
+    from core.data import cbr
+    body = {"headerData": [{"id": 6, "elname": "От 181 дня до 1 года"}, {"id": 9, "elname": "От 1 года до 3 лет"}],
+            "RawData": [{"element_id": 6, "obs_val": 7.17, "date": "2014-02-01T00:00:00"}, {"element_id": 9, "obs_val": 7.32, "date": "2014-02-01T00:00:00"},
+                        {"element_id": 6, "obs_val": None, "date": "2014-03-01T00:00:00"}, {"element_id": 6, "obs_val": 7.5, "date": "2014-04-01T00:00:00"}]}
+    monkeypatch.setattr(cbr, "_fetch", lambda *a, **k: json.dumps(body))
+    s = cbr.deposit_rate()
+    assert [d.date().isoformat() for d in s.index] == ["2014-01-01", "2014-03-01"] and s.round(6).tolist() == [0.0717, 0.075]
+    body["headerData"].pop(0)
+    with pytest.raises(ValueError, match="181"):
+        cbr.deposit_rate()

@@ -6,7 +6,7 @@ import { catalogList, engine, entries } from "./engine.js";
 import { fmtDate, fmtDateTime, fmtPct } from "./format.js";
 
 const SOURCE_RU = { iss: "ISS Мосбиржи", cbr: "Банк России", chain: "ISS Мосбиржи (склейка)", iss_tr: "ISS Мосбиржи" };
-const CBR_FILES = ["cbr_gold", "ruonia_index", "ruonia_rate", "key_rate", "risk_free"];
+const CBR_FILES = ["cbr_gold", "ruonia_index", "ruonia_rate", "key_rate", "risk_free", "deposit_rate"];
 
 let rendered = false;
 

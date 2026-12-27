@@ -6,6 +6,7 @@
 * ruonia_rates() / ruonia_index() — ставка RUONIA и накопленный индекс
   денежного рынка (аналог фонда ликвидности LQDT);
 * key_rate() — ключевая ставка (для переменной безрисковой ставки);
+* deposit_rate() — средневзвешенная ставка банков по рублёвым вкладам населения от 181 дня до 1 года, по месяцам с 2014 г.;
 * normalize_currency(code), CURRENCY_CODES — реэкспорт из core/data/currency.py;
 * currency_rate(code, start, end) — официальный курс ЦБ, руб. за 1 единицу валюты (ряд по датам);
 * currency_rate_on(code, date) — курс ЦБ на дату (последний установленный на эту дату или ранее);
@@ -20,6 +21,7 @@ CBRUnavailable; HTTP 4xx/5xx пробрасывается как HTTPError бе�
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import os
 import re
@@ -191,6 +193,22 @@ def key_rate(start: str = "2013-09-13", end: Optional[str] = None) -> pd.Series:
                 out[pd.Timestamp(d.text[:10])] = float(v.text) / 100
     s = pd.Series(out, dtype=float).sort_index()
     s.name = "KEY_RATE"
+    return s
+
+
+def deposit_rate(first_year: int = 2014) -> pd.Series:
+    """Ставка по рублёвым вкладам населения на срок от 181 дня до 1 года, доля годовых; индекс — первое число месяца,
+    за который ставка. Официальный JSON-сервис ЦБ (cbr.ru/dataservice), показатель публикуется с января 2014 г."""
+    today = dt.date.today()
+    body = json.loads(_fetch(f"{CBR_BASE}/dataservice/data", {"y1": first_year, "y2": today.year, "publicationId": 18, "datasetId": 37, "measureId": 2}))
+    term = next((x["id"] for x in body["headerData"] if x["elname"].strip() == "От 181 дня до 1 года"), None)
+    if term is None:
+        raise ValueError("ЦБ: в ответе нет ставки по вкладам от 181 дня до 1 года")
+    # date — первое число следующего месяца: «Январь 2014» приходит как 2014-02-01
+    out = {pd.Timestamp(x["date"][:10]) - pd.DateOffset(months=1): x["obs_val"] / 100
+           for x in body["RawData"] if x["element_id"] == term and x["obs_val"] is not None}
+    s = pd.Series(out, dtype=float).sort_index()
+    s.name = "DEPOSIT_RATE"
     return s
 
 

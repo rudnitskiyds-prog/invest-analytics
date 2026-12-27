@@ -380,6 +380,25 @@ def dedup_dividends(rows: list[dict]) -> list[dict]:
     return out
 
 
+# Ошибки T-Invest в выплатах (сверено 27.12.2026). check — выплата в исходном виде: если T-Invest исправит данные
+# (или строки уже исправлены прошлым прогоном), она не найдётся и поправка не применится.
+# GEMA — дробление 1:10 (moex.com/n67347), BELU — 8 акций вместо одной (moex.com/n71736): прежние выплаты даны на
+# старую акцию; BSPBP — в 2022 году было две выплаты по 0,11 ₽, записи на 23,6 ₽ не было (investfunds.ru).
+DIVIDEND_SPLIT_FIXES = {"GEMA": {"check": ("2023-12-25", 20.0), "before": "2024-02-08", "k": 1 / 10},
+                        "BELU": {"check": ("2024-05-13", 225.0), "before": "2024-08-22", "k": 1 / 8}}
+DIVIDEND_PHANTOMS = {("BSPBP", "2022-06-12", 23.6)}
+
+
+def fix_dividends(ticker: str, rows: list[dict]) -> list[dict]:
+    """Выплаты бумаги в нынешних акциях и без ложных записей; прочие бумаги — без изменений."""
+    rows = [r for r in rows if (ticker, r.get("record_date"), r.get("value")) not in DIVIDEND_PHANTOMS]
+    f = DIVIDEND_SPLIT_FIXES.get(ticker)
+    if not f or not any((r.get("record_date"), r.get("value")) == f["check"] for r in rows):
+        return rows
+    return [{**r, "value": round(r["value"] * f["k"], 6)}
+            if r.get("value") is not None and (r.get("record_date") or "9") < f["before"] else r for r in rows]
+
+
 # Числовые поля GetAssetFundamentalsResponse.StatisticResponse (instruments.proto), имена proto
 FUNDAMENTAL_NUMBERS = [
     "market_capitalization", "high_price_last_52_weeks", "low_price_last_52_weeks",

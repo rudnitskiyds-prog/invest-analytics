@@ -263,7 +263,7 @@ def test_demo_home_strategies_strip(demo):
 
 
 def test_demo_home_journey(demo):
-    """«От идеи до портфеля»: шесть плиток-обложек по порядку шагов; реальные разделы ведут в свои маршруты, Симулятор ведёт в заглушку, «Блог» — готовый раздел."""
+    """«От идеи до портфеля»: шесть плиток-обложек по порядку шагов; все ведут в готовые разделы."""
     demo.goto("?demo=1")
     page = demo.page
     page.wait_for_selector("#home-covers a.cv", timeout=TIMEOUT)
@@ -271,7 +271,7 @@ def test_demo_home_journey(demo):
         name: a.querySelector('.cv-t b').textContent, soon: !!a.querySelector('.badge-soon'), href: a.getAttribute('href')}))""")
     assert [x["name"] for x in tiles] == ["Блог", "Симулятор инвестиций", "Бэктест", "Скринеры", "Мой портфель", "Учёт расходов"], tiles
     assert [x["href"] for x in tiles] == ["#/blog", "#/simulator", "#/tools/backtest", "#/screener/stocks", "#/my", "#/budget"], tiles
-    assert [x["soon"] for x in tiles] == [False, True, False, False, False, False], tiles
+    assert [x["soon"] for x in tiles] == [False] * 6, tiles
     demo.check_clean()
 
 

@@ -142,13 +142,12 @@ export async function loadMarket(book, { base, fetchImpl, today, benchmarks } = 
     Promise.all(divIds.map((s) => S.loadDividends(s, { base, fetchImpl }).catch(() => []))),
     filesP, benchP,
   ]);
-  // сплиты: цены ISS уже в новых бумагах — количество в операциях и дивиденды на бумагу приводятся к ним же
+  // сплиты: цены ISS и дивиденды T-Invest уже в новых бумагах — к ним приводится только количество в операциях
   const splitArr = await D.mapLimit(divIds, D.ISS_PARALLEL, (s) => S.fetchSplits(s, { fetchImpl }));
   const splits = {};
   divIds.forEach((s, i) => {
     const sp = splitArr[i].splits.filter((x) => x.date <= today);
     if (sp.length) splits[s] = sp;
-    divs[i] = divs[i].map((d) => ({ ...d, value: d.value * S.splitFactors([d.recordDate], sp)[0] }));
   });
   // предупреждения о ценах — только по бумагам, которые сейчас в портфеле (с учётом дроблений)
   const held = new Set(L.positions(L.applySplits(book.tx.filter((t) => t.date <= today), splits)).positions.filter((p) => p.qty > 1e-9 && p.secid).map((p) => p.secid));

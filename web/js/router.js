@@ -32,7 +32,8 @@ export const ROUTES = [
   { re: /^\/news$/, page: "news", panel: "news", nav: "news", title: "Новости" },
   { re: /^\/learn$/, redirect: "/blog", page: "blog", panel: "blog", nav: "blog", title: "Блог" },
   { re: /^\/budget$/, page: "budget", panel: "budget", nav: "budget", title: "Учёт расходов" },
-  { re: /^\/simulator$/, page: "stub", panel: "stub", nav: null, title: "Симулятор инвестиций" },
+  { re: /^\/simulator$/, page: "terminal", panel: "terminal", nav: "simulator", title: "Симулятор инвестиций" },
+  { re: /^\/simulator\/portfolio$/, page: "simulator", panel: "simulator", nav: "simulator", title: "Портфель на истории" },
   { re: /^\/portfolio\/([^/]+)$/, page: "portfolios", panel: "portfolios", nav: "portfolios", title: "Портфель" },
 ];
 

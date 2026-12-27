@@ -18,6 +18,8 @@ import * as myportfolio from "./page-myportfolio.js";
 import * as rebalance from "./page-rebalance.js";
 import * as portfolios from "./page-portfolios.js";
 import * as screener from "./page-screener.js";
+import * as simulator from "./page-simulator.js";
+import * as terminal from "./page-terminal.js";
 import * as stub from "./page-stub.js";
 import * as symbol from "./page-symbol.js";
 import * as tools from "./page-tools.js";
@@ -30,7 +32,7 @@ import * as frontier from "./tab-frontier.js";
 import * as method from "./tab-method.js";
 import * as security from "./tab-security.js";
 
-const PAGES = { home, blog, budget, tools, compare, correlations, backtest, frontier, security, method, symbol, stub, screener, issuer, deposits, portfolios, indices, news, npf, myportfolio, rebalance };
+const PAGES = { home, blog, budget, tools, compare, correlations, backtest, frontier, security, method, symbol, stub, simulator, terminal, screener, issuer, deposits, portfolios, indices, news, npf, myportfolio, rebalance };
 const BENCH_KEYS = ["MCFTR", "IMOEX", "MEBCTR", "RGBITR", "RUONIA", "GOLD_CBR"];
 let ready = false;
 let active = null;     // текущий маршрут
@@ -196,8 +198,8 @@ async function start() {
   }
   setupGlobals();
 
-  const toBacktest = (weights) => {
-    backtest.setCustomPortfolio(weights);
+  const toBacktest = (weights, message) => {
+    backtest.setCustomPortfolio(weights, message);
     R.go("/tools/backtest");
     requestAnimationFrame(() => {
       window.scrollTo({ top: $("#bt-pf-table").getBoundingClientRect().top + window.scrollY - 80, behavior: "smooth" });

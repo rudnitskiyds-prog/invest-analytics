@@ -64,18 +64,25 @@ describe('applySplits', () => {
   const blk = (columns, data) => ({ columns, data });
   const routes = (splitsOk) => routeFetch((u) => {
     if (/splits/.test(u)) return splitsOk ? { splits: blk(['tradedate', 'secid', 'before', 'after'], [['2024-02-21', 'TRNFP', 1, 100], ['2999-01-01', 'TRNFP', 1, 10]]) } : undefined;
-    if (/dividends\.json/.test(u)) return { data: { TRNFP: [{ record_date: '2023-07-01', value: 16665, currency: 'RUB' }, { record_date: '2024-07-01', value: 170, currency: 'RUB' }] } };
+    if (/dividends\.json/.test(u)) return { data: { TRNFP: [{ record_date: '2023-07-01', value: 166.652, currency: 'RUB' }, { record_date: '2024-07-01', value: 170, currency: 'RUB' }] } };
     if (/\/iss\/securities\/TRNFP\.json/.test(u)) return { description: blk(['name', 'title', 'value'], [['SECID', '', 'TRNFP'], ['TYPE', '', 'preferred_share'], ['GROUP', '', 'stock_shares']]),
       boards: blk(['secid', 'boardid', 'market', 'engine', 'is_primary'], [['TRNFP', 'TQBR', 'shares', 'stock', 1]]) };
     return undefined;
   });
   const book = () => A.makeBook({ version: 2, nextId: 9, assets: [], valuations: [], portfolios: [{ id: 1, name: 'P' }], transactions: [T('2024-01-10', 2, 150000)] });
 
-  test('loadMarket: сплиты без будущих, дивиденд на бумагу — в новых бумагах', async () => {
+  test('loadMarket: сплиты без будущих; дивиденды T-Invest уже в новых бумагах и второй раз не делятся', async () => {
     const m = await A.loadMarket(book(), { base: './d1/', fetchImpl: routes(true), today: '2024-08-01', benchmarks: [] });
     assert.deepEqual(m.splits, SPLIT);
-    closeArr(m.dividends.TRNFP.map((d) => d.value).sort((a, b) => a - b), [166.65, 170], 1e-9, 'дивиденды');
+    closeArr(m.dividends.TRNFP.map((d) => d.value).sort((a, b) => a - b), [166.652, 170], 1e-9, 'дивиденды');
     assert.ok(!m.warnings.some((w) => /сплитов/.test(w.message)));
+  });
+
+  test('прогноз: дивиденд до сплита 1:10 внутри 12 месяцев — 2 старые бумаги = 20 новых × 3,6', async () => {
+    const m = { today: '2024-08-01', quotes: { TRNFP: { price: 300 } }, meta: { TRNFP: { class: 'share', name: 'T' } },
+      prices: { dates: [], cols: {} }, bench: {}, coupons: {}, bonds: {}, warnings: [], splits: { TRNFP: [{ date: '2024-02-21', before: 1, after: 10 }] },
+      dividends: { TRNFP: [{ recordDate: '2024-01-15', exDate: '2024-01-15', value: 3.6, currency: 'RUB', paymentDate: '2024-01-25' }] } };
+    assert.ok(Math.abs(A.incomeForecast(book(), m).total - 72) < 1e-9);
   });
 
   test('loadMarket: список сплитов недоступен — предупреждение, без исключения', async () => {

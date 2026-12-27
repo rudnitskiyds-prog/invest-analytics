@@ -142,7 +142,7 @@ const Y_FORMATS = {
   pct2: { tick: (v) => fmtPct(v, 2), tip: (v) => fmtPct(v, 2) },
   num: { tick: (v) => fmtNum(v, 0), tip: (v) => fmtNum(v, 1) },
   price: { tick: (v) => fmtNum(v, Math.max(0, priceDigits(v) - 1)), tip: (v) => fmtNum(v, priceDigits(v)) },
-  money: { tick: (v) => fmtNum(v, Math.abs(v) < 10 ? 1 : 0), tip: (v) => `${fmtNum(v, 2)} ₽` },
+  money: { tick: (v) => fmtNum(v, v && Math.abs(v) < 10 ? 1 : 0), tip: (v) => `${fmtNum(v, 2)} ₽` },
 };
 
 /** Знаков после запятой для цены: дешёвые бумаги (VTBR) — больше знаков. */

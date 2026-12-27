@@ -349,17 +349,6 @@ async function run() {
 
 const yearsOf = (s) => (Date.parse(s.dates.at(-1)) - Date.parse(s.dates[0])) / (365.25 * 864e5);
 
-/** Потоки для xirr: −внесённое на первую дату (капитал и, возможно, первое пополнение), −каждое пополнение, +конечная стоимость. */
-function contribFlows(r) {
-  const { dates, values } = r.invested;
-  const flows = [{ date: dates[0], amount: -values[0] }];
-  for (let i = 1; i < dates.length; i++) {
-    if (values[i] > values[i - 1]) flows.push({ date: dates[i], amount: -(values[i] - values[i - 1]) });
-  }
-  flows.push({ date: r.equity.dates.at(-1), amount: r.equity.values.at(-1) });
-  return flows;
-}
-
 function render() {
   const E = engine;
   const { results, bench, g, p, warnings } = last;
@@ -393,7 +382,7 @@ function render() {
         const paid = results[n].invested.values.at(-1);
         return { kind: "gain", v: (s.values.at(-1) - paid) / paid };
       }
-      const v = E.backtest.xirr(contribFlows(results[n]));
+      const v = E.backtest.xirr(E.backtest.contribFlows(results[n]));
       return Number.isFinite(v) ? { kind: "xirr", v } : { kind: null };
     }
     return long ? { kind: "cagr", v: reports[n].cagr } : { kind: "total", v: reports[n].total_return };
