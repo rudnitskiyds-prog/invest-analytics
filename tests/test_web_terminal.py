@@ -257,6 +257,30 @@ def test_terminal_review_after_game(live):  # noqa: F811
     live.check_clean()
 
 
+def test_terminal_history_lesson(live):  # noqa: F811
+    """Урок по истории: своя последняя свеча и набор индикаторов, разбор только в конце, набор человека не тронут."""
+    page = live.page
+    page.add_init_script("(() => { const f = window.fetch; window.fetch = (u, ...a) => f(typeof u === 'string' ? u.replace('/securities/MOEX', '/securities/SBER') : u, ...a); })()")
+    _open(live)
+    own = _data(page, "items")
+    _pick(page, "lessons", "[data-lesson='7']")
+    page.wait_for_function("() => document.querySelector('.tm-chart')?.dataset.items === 'ad cho'", timeout=TIMEOUT)
+    assert "2026-07-1" in _data(page, "last") and page.locator("#tm-lesson-after").count() == 0
+    page.evaluate("() => { for (let i = 0; i < 40 && !document.querySelector('#tm-lesson-after'); i++) document.querySelector('#tm-next').click(); }")
+    assert "22 июля" in page.inner_text("#tm-lesson-after") and "Урок пройден" in page.inner_text("#tm-lesson")
+    assert "разбор открыт над графиком" in page.inner_text("#tm-note")
+    page.reload()
+    page.wait_for_function(READY, timeout=TIMEOUT)
+    assert "Урок пройден" in page.inner_text("#tm-lesson") and _data(page, "items") == "ad cho"
+    page.locator("[data-type='cho']").hover()
+    page.click("[data-type='cho'] [data-act='set']")
+    assert "ложных сигналов" in page.inner_text("#tm-ind-tip")
+    page.keyboard.press("Escape")
+    _pick(page, "scenarios", "[data-sc='covid']")
+    page.wait_for_function("(v) => document.querySelector('.tm-chart')?.dataset.items === v", arg=own, timeout=TIMEOUT)
+    live.check_clean()
+
+
 def test_terminal_every_indicator_draws(live):  # noqa: F811
     page = _open(live)
     page.evaluate("() => localStorage.setItem('finserv.terminal.indicators', '[]')")
@@ -265,7 +289,7 @@ def test_terminal_every_indicator_draws(live):  # noqa: F811
     assert _data(page, "items") == ""
     page.click("#tm-menu [data-k='indicators']")
     kinds = page.eval_on_selector_all("#tm-dialog [data-add]", "(x) => x.map((e) => e.dataset.add)")
-    assert len(kinds) == 24
+    assert len(kinds) == 26
     page.keyboard.press("Escape")
     for kind in kinds:
         page.click("#tm-menu [data-k='indicators']")

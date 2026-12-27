@@ -33,6 +33,8 @@ export const STYLE = {
   williams: { lines: ["%R"], colors: ["#7E57C2"], marks: [-80, -20], digits: 2 },
   mfi: { lines: ["MFI"], colors: ["#7E57C2"], marks: [20, 80], digits: 2 },
   obv: { lines: ["OBV"], colors: ["#2962FF"], digits: 0, big: true },
+  ad: { lines: ["A/D"], colors: ["#2962FF"], digits: 0, big: true },
+  cho: { lines: ["Осциллятор"], colors: ["#089981"], zero: true, digits: 0, big: true },
   momentum: { lines: ["Momentum"], colors: ["#2962FF"], zero: true },
   roc: { lines: ["ROC"], colors: ["#2962FF"], zero: true, digits: 2 },
   ao: { lines: [null], colors: [""], zero: true, signless: true },

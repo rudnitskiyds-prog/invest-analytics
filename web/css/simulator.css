@@ -90,6 +90,9 @@
 .tm-dialog-head .tm-ic { width: 36px; height: 36px; font-size: 22px; }
 .tm-ind-list { padding: 0; list-style: none; }
 .tm-ind-list button { display: grid; gap: 2px; width: 100%; padding: 9px 8px; border: 0; border-top: 1px solid var(--border-strong); background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.tm-ind-list details { padding: 0 8px 10px; font-size: 13px; }
+.tm-ind-list summary { width: fit-content; padding: 8px 0; color: var(--brand-strong); cursor: pointer; }
+.tm-ind-list details p { margin: 4px 0 0; line-height: 1.45; }
 .tm-ind-list button:hover { background: var(--brand-soft); }
 .tm-ind-list :is(small, span) { font-size: 13px; color: var(--text-muted); }
 .tm-ind-list span { color: var(--brand-strong); }
