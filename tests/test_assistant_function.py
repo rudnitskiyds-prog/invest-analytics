@@ -742,3 +742,20 @@ def test_kb_numbers_equal_site_screener(tmp_path, monkeypatch):
         if "cagr_pct" in t["cols"]:
             c, h = t["cols"].index("cagr_pct"), t["cols"].index("history_years")
             assert all(r[h] for r in t["rows"] if r[c] is not None)
+
+
+def test_kb_history_and_docs_tables(monkeypatch):
+    """Прошлые значения, которые уже не изменятся: по ним видно, что таблицы собраны верно."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("kbb4", FN.parent.parent / "scripts" / "build_assistant_kb.py")
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    rate = {d: [r[2] for r in m.key_rate()["rows"] if r[0] <= d <= r[1]] for d in ("2024-12-31", "2022-03-01", "2024-10-28")}
+    assert rate == {"2024-12-31": [21.0], "2022-03-01": [20.0], "2024-10-28": [21.0]}, "на каждую дату, в том числе выходную, одна ставка"
+    assert ["MCFTR", 2023, 53.8] in [[r[0], *r[2:]] for r in m.indices()["index_years"]["rows"]]
+    iss = m.issuers()
+    assert [r[iss["cols"].index("revenue_bln_rub")] for r in iss["rows"] if r[0] == "LKOH" and r[2] == "2024"] == [8621.6]
+    npf = m.npf_holdings()["rows"]
+    assert any("Сбербанка" in r[0] and r[3] == "Акции" and r[4] == "ЛУКОЙЛ" for r in npf)
+    text = " ".join(r[1] for r in m.docs()["rows"])
+    assert "RUGBITR1Y" in text and "<" not in text.replace("< ", "") and "&nbsp;" not in text
+    assert len([r for r in m.docs()["rows"] if r[0].startswith("Коэффициент")]) >= 5, "словарь терминов прочитан"

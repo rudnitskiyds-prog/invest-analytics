@@ -664,6 +664,8 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 ### Таблицы помощника = скринеры сайта
 * `scripts/assistant_rows.mjs` отдаёт строки `loadScreener` (stocks, funds, bonds) и `loadIssuersScreener`; `scripts/build_assistant_kb.py` раскладывает их
   в `kb/db.json`. Расчётов в Python нет: меняется скринер — меняется и помощник. При выкладке нужен Node.
+* `issuers` — все годовые и LTM периоды `loadIssuersScreener`; `npf_holdings` — `fundView` (`web/lib/npf.js`) на последнюю дату раскрытия; `docs` — тексты страницы
+  «Методика» из `web/index.html` (без формул) и `web/js/glossary.js`. Ещё: `key_rate`, `indices`, `index_years`, `fund_structure`, `fund_news`.
 * `funds` включает все ПИФ витрины ЦБ (отдельной таблицы `pif` больше нет); `history_years` — срок, за который посчитаны CAGR, волатильность, просадка и Шарп.
 
 ### Выкладка (зона `api`) и `infra/` (зона `backend`)
