@@ -665,6 +665,13 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
 * 402/404 — следующая модель из `GIGA_MODELS`; остальные ошибки, пустой или обрезанный ответ и тематический фильтр — YandexGPT.
 * `provider: "gigachat"`, метка «Ответ ИИ (GigaChat). …». Бюджет — 15 с от старта, общий дедлайн прежний.
 
+### Таблицы помощника = скринеры сайта
+* `scripts/assistant_rows.mjs` отдаёт строки `loadScreener` (stocks, funds, bonds) и `loadIssuersScreener`; `scripts/build_assistant_kb.py` раскладывает их
+  в `kb/db.json`. Расчётов в Python нет: меняется скринер — меняется и помощник. При выкладке нужен Node.
+* `issuers` — все годовые и LTM периоды `loadIssuersScreener`; `npf_holdings` — `fundView` (`web/lib/npf.js`) на последнюю дату раскрытия; `docs` — тексты страницы
+  «Методика» из `web/index.html` (без формул) и `web/js/glossary.js`. Ещё: `key_rate`, `indices`, `index_years`, `fund_structure`, `fund_news`.
+* `funds` включает все ПИФ витрины ЦБ (отдельной таблицы `pif` больше нет); `history_years` — срок, за который посчитаны CAGR, волатильность, просадка и Шарп.
+
 ### Выкладка (зона `api`) и `infra/` (зона `backend`)
 * Из `deploy-yc.yml` убрать шаг сертификата Минцифры и `--environment GIGACHAT_CA_BUNDLE`, `--secret GIGACHAT_AUTH_KEY`; добавить `--environment YC_FOLDER_ID=$YC_FOLDER_ID,YANDEX_MODEL=yandexgpt` для `assistant`. Таймаут функции остаётся 30 с.
 * `setup.sh`/`README`: больше не спрашивать ключ GigaChat; роль `ai.languageModels.user` для `ia-runtime` на каталог; секрет Lockbox содержит только `SITE_USERS` (ключ `GIGACHAT_AUTH_KEY` в существующем секрете остаётся неиспользованным — его можно удалить в консоли).
