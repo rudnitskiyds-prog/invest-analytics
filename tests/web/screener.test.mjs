@@ -119,6 +119,7 @@ describe('loadScreener', () => {
     assert.equal(s.ev_ebitda, null, 'нет EBITDA — пусто');
     assert.equal(s.nd_ebitda, null);
     assert.equal(s.issuer, 'SBER');
+    assert.equal(s.report_period, '2025', 'из какого отчёта мультипликаторы');
     assert.ok(Math.abs(s.dividend_yield - 0.11) < 1e-12, 'дивидендная доходность — по-прежнему T-Invest');
     const n = d.rows.find((r) => r.secid === 'NEWC');
     assert.equal(n.sector, 'unknown_sector', 'неизвестный сектор — как есть');

@@ -125,7 +125,7 @@ def collect_ir(issuers: dict, previous: dict, has_key: bool, force: bool, starte
                 if not x:
                     print(f"{s['ticker']} {key}: модель не вернула данные (страницы: {how})")
                     continue
-                ps = ci.report_periods(x, key, rid)
+                ps = [{**p, "url": url} for p in ci.report_periods(x, key, rid)]
                 if force:
                     drop.add(rid)
                 new += ps

@@ -921,9 +921,10 @@ def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None)
       ebitda = operating_profit + depreciation − lease_payments (без эффекта МСФО 16, согласовано с долгом без аренды);
       ev_ebitda = ev / ebitda; nd_ebitda = net_debt / ebitda;
       fcf = cfo − capex − lease_payments; fcf_yield = fcf / market_cap; payback_years = market_cap / fcf;
-      roe = net_income_parent_continuing / equity_parent (ROE и P/B → None, если equity_parent < 5 % активов); roa = net_income_total / total_assets;
+      roe = net_income_parent_continuing / equity_parent (ROE и P/B → None, если equity_parent < 5 % активов); roa = ni_all / total_assets,
+      ni_all = net_income_total − net_income_parent + net_income_parent_continuing (без результата проданного бизнеса);
       roic = operating_profit × (1 − 0,25) / (equity_total + debt);
-      ebitda_margin, operating_margin, net_margin (net_income_total) — к выручке;
+      ebitda_margin, operating_margin, net_margin (ni_all) — к выручке;
       debt_equity = debt / equity_total; payout = dividends_paid / net_income_parent_continuing.
     Нет входа → None; знаменатель ≤ 0 (прибыль, капитал, EBITDA, FCF, выручка…) → None. Доли — в долях."""
     vals = {k: _num(x) for k, x in (v or {}).items()}
@@ -935,6 +936,9 @@ def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None)
     lp = g("lease_payments")
     # капитал акционеров < 5 % активов: ROE и P/B не информативны (МТС: ROE > 2000 %) — не показываем
     eq_b = None if eq_p is None or (g("total_assets") is not None and eq_p < EQUITY_MIN_SHARE * g("total_assets")) else eq_p
+    # вся прибыль от продолжающейся деятельности (с долей миноритариев): выручка и операционная прибыль — в том же периметре
+    ni_p = g("net_income_parent")
+    ni_all = _add(g("net_income_total"), 0.0 if ni_p is None else None if ni_c is None else ni_c - ni_p)
     eps = _div(ni_c, sh)
     mcap = None if p is None or sh is None else p * sh
     # привилегированные — по своей цене: MCap = P_обыкн × (акции − преф) + P_преф × преф
@@ -951,10 +955,10 @@ def issuer_metrics(v: dict, price: Optional[float], pref: Optional[dict] = None)
         "net_debt": net_debt, "ev": ev, "ebitda": ebitda,
         "ev_ebitda": _div(ev, ebitda), "nd_ebitda": _div(net_debt, ebitda),
         "fcf": fcf, "fcf_yield": _div(fcf, mcap),
-        "roe": _div(ni_c, eq_b), "roa": _div(g("net_income_total"), g("total_assets")),
+        "roe": _div(ni_c, eq_b), "roa": _div(ni_all, g("total_assets")),
         "roic": _div(None if op is None else op * (1 - PROFIT_TAX_RATE), _add(eq_t, debt)),
         "ebitda_margin": _div(ebitda, rev), "operating_margin": _div(op, rev),
-        "net_margin": _div(g("net_income_total"), rev),
+        "net_margin": _div(ni_all, rev),
         "debt_equity": _div(debt, eq_t), "payout": _div(g("dividends_paid"), ni_c),
     }
 

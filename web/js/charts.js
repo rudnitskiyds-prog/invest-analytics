@@ -253,7 +253,7 @@ export function lineChart(canvas, { series, yTitle, yFormat = "num", log = false
 export function barChart(canvas, { labels, values, name, series = null, yTitle, xTitle = "", yFormat = "num", muted = [],
   stacked = false, horizontal = false }) {
   const fmt = Y_FORMATS[yFormat];
-  const short = labels.length <= 30 && labels.every((l) => String(l).length <= 9);   // подписи-годы показываем все, без пропусков
+  const short = labels.length <= (window.innerWidth < 600 ? 8 : 30) && labels.every((l) => String(l).length <= 9);   // подписи-годы показываем все, без пропусков
   const mutedSet = new Set(muted);
   const rows = series || [{ name, values }];
   const colors = distinctColors(rows);
