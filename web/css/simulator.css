@@ -1,0 +1,35 @@
+/* Симулятор инвестиций #/simulator */
+#sim-form { display: grid; gap: 18px; }
+#sim-form > * { margin: 0; min-width: 0; }
+.sim-src { justify-self: start; }
+#sim-form > .field { max-width: 640px; }
+.sim-params, .sim-more .form-grid { align-items: start; }
+.sim-params .field, .sim-more .field { justify-content: flex-start; }
+.sim-more > summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--brand-strong); min-height: 32px; }
+.sim-more .form-grid { margin-top: 10px; }
+.sim-quick { margin-top: 8px; }
+.sim-quick .chip { min-height: 36px; font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+.sim-quick .chip[aria-pressed="true"] { background: var(--brand-fill); border-color: var(--brand); }
+.sim-own { display: grid; gap: 8px; max-width: 460px; }
+.sim-own-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto auto; gap: 8px; align-items: center; }
+.sim-own-row input { min-width: 0; width: 100%; height: 44px; }
+.sim-own-foot { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 13px; }
+.sim-chart { margin-top: 16px; }
+.sim-tip { margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; background: var(--brand-soft); font-size: 14px; }
+.sim-table th[scope="row"] { font-weight: 600; min-width: 190px; white-space: normal; text-align: left; }
+.sim-table th small { display: block; font-weight: 400; color: var(--text-muted); }
+.sim-table .btn { white-space: nowrap; }
+#sim-starts .seg, #sim-behaviour .sim-params { margin-bottom: 14px; }
+#sim-result { scroll-margin-top: 80px; }
+
+@media (max-width: 600px) {
+  .chart-box.sim-chart { height: 280px; }
+  /* кризисы — блоки с подписями вместо прокрутки вбок */
+  .sim-table thead { display: none; }
+  .sim-table, .sim-table :is(tbody, tr, th, td) { display: block; width: 100%; }
+  .sim-table tr { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .sim-table :is(th, td) { padding: 3px 12px; border: 0; text-align: left; white-space: normal; }
+  .sim-table td[data-label] { display: flex; justify-content: space-between; gap: 12px; text-align: right; }
+  .sim-table td[data-label]::before { content: attr(data-label); color: var(--text-muted); font-weight: 400; text-align: left; }
+  .sim-table .btn { width: 100%; min-height: 40px; margin-top: 6px; }
+}

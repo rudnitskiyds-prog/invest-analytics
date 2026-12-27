@@ -168,20 +168,21 @@ const kb = () => {
 <div class="kb-row">${mini(1)}${mini(2)}</div></div>`;
 };
 
+// числа — расчёт симулятора за 26.02.2003 — 25.12.2026 (RGBITR, 60/40, MCFTR)
 const simChart = () => {
   const id = `g${++uid}`;
   return `<div class="chart ch-sim"><div class="plot"><svg viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P.acc}" stop-opacity=".4"/><stop offset="1" stop-color="${P.acc}" stop-opacity="0"/></linearGradient></defs>
 <path d="M0 121 C60 114 90 108 130 96 S200 70 240 56 S330 28 400 8 L400 130 L0 130 Z" fill="url(#${id})"/>
 <path class="dl" pathLength="1" d="M0 121 C70 118 120 114 170 108 S280 96 400 84" fill="none" stroke="#9FB3C2" stroke-width="1.4" vector-effect="non-scaling-stroke"/>
 <path class="dl" pathLength="1" d="M0 120 C60 114 90 108 130 96 S200 70 240 56 S330 28 400 8" fill="none" stroke="${P.blue}" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
-<span class="end e1" style="top:6%">1 810 461 ₽</span><span class="end e2" style="top:60%">Вложено: 100 000 ₽</span></div></div>`;
+<span class="end e1" style="top:6%">1 756 354 ₽</span><span class="end e2" style="top:60%">Вложено: 100 000 ₽</span></div></div>`;
 };
-const sim = () => `<p class="sr-only">Симулятор: пример: 100 000 рублей за 23 года по стратегии 60/40 вырастают до 1 810 461 рубля, в 18,1 раза; таблица сценариев.</p>
-<div class="sct">Симулятор: вложить и подождать</div><div class="kp3">${kpi("Сумма", "100 000 ₽", "", "b")}${kpi("Срок", "23 года", "", "w")}${kpi("Итог", "×18,1", "pos", "g")}</div>
+const sim = () => `<p class="sr-only">Симулятор: пример: 100 000 рублей за 23 года по стратегии 60/40 вырастают до 1 756 354 рублей, в 17,6 раза; таблица сценариев.</p>
+<div class="sct">Симулятор: вложить и подождать</div><div class="kp3">${kpi("Сумма", "100 000 ₽", "", "b")}${kpi("Срок", "23 года", "", "w")}${kpi("Итог", "×17,6", "pos", "g")}</div>
 <div class="sls"><div class="sl"><label><span>Сумма</span><b>100 000 ₽</b></label>${track(34)}</div>
 <div class="sl"><label><span>Срок</span><b>23 года</b></label>${track(77)}</div></div>
 ${simChart()}
-<table class="tb tb-m"><thead><tr><th>Сценарий</th><th>Итог</th><th>Кратность</th></tr></thead><tbody><tr><td>Облигации</td><td>612 400 ₽</td><td>×6,1</td></tr><tr><td>Стратегия 60/40</td><td><b>1 810 461 ₽</b></td><td>×18,1</td></tr><tr><td>Акции</td><td>2 940 000 ₽</td><td>×29,4</td></tr></tbody></table>`;
+<table class="tb tb-m"><thead><tr><th>Сценарий</th><th>Итог</th><th>Кратность</th></tr></thead><tbody><tr><td>ОФЗ</td><td>694 060 ₽</td><td>×6,9</td></tr><tr><td>Стратегия 60/40</td><td><b>1 756 354 ₽</b></td><td>×17,6</td></tr><tr><td>Акции</td><td>1 933 524 ₽</td><td>×19,3</td></tr></tbody></table>`;
 
 const EXP = [["Жильё", 58, P.deep, 40.8], ["Еда", 36.5, P.blue, 25.7], ["Транспорт", 21, P.acc, 14.8], ["Подписки", 14.8, P.warm, 10.4], ["Прочее", 12, P.coral, 8.4]];   // сумма 142,3 тыс.; [3] — ширина полосы в %
 const SAV = [62, 72, 58, 82, 68, 76];   // высоты столбцов примера, %
@@ -198,8 +199,8 @@ export const SCREENS = { bt, sc, pf, kb, sim, ex };
 export const JOURNEY = [
   { k: "kb", verb: "Узнать", name: "Блог", open: "Открыть блог", href: "/blog", u: "/blog",
     text: "Обзоры рынков и разборы по финансовой грамотности: коротко, с первичными источниками." },
-  { k: "sim", verb: "Потренироваться", name: "Симулятор инвестиций", open: "Открыть симулятор", href: "/simulator", soon: true, u: "/simulator",
-    text: "Что было бы, если вложить в 2003-м. Пробуйте суммы и сроки без риска." },
+  { k: "sim", verb: "Потренироваться", name: "Симулятор инвестиций", open: "Открыть симулятор", href: "/simulator", u: "/simulator",
+    text: "Портфель или бумага на истории: кризисы, момент входа и цена паники. Без риска для денег." },
   { k: "bt", verb: "Проверить", name: "Бэктест", open: "Открыть бэктест", href: "/tools/backtest", u: "/tools/backtest",
     text: "Прогоните стратегию на истории: доходность, просадки, коэффициенты, сравнение с индексами." },
   { k: "sc", verb: "Выбрать", name: "Скринеры", open: "Открыть скринеры", href: "/screener/stocks", u: "/screener/stocks",

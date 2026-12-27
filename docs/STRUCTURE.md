@@ -20,6 +20,7 @@
 /portfolios/community   🔒     портфели пользователей
 /tools                         каталог инструментов
 /tools/{tool}                  страница инструмента (см. п. 3)
+/simulator                     симулятор инвестиций на истории ✅
 /screener/stocks               скринер акций
 /screener/funds                скринер фондов (БПИФ/ОПИФ/ЗПИФ)
 /screener/bonds                скринер облигаций (ОФЗ, корпоративные) — нашего отличия нет у PortfoliosLab

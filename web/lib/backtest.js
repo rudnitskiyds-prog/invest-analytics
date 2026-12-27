@@ -181,6 +181,17 @@ export function runBacktest(frame, {
   };
 }
 
+/** Потоки для xirr: −внесённое на первую дату (капитал и, возможно, первое пополнение), −каждое пополнение, +конечная стоимость. */
+export function contribFlows(r) {
+  const { dates, values } = r.invested;
+  const flows = [{ date: dates[0], amount: -values[0] }];
+  for (let i = 1; i < dates.length; i++) {
+    if (values[i] > values[i - 1]) flows.push({ date: dates[i], amount: -(values[i] - values[i - 1]) });
+  }
+  flows.push({ date: r.equity.dates.at(-1), amount: r.equity.values.at(-1) });
+  return flows;
+}
+
 /** Внутренняя норма доходности (xirr) для потоков [{date, amount}] (инвестиции < 0), бисекция. */
 export function xirr(cashflows) {
   if (!cashflows || !cashflows.length) return NaN;
