@@ -418,6 +418,9 @@ def test_drop_bank_fields_only_for_banks():
     d = {"4401116480": {"periods": [{"values": dict(v)}]}, "1": {"periods": [{"values": dict(v)}]}}
     ci.drop_bank_fields(d)
     assert d["4401116480"]["periods"][0]["values"] == {"net_income_total": 1} and d["1"]["periods"][0]["values"] == v
+    ins = {"7725497022": {"periods": [{"values": dict(v, depreciation=1)}]}}   # страховщик: выручка (премии) остаётся
+    ci.drop_bank_fields(ins)
+    assert ins["7725497022"]["periods"][0]["values"] == {"revenue": 5, "debt": 3, "capex": 2, "net_income_total": 1}
 
 
 def test_check_shares_skips_issuer_with_only_preferred_listed():

@@ -1377,8 +1377,9 @@ prefers-reduced-motion. Первый ручной выбор (клик/тап/En
                   total_assets, total_liabilities, equity_total, equity_parent, intangibles (НМА + гудвилл), cash,
                   debt,            // кредиты, займы, облигации и проценты по ним (долг. + кратк.), БЕЗ аренды: если отчёт держит её в «заёмных средствах», вычитается
                                    // у банков нет ключей revenue, operating_profit, debt, capex (drop_bank_fields)
+                                   // у страховщиков (INSURER_INNS) нет operating_profit, depreciation
                   lease,           // обязательства по аренде (долг. + кратк.)
-                  lease_payments,  // выплаты по аренде за период: основная сумма (+ проценты, если показаны отдельно)
+                  lease_payments,  // выплаты по аренде за период: основная сумма (+ проценты, если ОДДС показывает их отдельной строкой)
                   cfo, capex, depreciation /* вся: ОС, НМА, права пользования */, dividends_paid,
                   eps_basic /* руб. */, shares_mln /* средневзвешенное число акций в обращении */, shares_derived: bool } } ] } } }
 ```

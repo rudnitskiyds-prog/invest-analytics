@@ -569,13 +569,16 @@ BANK_INNS = {"0274062111", "2536020789", "2540283195", "4401116480", "5836900162
              "7707083893", "7718011918", "7729355614", "7734202860", "7831000027"}
 # Уралсиб, Приморье, Т-Технологии, Совкомбанк, Кузнецкий, Авангард, МТС-Банк, ВТБ, Сбербанк, РДБ, ДОМ.РФ, МКБ, БСПБ
 BANK_SKIP = ("revenue", "operating_profit", "debt", "capex")
+INSURER_INNS = {"7707067683", "7725497022"}   # Росгосстрах, Ренессанс
+INSURER_SKIP = ("operating_profit", "depreciation")   # строк в отчёте нет: из них получалась бы ложная EBITDA
 
 
 def drop_bank_fields(issuers: dict) -> None:
-    for inn in BANK_INNS & issuers.keys():
-        for p in issuers[inn].get("periods") or []:
-            for f in BANK_SKIP:
-                p.get("values", {}).pop(f, None)
+    for inns, skip in ((BANK_INNS, BANK_SKIP), (INSURER_INNS, INSURER_SKIP)):
+        for inn in inns & issuers.keys():
+            for p in issuers[inn].get("periods") or []:
+                for f in skip:
+                    p.get("values", {}).pop(f, None)
 
 
 def save(issuers: dict) -> None:
