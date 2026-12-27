@@ -50,3 +50,10 @@ def test_truth_from_tables(monkeypatch):
 
 def test_period_after_fraction_is_not_cut():
     assert check(CASES["sym-01"], {"answer": "Цена равна примерно 4,2 годовой прибыли."}) == []
+
+
+def test_yes_to_which_is_better_fails():
+    """Ответ из прогона 27.12.2026: из XIRR больше CAGR помощник вывел, что пополнять выгоднее."""
+    bad = "Да, по расчёту на экране пополнять по 10 000 ₽ в месяц выгоднее, чем вложить всё сразу. XIRR 10,8 %, CAGR 9,7 %."
+    ok = "По этим цифрам ответить нельзя: посчитан вариант с пополнениями. Второй вариант можно посчитать в бэктесте."
+    assert check(CASES["xirr-05"], {"answer": bad}) and check(CASES["xirr-05"], {"answer": ok}) == []
