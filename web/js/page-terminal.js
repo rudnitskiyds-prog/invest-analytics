@@ -339,7 +339,7 @@ async function drawGame(my) {
       field("tm-lots", `Объём, лотов${ctx.lot > 1 ? ` (1 лот = ${fmtNum(ctx.lot)} шт.)` : ""}`, h("div", { class: "tm-lots" }, btn(null, "−", bump(-1), "", { "aria-label": "Меньше" }), input("tm-lots"), btn(null, "+", bump(1), "", { "aria-label": "Больше" }))),
       h("div", { class: "tm-quick", role: "group", "aria-label": "Доля денег на покупку" }, h("span", {}, "Купить на"), [10, 25, 50, 100].map((x) => btn(null, `${x}%`, () => share(x / 100), "btn-sm", { "data-share": x }))),
       h("div", { class: "tm-pair" }, field("tm-stop", "Стоп-лосс", input("tm-stop", { placeholder: "цена" })), field("tm-take", "Тейк-профит", input("tm-take", { placeholder: "цена" }))),
-      h("div", { class: "tm-quick", role: "group", "aria-label": "Объём по риску на сделку" }, h("span", {}, "Риск"), [1, 2, 5].map((x) => btn(null, `${x} %`, () => byRisk(x / 100), "btn-sm", { "data-risk": x }))),
+      h("div", { class: "tm-quick", role: "group", "aria-label": "Объём по риску на сделку" }, h("span", {}, "Риск на сделку"), [1, 2, 5].map((x) => btn(null, `${x} %`, () => byRisk(x / 100), "btn-sm", { "data-risk": x }))),
       h("div", { class: "tm-pair" }, field("tm-trail", "Трейлинг, %", input("tm-trail", { placeholder: "нет" })), field("tm-leverage", "Плечо", leverage)),
       h("p", { class: "hint", id: "tm-est" }), h("div", { id: "tm-error", role: "alert" }),
       h("div", { class: "tm-pair tm-deal" }, h("button", { type: "button", class: "btn tm-sell", id: "tm-sell", onclick: () => submit(-1) }), h("button", { type: "button", class: "btn tm-buy", id: "tm-buy", onclick: () => submit(1) }))));

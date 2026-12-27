@@ -101,8 +101,8 @@
 .tm-chart.tm-drawing { cursor: crosshair; outline: 2px solid var(--brand); outline-offset: 2px; }
 #tm-game[inert], #tm-account[inert] { opacity: .5; }
 .tm-keys { display: flex; gap: 8px; align-items: center; margin: 6px 0 0; }
-.tm-side { display: grid; gap: 14px; align-content: start; }
-.tm-box { display: grid; gap: 10px; min-width: 0; }
+.tm-side { display: grid; gap: 22px; align-content: start; }
+.tm-box { display: grid; gap: 16px; min-width: 0; }
 .tm-box > * { margin: 0; }
 .tm-box .field { min-width: 0; justify-content: flex-start; }
 .tm-box .field > :is(input, select) { width: 100%; min-width: 0; }
@@ -117,9 +117,10 @@
 .tm-lots { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; }
 .tm-lots input { width: 100%; min-width: 0; text-align: center; }
 .tm-lots .btn { padding-inline: 0; }
-.tm-quick { display: flex; gap: 6px; align-items: center; font-size: 13px; }
-.tm-quick .btn { flex: 1; padding-inline: 4px; white-space: nowrap; }
-.tm-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.tm-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.tm-quick > span { flex: 0 0 100%; font-size: 14px; font-weight: 600; }
+.tm-quick .btn { flex: 1 1 0; min-width: 0; padding-inline: 2px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+.tm-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 #tm-est { min-height: 5.4em; font-variant-numeric: tabular-nums; }
 .tm-deal .btn { display: grid; justify-items: center; line-height: 1.25; padding-block: 8px; font-variant-numeric: tabular-nums; }
 .tm-deal small { font-weight: 500; font-size: 12px; }
@@ -144,7 +145,7 @@
 #tm-bt-out:not(:empty) { margin-top: 12px; }
 .tm-rules ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
 
-@media (min-width: 1000px) { .tm-game { grid-template-columns: minmax(0, 1fr) 300px; } }
+@media (min-width: 1000px) { .tm-game { grid-template-columns: minmax(0, 1fr) 320px; } }
 @media (max-width: 600px) {
   .tm-ticker { flex-basis: 100%; }
   #tm-tabs { margin-left: 0; }
