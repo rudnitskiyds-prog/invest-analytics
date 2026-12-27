@@ -7,7 +7,7 @@ MAX_QUESTION = 1000
 MAX_FACTS = 60
 MAX_FIELD = 300
 
-PROVIDER_NAMES = {"yandex": "YandexGPT", "gemini": "Gemini"}
+PROVIDER_NAMES = {"yandex": "YandexGPT", "gemini": "Gemini", "gigachat": "GigaChat"}
 # Модели Yandex AI Studio (YANDEX_MODEL) -> название в подписи ответа.
 YANDEX_MODEL_NAMES = {"aliceai-llm": "Alice AI LLM", "aliceai-llm-flash": "Alice AI LLM Flash", "yandexgpt-5.1": "YandexGPT 5.1 Pro", "deepseek-v4.1-flash": "DeepSeek V4.1 Flash", "glm-5.4": "GLM 5.4"}
 

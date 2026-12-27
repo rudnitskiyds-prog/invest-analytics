@@ -140,6 +140,7 @@ jobs:
           ASSISTANT_PROVIDER: ${{ vars.ASSISTANT_PROVIDER }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           YANDEX_MODEL: ${{ vars.YANDEX_MODEL }}
+          GIGACHAT_MODEL: ${{ vars.GIGACHAT_MODEL }}
           GEMINI_KEY: ${{ secrets.ASSISTANT_GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
         run: |
           set -euo pipefail
@@ -180,7 +181,13 @@ jobs:
           extra=""
           if [ -n "$GEMINI_KEY" ]; then echo "::add-mask::$GEMINI_KEY"; extra="${extra},GEMINI_API_KEY=${GEMINI_KEY}"; fi
           if [ -n "$GEMINI_MODEL" ]; then extra="${extra},GEMINI_MODEL=${GEMINI_MODEL}"; fi
-          deploy assistant \
+          giga=()   # GigaChat: ключ — из Lockbox, сертификат УЦ Минцифры — тот же, что у iss-proxy
+          if [ "$ASSISTANT_PROVIDER" = gigachat ]; then
+            giga=(--secret "environment-variable=GIGACHAT_AUTH_KEY,id=$YC_LOCKBOX_SECRET_ID,key=GIGACHAT_AUTH_KEY")
+            if [ -n "$GIGACHAT_MODEL" ]; then extra="${extra},GIGACHAT_MODEL=${GIGACHAT_MODEL}"; fi
+          fi
+          cp functions/iss-proxy/russian_trusted_ca.pem functions/assistant/
+          deploy assistant "${giga[@]}" \
             --environment "YC_FOLDER_ID=${YC_FOLDER_ID},YANDEX_MODEL=${YANDEX_MODEL:-yandexgpt},ASSISTANT_PROVIDER=${ASSISTANT_PROVIDER:-yandex}${extra}"
           deploy auth \
             --secret "environment-variable=SITE_USERS,id=$YC_LOCKBOX_SECRET_ID,key=SITE_USERS"
