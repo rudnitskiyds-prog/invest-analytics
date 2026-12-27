@@ -28,9 +28,9 @@ def post(text, links=()):
 
 
 def test_item_cleans_emoji_hashtags_and_podcast_tail():
-    it = fund_news.item(post("#рэнкингПИФ\n\n▶️ 🏗 запускает фонд\n\n🔹Условия фонда\n"
+    it = fund_news.item(post("#рэнкингПИФ\n\n▶️ 🏗 запускает фонд\n\n🔹Условия 🎯 фонда\n🟦 TER = 2%\n \n💬 Итог\n"
                              "✔️ А здесь подкаст PARUS и Cbonds о центрах."))
-    assert (it["title"], it["text"]) == ("Запускает фонд", "Условия фонда")
+    assert (it["title"], it["text"]) == ("Запускает фонд", "🔹\u2002Условия фонда\n🟦\u2002TER = 2%\n\nИтог")
     assert it["url"] == "https://t.me/investfundsru/7" and it["id"] == "if-7"
 
 

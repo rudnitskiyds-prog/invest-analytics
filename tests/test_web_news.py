@@ -396,7 +396,7 @@ def test_funds_screener_news(demo):
     page = demo.page
     page.wait_for_selector(".fund-news li", timeout=TIMEOUT)
     assert page.locator(".fund-news summary").all_inner_texts() == [XSS, "УК «Первая» открыла фонд", "Мосбиржа", "Чужой ключ"]
-    assert page.locator(".fund-news summary img[src='img/news-src/cbr.svg']").count() == 1
+    assert page.locator(".fund-news summary img[src='img/news-src/cbr.png']").count() == 1
     assert page.locator(".fund-news summary img[src='img/news-src/fund.svg']").count() == 1
     assert page.locator(".fund-news summary .asset-badge").count() == 2
     assert not page.locator(".fund-news-body").first.is_visible(), "в ленте только заголовок"

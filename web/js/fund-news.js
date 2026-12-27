@@ -4,7 +4,7 @@ import { h, put } from "./dom.js";
 import { assetBadge, registerFundUk } from "./logo.js";
 import { loadNews } from "./news.js";
 
-const ICONS = new Set(["cbr", "crypto", "gov", "fund"]);
+const ICONS = new Set(["crypto", "gov", "fund"]);
 const MSK = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", day: "numeric", month: "short" });
 
 /** Значок новости по ключу logo: «uk:<УК>» — логотип УК, moex — акция MOEX, остальное — файл из img/news-src. */
@@ -14,7 +14,8 @@ function badge(key = "") {
     return assetBadge(key, 28, "fund");
   }
   if (key === "moex") return assetBadge("MOEX", 28, "share");
-  return h("img", { class: "fund-news-icon", src: `img/news-src/${ICONS.has(key) ? key : "fund"}.svg`, alt: "", width: 28, height: 28 });
+  const file = key === "cbr" ? "cbr.png" : `${ICONS.has(key) ? key : "fund"}.svg`;
+  return h("img", { class: "fund-news-icon", src: `img/news-src/${file}`, alt: "", width: 28, height: 28 });
 }
 
 const row = (x) => h("li", {}, h("details", {},

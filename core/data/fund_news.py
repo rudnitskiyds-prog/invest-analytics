@@ -1,8 +1,8 @@
 """
 Новости фондов для скринера: Telegram-канал Investfunds (публичная веб-лента t.me/s/investfundsru).
 
-Текст не переписывается и моделью не обрабатывается: убираются эмодзи, строки из одних хэштегов
-и реклама Cbonds, добавляется ключ логотипа. Разбор — чистые функции, загрузка — fetch().
+Текст не переписывается и моделью не обрабатывается: убираются эмодзи (маркеры списков остаются),
+строки из одних хэштегов и реклама Cbonds, добавляется ключ логотипа. Разбор — чистые функции, загрузка — fetch().
 """
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ KEEP = 40   # ≈ две недели канала; каждый запуск ч
 
 # эмодзи из news плюс фигуры-маркеры списков, которых там нет
 _JUNK = re.compile(news._EMOJI.pattern[:-1] + "■-◿]")
+# цветные маркеры списков канала: в начале строки текста остаются, остальные эмодзи убираются
+_MARK = re.compile("^\\s*([🔵🔴🟠🟡🟢🟣🟤⚫⚪🟥🟧🟨🟩🟦🟪🟫⬛⬜◾◽▪▫⏺🔹🔸🔷🔶🔺🔻✅✔☑🔘🛑⭕✳]\ufe0f?)")
 _PODCAST = re.compile(r"^.*подкаст\w*.*cbonds.*$", re.I | re.M)   # хвост-реклама внутри обычной новости
 
 # УК: как пишет канал -> имя из uk_logos.json / img/uk/manifest.json
@@ -49,12 +51,18 @@ def is_ad(text: str, links: list[str]) -> bool:
 
 
 def clean(text: str) -> str:
-    """Без эмодзи, рекламного хвоста и строк из одних хэштегов; абзацы — через перевод строки."""
-    out = []
-    for line in _JUNK.sub("", _PODCAST.sub("", text)).split("\n"):
-        line = " ".join(line.split())
-        if re.search(r"\w", re.sub(r"#\w+", "", line)):
-            out.append(line.replace("#", ""))
+    """Без эмодзи (кроме маркеров списков), рекламного хвоста и строк из одних хэштегов; пустая строка — граница абзацев."""
+    out, gap = [], False
+    for line in _PODCAST.sub("", text).split("\n"):
+        mark = _MARK.match(line)
+        body = " ".join(_JUNK.sub("", line[mark.end():] if mark else line).split())
+        if not re.search(r"\w", re.sub(r"#\w+", "", body)):
+            gap = gap or not line.strip()
+            continue
+        if gap and out:
+            out.append("")
+        gap = False
+        out.append((f"{mark[1]}\u2002" if mark else "") + body.replace("#", ""))
     return "\n".join(out)
 
 
@@ -82,7 +90,7 @@ def item(post: dict) -> dict | None:
     if is_ad(post["text"], post["links"]):
         return None
     lines = clean(post["text"]).split("\n")
-    title, text = lines[0], "\n".join(lines[1:])
+    title, text = " ".join(_JUNK.sub("", lines[0]).split()), "\n".join(lines[1:]).strip()
     if not title:
         return None
     title = title[0].upper() + title[1:]
