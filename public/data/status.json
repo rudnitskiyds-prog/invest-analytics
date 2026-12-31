@@ -1,99 +1,105 @@
 {
  "cbr_gold": {
   "ok": true,
-  "rows": 4699,
-  "last": "2026-12-30",
-  "checked": "2026-12-30T10:39:09+00:00"
+  "rows": 4700,
+  "last": "2026-12-31",
+  "checked": "2026-12-31T10:41:44+00:00"
  },
  "ruonia_rate": {
   "ok": true,
-  "rows": 4182,
-  "last": "2026-12-28",
-  "checked": "2026-12-30T10:39:10+00:00"
+  "rows": 4183,
+  "last": "2026-12-29",
+  "checked": "2026-12-31T10:41:45+00:00"
  },
  "ruonia_index": {
   "ok": true,
-  "rows": 4182,
-  "last": "2026-12-28",
-  "checked": "2026-12-30T10:39:10+00:00"
+  "rows": 4183,
+  "last": "2026-12-29",
+  "checked": "2026-12-31T10:41:45+00:00"
  },
  "key_rate": {
   "ok": true,
   "rows": 3333,
   "last": "2026-12-30",
-  "checked": "2026-12-30T10:39:10+00:00"
+  "checked": "2026-12-31T10:41:45+00:00"
  },
  "tinvest_shares": {
   "ok": true,
   "rows": 253,
-  "last": "2026-12-30",
-  "checked": "2026-12-30T10:42:33+00:00"
+  "last": "2026-12-31",
+  "checked": "2026-12-31T10:42:05+00:00"
  },
  "tinvest_etfs": {
   "ok": true,
   "rows": 64,
-  "last": "2026-12-30",
-  "checked": "2026-12-30T10:42:34+00:00"
+  "last": "2026-12-31",
+  "checked": "2026-12-31T10:42:05+00:00"
  },
  "dividends": {
   "ok": true,
   "rows": 206,
-  "last": "2026-12-30",
-  "checked": "2026-12-30T10:44:40+00:00"
+  "last": "2026-12-31",
+  "checked": "2026-12-31T10:44:12+00:00"
  },
  "fundamentals": {
   "ok": true,
   "rows": 251,
-  "last": "2026-12-30",
-  "checked": "2026-12-30T10:44:42+00:00"
+  "last": "2026-12-31",
+  "checked": "2026-12-31T10:44:14+00:00"
  },
  "rusetfs_funds": {
   "ok": true,
   "rows": 216,
-  "last": "2026-12-30",
+  "last": "2026-12-31",
   "with_commission": 216,
-  "checked": "2026-12-30T10:40:52+00:00"
+  "checked": "2026-12-31T10:42:02+00:00"
  },
  "symbol_stats": {
-  "ok": false,
-  "error": "ISSError: ISS недоступен: https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json {'iss.meta': 'off', 'securities.columns': 'SECID,SHORTNAME,SECNAME,ISIN,LOTSIZE,ISSUESIZE,PREVPRICE,LISTLEVEL,SECTYPE,CURRENCYID', 'marketdata.columns': 'SECID,LAST,LASTTOPREVPRICE,VALTODAY_RUR,ISSUECAPITALIZATION,UPDATETIME'} (HTTPSConnectionPool(host='iss.moex.com', port=443): Max retries exceeded with url: /iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.meta=off&securi",
-  "where": "iss.py:105 get_json <- iss.py:555 _board_table <- iss.py:575 shares",
-  "checked": "2026-12-30T10:46:21+00:00",
-  "last": "2026-11-30"
+  "ok": true,
+  "rows": 277,
+  "last": "2026-11-30",
+  "shares": 228,
+  "funds": 49,
+  "short_history": 236,
+  "failed": 0,
+  "total_return": true,
+  "checked": "2026-12-31T10:47:09+00:00"
  },
  "risk_free": {
-  "ok": false,
-  "error": "ISSError: ISS недоступен: https://iss.moex.com/iss/history/engines/stock/markets/index/securities/RUGBITR1Y.json {'iss.meta': 'off', 'from': '2000-01-01', 'till': '2026-12-30', 'history.columns': 'TRADEDATE,YIELD', 'start': 0} (HTTPSConnectionPool(host='iss.moex.com', port=443): Max retries exceeded with url: /iss/history/engines/stock/markets/index/securities/RUGBITR1Y.json?iss.meta=off&from=2000-01-01&till=2026-12-30&history.columns=TRADEDATE%2CYIELD&start=0 (Caused by ConnectTimeoutError(<HTT",
-  "where": "iss.py:105 get_json <- iss.py:118 _paged <- iss.py:353 index_history",
-  "checked": "2026-12-30T10:40:50+00:00",
-  "last": "2026-12-28"
+  "ok": true,
+  "rows": 5991,
+  "last": "2026-12-30",
+  "checked": "2026-12-31T10:42:00+00:00"
  },
  "portfolios": {
-  "ok": false,
-  "error": "ValueError: слишком мало портфелей: 0 < 10 — ответ похож на ошибку",
-  "where": "collect_data.py:246 _check <- collect_data.py:631 portfolios <- collect_data.py:639 collect_portfolios",
-  "checked": "2026-12-30T10:46:28+00:00",
-  "last": "2026-12-28"
+  "ok": true,
+  "rows": 18,
+  "last": "2026-12-30",
+  "skipped": 0,
+  "stale": 0,
+  "checked": "2026-12-31T10:49:50+00:00"
  },
  "screener_bonds": {
-  "ok": false,
-  "error": "ISSError: ISS недоступен: https://iss.moex.com/iss/engines/stock/markets/bonds/boards/TQOB/securities.json {'iss.meta': 'off', 'securities.columns': 'SECID,SHORTNAME,SECNAME,ISIN,FACEVALUE,COUPONPERCENT,COUPONVALUE,COUPONPERIOD,NEXTCOUPON,MATDATE,OFFERDATE,ACCRUEDINT,PREVPRICE,LISTLEVEL,FACEUNIT,BONDTYPE,CURRENCYID', 'marketdata.columns': 'SECID,LAST,YIELD,DURATION,VALTODAY_RUR,UPDATETIME'} (HTTPSConnectionPool(host='iss.moex.com', port=443): Max retries exceeded with url: /iss/engines/stock/mar",
-  "where": "iss.py:105 get_json <- iss.py:555 _board_table <- iss.py:617 bonds",
-  "checked": "2026-12-30T10:48:07+00:00",
-  "last": "2026-12-29"
+  "ok": true,
+  "rows": 2669,
+  "last": "2026-12-31",
+  "TQOB": 61,
+  "TQCB": 2608,
+  "checked": "2026-12-31T10:49:52+00:00"
  },
  "tinvest_bonds": {
   "ok": true,
-  "rows": 1601,
-  "last": "2026-12-30",
-  "checked": "2026-12-30T10:48:09+00:00"
+  "rows": 1600,
+  "last": "2026-12-31",
+  "checked": "2026-12-31T10:49:55+00:00"
  },
  "indices": {
-  "ok": false,
-  "error": "ValueError: слишком мало индексов: 2 < 8 — ответ похож на ошибку",
-  "where": "collect_data.py:246 _check <- collect_data.py:790 indices <- collect_data.py:797 collect_indices",
-  "checked": "2026-12-30T10:48:17+00:00",
-  "last": "2026-12-29"
+  "ok": true,
+  "rows": 14,
+  "last": "2026-12-31",
+  "skipped": 0,
+  "skipped_keys": {},
+  "checked": "2026-12-31T10:51:58+00:00"
  },
  "uk_logos": {
   "ok": true,
@@ -101,43 +107,37 @@
   "last": "2026-12-29",
   "with_logo": 10,
   "bonds_issuer": 260,
-  "checked": "2026-12-30T10:48:10+00:00"
+  "checked": "2026-12-31T10:49:55+00:00"
  },
  "macro": {
   "ok": true,
   "rows": 8,
-  "last": "2026-12-30",
-  "stale": [
-   "imoex"
-  ],
-  "errors": {
-   "imoex": "ISSError: ISS недоступен: https://iss.moex.com/iss/history/engines/stock/markets/index/securities/IMOEX.json {'iss.meta': 'off', 'from': '2026-12-16', 'till': '"
-  },
-  "checked": "2026-12-30T10:42:32+00:00"
+  "last": "2026-12-31",
+  "stale": [],
+  "errors": {},
+  "checked": "2026-12-31T10:42:03+00:00"
  },
  "deposits": {
   "ok": true,
-  "rows": 2825,
-  "last": "2026-12-30",
-  "sravni": 952,
-  "banki": 2449,
-  "finuslugi": "сбой (136 из прошлого файла)",
+  "rows": 2794,
+  "last": "2026-12-31",
+  "sravni": 951,
+  "banki": 2445,
+  "finuslugi": 112,
   "logos": {
-   "downloaded": 0,
-   "cached": 125,
-   "failed": 6,
+   "downloaded": 124,
+   "cached": 2,
+   "failed": 7,
    "skipped_budget": 0,
    "with_logo": 127
   },
-  "failed": [
-   "finuslugi"
-  ],
-  "checked": "2026-12-30T10:52:15+00:00"
+  "failed": [],
+  "checked": "2026-12-31T10:58:32+00:00"
  },
  "deposit_rate": {
   "ok": true,
   "rows": 154,
   "last": "2026-10-01",
-  "checked": "2026-12-30T10:39:11+00:00"
+  "checked": "2026-12-31T10:41:46+00:00"
  }
 }
