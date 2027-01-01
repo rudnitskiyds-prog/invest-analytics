@@ -3,73 +3,73 @@
   "ok": true,
   "rows": 4700,
   "last": "2026-12-31",
-  "checked": "2026-12-31T10:41:44+00:00"
+  "checked": "2027-01-01T10:57:02+00:00"
  },
  "ruonia_rate": {
   "ok": true,
   "rows": 4183,
   "last": "2026-12-29",
-  "checked": "2026-12-31T10:41:45+00:00"
+  "checked": "2027-01-01T10:57:02+00:00"
  },
  "ruonia_index": {
   "ok": true,
   "rows": 4183,
   "last": "2026-12-29",
-  "checked": "2026-12-31T10:41:45+00:00"
+  "checked": "2027-01-01T10:57:02+00:00"
  },
  "key_rate": {
   "ok": true,
   "rows": 3333,
   "last": "2026-12-30",
-  "checked": "2026-12-31T10:41:45+00:00"
+  "checked": "2027-01-01T10:57:03+00:00"
  },
  "tinvest_shares": {
   "ok": true,
   "rows": 253,
-  "last": "2026-12-31",
-  "checked": "2026-12-31T10:42:05+00:00"
+  "last": "2027-01-01",
+  "checked": "2027-01-01T10:57:21+00:00"
  },
  "tinvest_etfs": {
   "ok": true,
   "rows": 64,
-  "last": "2026-12-31",
-  "checked": "2026-12-31T10:42:05+00:00"
+  "last": "2027-01-01",
+  "checked": "2027-01-01T10:57:21+00:00"
  },
  "dividends": {
   "ok": true,
   "rows": 206,
-  "last": "2026-12-31",
-  "checked": "2026-12-31T10:44:12+00:00"
+  "last": "2027-01-01",
+  "checked": "2027-01-01T10:59:28+00:00"
  },
  "fundamentals": {
   "ok": true,
   "rows": 251,
-  "last": "2026-12-31",
-  "checked": "2026-12-31T10:44:14+00:00"
+  "last": "2027-01-01",
+  "checked": "2027-01-01T10:59:29+00:00"
  },
  "rusetfs_funds": {
   "ok": true,
   "rows": 216,
-  "last": "2026-12-31",
+  "last": "2027-01-01",
   "with_commission": 216,
-  "checked": "2026-12-31T10:42:02+00:00"
+  "checked": "2027-01-01T10:57:18+00:00"
  },
  "symbol_stats": {
   "ok": true,
-  "rows": 277,
-  "last": "2026-11-30",
-  "shares": 228,
+  "rows": 279,
+  "last": "2026-12-31",
+  "shares": 230,
   "funds": 49,
-  "short_history": 236,
+  "short_history": 234,
   "failed": 0,
   "total_return": true,
-  "checked": "2026-12-31T10:47:09+00:00"
+  "checked": "2027-01-01T11:02:01+00:00"
  },
  "risk_free": {
   "ok": true,
   "rows": 5991,
   "last": "2026-12-30",
-  "checked": "2026-12-31T10:42:00+00:00"
+  "checked": "2027-01-01T10:57:16+00:00"
  },
  "portfolios": {
   "ok": true,
@@ -77,21 +77,21 @@
   "last": "2026-12-30",
   "skipped": 0,
   "stale": 0,
-  "checked": "2026-12-31T10:49:50+00:00"
+  "checked": "2027-01-01T11:04:27+00:00"
  },
  "screener_bonds": {
   "ok": true,
-  "rows": 2669,
-  "last": "2026-12-31",
+  "rows": 2668,
+  "last": "2027-01-01",
   "TQOB": 61,
-  "TQCB": 2608,
-  "checked": "2026-12-31T10:49:52+00:00"
+  "TQCB": 2607,
+  "checked": "2027-01-01T11:04:29+00:00"
  },
  "tinvest_bonds": {
   "ok": true,
-  "rows": 1600,
-  "last": "2026-12-31",
-  "checked": "2026-12-31T10:49:55+00:00"
+  "rows": 1599,
+  "last": "2027-01-01",
+  "checked": "2027-01-01T11:04:32+00:00"
  },
  "indices": {
   "ok": true,
@@ -99,15 +99,15 @@
   "last": "2026-12-31",
   "skipped": 0,
   "skipped_keys": {},
-  "checked": "2026-12-31T10:51:58+00:00"
+  "checked": "2027-01-01T11:06:22+00:00"
  },
  "uk_logos": {
   "ok": true,
   "rows": 27,
-  "last": "2026-12-29",
+  "last": "2027-01-01",
   "with_logo": 10,
-  "bonds_issuer": 260,
-  "checked": "2026-12-31T10:49:55+00:00"
+  "bonds_issuer": 261,
+  "checked": "2027-01-01T11:04:33+00:00"
  },
  "macro": {
   "ok": true,
@@ -115,29 +115,29 @@
   "last": "2026-12-31",
   "stale": [],
   "errors": {},
-  "checked": "2026-12-31T10:42:03+00:00"
+  "checked": "2027-01-01T10:57:19+00:00"
  },
  "deposits": {
   "ok": true,
-  "rows": 2794,
-  "last": "2026-12-31",
+  "rows": 2793,
+  "last": "2027-01-01",
   "sravni": 951,
-  "banki": 2445,
+  "banki": 2444,
   "finuslugi": 112,
   "logos": {
-   "downloaded": 124,
-   "cached": 2,
-   "failed": 7,
+   "downloaded": 1,
+   "cached": 126,
+   "failed": 6,
    "skipped_budget": 0,
    "with_logo": 127
   },
   "failed": [],
-  "checked": "2026-12-31T10:58:32+00:00"
+  "checked": "2027-01-01T11:12:25+00:00"
  },
  "deposit_rate": {
   "ok": true,
   "rows": 154,
   "last": "2026-10-01",
-  "checked": "2026-12-31T10:41:46+00:00"
+  "checked": "2027-01-01T10:57:03+00:00"
  }
 }
